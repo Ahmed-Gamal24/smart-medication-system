@@ -1,0 +1,704 @@
+openapi: 3.0.3
+info:
+  title: Smart Medication API
+  version: 0.0.1
+  description: OpenAPI components for request/response DTO schemas (canonical contract)
+
+components:
+  schemas:
+    CreateSmartBoxRequest:
+      type: object
+      required: [patientId, deviceSerialNumber]
+      properties:
+        patientId:
+          type: string
+          format: uuid
+        deviceSerialNumber:
+          type: string
+        deviceName:
+          type: string
+        firmwareVersion:
+          type: string
+        wifiSsid:
+          type: string
+        isOnline:
+          type: boolean
+          default: false
+        lastSeenAt:
+          type: string
+          format: date-time
+        registeredAt:
+          type: string
+          format: date-time
+
+    SmartBoxResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        deviceSerialNumber:
+          type: string
+        deviceName:
+          type: string
+        firmwareVersion:
+          type: string
+        wifiSsid:
+          type: string
+        isOnline:
+          type: boolean
+        lastSeenAt:
+          type: string
+          format: date-time
+        registeredAt:
+          type: string
+          format: date-time
+
+    CreateUserRequest:
+      type: object
+      required: [fullName, passwordHash, email, role, preferredLanguage]
+      properties:
+        fullName:
+          type: string
+        passwordHash:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        role:
+          type: string
+          enum: [doctor, patient, caregiver]
+        preferredLanguage:
+          type: string
+          enum: [ar, en]
+        profilePictureUrl:
+          type: string
+          format: uri
+        isActive:
+          type: boolean
+          default: true
+
+    CreateMedicationRequest:
+      type: object
+      required: [prescriptionId, drugName, dosage]
+      properties:
+        prescriptionId:
+          type: string
+          format: uuid
+        drugName:
+          type: string
+        dosage:
+          type: string
+        unit:
+          type: string
+          description: e.g. mg, ml, tablet
+        withFood:
+          type: boolean
+        mealTiming:
+          type: string
+          description: before|after|with|any
+        instructions:
+          type: string
+        totalDays:
+          type: integer
+          minimum: 1
+        refillReminderDays:
+          type: integer
+          default: 3
+        isActive:
+          type: boolean
+          default: true
+
+    CreatePrescriptionRequest:
+      type: object
+      required: [doctorId, patientId, startDate]
+      properties:
+        doctorId:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        diagnosis:
+          type: string
+        notes:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        status:
+          type: string
+          default: active
+
+    CreateBoxCompartmentRequest:
+      type: object
+      required: [boxId, medicationId, compartmentNumber]
+      properties:
+        boxId:
+          type: string
+          format: uuid
+        medicationId:
+          type: string
+          format: uuid
+        compartmentNumber:
+          type: integer
+        locked:
+          type: boolean
+          default: false
+        lastOpenedAt:
+          type: string
+          format: date-time
+
+    CreateBoxLogRequest:
+      type: object
+      required: [compartmentId, eventType]
+      properties:
+        compartmentId:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+        triggeredBy:
+          type: string
+        eventTime:
+          type: string
+          format: date-time
+        syncedAt:
+          type: string
+          format: date-time
+
+    CreateMedicationScheduleRequest:
+      type: object
+      required: [medicationId, scheduledTime, frequency]
+      properties:
+        medicationId:
+          type: string
+          format: uuid
+        scheduledTime:
+          type: string
+          description: HH:MM:SS
+        frequency:
+          type: string
+          description: daily|weekly|custom or cron-like
+        isActive:
+          type: boolean
+          default: true
+
+    CreateDoseRecordRequest:
+      type: object
+      required: [medicationId, patientId]
+      properties:
+        medicationId:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        scheduleId:
+          type: string
+          format: uuid
+        compartmentId:
+          type: string
+          format: uuid
+        scheduledAt:
+          type: string
+          format: date-time
+        takenAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [scheduled, taken, missed, skipped]
+        confirmedBy:
+          type: string
+          format: uuid
+        notes:
+          type: string
+
+    CreateNotificationRequest:
+      type: object
+      required: [userId, type, title, body]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        doseRecordId:
+          type: string
+          format: uuid
+        type:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+        read:
+          type: boolean
+          default: false
+        readAt:
+          type: string
+          format: date-time
+
+    CreateAdherenceReportRequest:
+      type: object
+      required: [patientId, prescriptionId, reportDate, adherencePercentage]
+      properties:
+        patientId:
+          type: string
+          format: uuid
+        prescriptionId:
+          type: string
+          format: uuid
+        reportDate:
+          type: string
+          format: date
+        adherencePercentage:
+          type: number
+          minimum: 0
+          maximum: 100
+        aiInsights:
+          type: string
+openapi: 3.0.3
+info:
+  title: Smart Medication App API
+  version: 0.1.0
+  description: |
+    Minimal OpenAPI specification to document CRUD endpoints for frontend integration.
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+paths:
+  /users:
+    get:
+      tags: [Users]
+      summary: List users
+      responses:
+        "200":
+          description: OK
+    post:
+      tags: [Users]
+      summary: Create user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "201":
+          description: Created
+
+  /users/{id}:
+    get:
+      tags: [Users]
+      parameters:
+        - $ref: "#/components/parameters/uuidPath"
+      responses:
+        "200":
+          description: OK
+    put:
+      tags: [Users]
+      parameters:
+        - $ref: "#/components/parameters/uuidPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "200":
+          description: Updated
+    delete:
+      tags: [Users]
+      parameters:
+        - $ref: "#/components/parameters/uuidPath"
+      responses:
+        "204":
+          description: Deleted
+
+  # Generic pattern used for the main entity groups; frontend can assume same CRUD shape.
+  /doctors:
+    $ref: "#/pathsCollection/standardCollection"
+  /patients:
+    $ref: "#/pathsCollection/standardCollection"
+  /caregivers:
+    $ref: "#/pathsCollection/standardCollection"
+  /prescriptions:
+    $ref: "#/pathsCollection/standardCollection"
+  /medications:
+    $ref: "#/pathsCollection/standardCollection"
+  /medication-schedules:
+    $ref: "#/pathsCollection/standardCollection"
+  /schedule-days:
+    $ref: "#/pathsCollection/standardCollection"
+
+  /api/smart-boxes:
+    $ref: "#/pathsCollection/standardCollection"
+  /api/box-compartments:
+    $ref: "#/pathsCollection/standardCollection"
+  /api/box-logs:
+    $ref: "#/pathsCollection/standardCollection"
+
+  /api/dose-records:
+    $ref: "#/pathsCollection/standardCollection"
+  /api/notifications:
+    $ref: "#/pathsCollection/standardCollection"
+  /api/adherence-reports:
+    $ref: "#/pathsCollection/standardCollection"
+  /api/user-devices:
+    $ref: "#/pathsCollection/standardCollection"
+
+components:
+  parameters:
+    uuidPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    CreateUserRequest:
+      type: object
+      properties:
+        fullName:
+          type: string
+        passwordHash:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        role:
+          type: string
+          description: "doctor | patient | caregiver"
+        preferredLanguage:
+          type: string
+          description: "ar | en"
+        profilePictureUrl:
+          type: string
+          format: uri
+        isActive:
+          type: boolean
+
+    # Representative entity schemas (frontend should treat these as canonical DTOs)
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+        preferredLanguage:
+          type: string
+        isActive:
+          type: boolean
+
+    CreateDoctorProfileRequest:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        specialty:
+          type: string
+        licenseNumber:
+          type: string
+        hospitalName:
+          type: string
+        bio:
+          type: string
+
+    CreatePatientProfileRequest:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        dateOfBirth:
+          type: string
+          format: date
+        gender:
+          type: string
+          description: "male | female"
+        bloodType:
+          type: string
+        medicalHistory:
+          type: string
+        emergencyContactName:
+          type: string
+        emergencyContactPhone:
+          type: string
+        timezone:
+          type: string
+
+    CreateCaregiverRelationRequest:
+      type: object
+      properties:
+        caregiverUserId:
+          type: string
+          format: uuid
+        patientUserId:
+          type: string
+          format: uuid
+        relationType:
+          type: string
+        status:
+          type: string
+        canReceiveAlerts:
+          type: boolean
+        linkedAt:
+          type: string
+          format: date-time
+        respondedAt:
+          type: string
+          format: date-time
+
+    CreatePrescriptionRequest:
+      type: object
+      properties:
+        doctorId:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        diagnosis:
+          type: string
+        notes:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        status:
+          type: string
+
+    CreateMedicationRequest:
+      type: object
+      properties:
+        prescriptionId:
+          type: string
+          format: uuid
+        drugName:
+          type: string
+        dosage:
+          type: string
+        unit:
+          type: string
+        withFood:
+          type: boolean
+        mealTiming:
+          type: string
+        instructions:
+          type: string
+        totalDays:
+          type: integer
+        refillReminderDays:
+          type: integer
+        isActive:
+          type: boolean
+
+    CreateMedicationScheduleRequest:
+      type: object
+      properties:
+        medicationId:
+          type: string
+          format: uuid
+        scheduledTime:
+          type: string
+          description: "HH:MM:SS"
+        frequency:
+          type: string
+
+    CreateScheduleDayRequest:
+      type: object
+      properties:
+        scheduleId:
+          type: string
+          format: uuid
+        dayOfWeek:
+          type: integer
+
+    CreateSmartBoxRequest:
+      type: object
+      properties:
+        patientId:
+          type: string
+          format: uuid
+        deviceSerialNumber:
+          type: string
+        deviceName:
+          type: string
+        firmwareVersion:
+          type: string
+        wifiSsid:
+          type: string
+        isOnline:
+          type: boolean
+        lastSeenAt:
+          type: string
+          format: date-time
+        registeredAt:
+          type: string
+          format: date-time
+
+    CreateBoxCompartmentRequest:
+      type: object
+      properties:
+        boxId:
+          type: string
+          format: uuid
+        medicationId:
+          type: string
+          format: uuid
+        compartmentNumber:
+          type: integer
+        isLocked:
+          type: boolean
+        lastOpenedAt:
+          type: string
+          format: date-time
+
+    CreateBoxLogRequest:
+      type: object
+      properties:
+        compartmentId:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+        triggeredBy:
+          type: string
+        eventTime:
+          type: string
+          format: date-time
+        syncedAt:
+          type: string
+          format: date-time
+
+    CreateDoseRecordRequest:
+      type: object
+      properties:
+        medicationId:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        scheduleId:
+          type: string
+          format: uuid
+        compartmentId:
+          type: string
+          format: uuid
+        scheduledAt:
+          type: string
+          format: date-time
+        takenAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        confirmedBy:
+          type: string
+        notes:
+          type: string
+
+    CreateNotificationRequest:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        doseRecordId:
+          type: string
+          format: uuid
+        type:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+        isRead:
+          type: boolean
+        readAt:
+          type: string
+          format: date-time
+
+    CreateAdherenceReportRequest:
+      type: object
+      properties:
+        patientId:
+          type: string
+          format: uuid
+        prescriptionId:
+          type: string
+          format: uuid
+        reportDate:
+          type: string
+          format: date
+        adherencePercentage:
+          type: number
+        aiInsights:
+          type: string
+
+    CreateUserDeviceRequest:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        fcmToken:
+          type: string
+        deviceType:
+          type: string
+        deviceName:
+          type: string
+        isActive:
+          type: boolean
+
+  # A small reusable paths collection used above
+  pathsCollection:
+    standardCollection:
+      get:
+        tags: [Entities]
+        summary: List resources
+        responses:
+          "200":
+            description: OK
+      post:
+        tags: [Entities]
+        summary: Create resource
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                type: object
+        responses:
+          "201":
+            description: Created
+
+tags:
+  - name: Users
+  - name: Entities
