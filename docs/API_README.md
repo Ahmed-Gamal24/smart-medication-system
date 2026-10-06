@@ -2,20 +2,25 @@ Smart Medication App — API Hand-off
 =================================
 
 What this contains
-- `openapi.yaml`: Minimal OpenAPI 3.0 spec for frontend integration (CRUD shapes and representative DTOs).
+- `openapi.yaml`: Minimal OpenAPI 3.0 spec for frontend integration (auth, CRUD shapes, and representative DTOs).
 
 Base URL (local dev)
 - http://localhost:8080
 
 Auth
-- Currently no authentication implemented. Plan: add JWT + role-based checks (doctors/patients/caregivers).
+- Authentication is implemented with JWT bearer tokens.
+- Public endpoints: `/auth/register`, `/auth/login`, `/v3/api-docs/**`, `/swagger-ui/**`, `/swagger-ui.html`.
+- Protected endpoints require `Authorization: Bearer <accessToken>`.
+- Prescription write access is restricted to `ROLE_DOCTOR`.
 
-Key endpoints (CRUD pattern)
-- `POST /users` — Create user (see `CreateUserRequest` schema in `openapi.yaml`)
-- `GET /users` — List users
-- `GET /users/{id}` — Get user by id
-- `PUT /users/{id}` — Update user
-- `DELETE /users/{id}` — Delete user
+Key endpoints
+- `POST /auth/register` — Register a user and receive a JWT.
+- `POST /auth/login` — Log in and receive a JWT.
+- `GET /users` — List users (requires auth)
+- `GET /users/{id}` — Get user by id (requires auth)
+- `PUT /users/{id}` — Update user (requires auth)
+- `DELETE /users/{id}` — Delete user (requires auth)
+- `POST /users` — Create user (requires auth)
 
 - The same CRUD shape is used across other resources (doctors, patients, caregivers, prescriptions, medications, medication-schedules, schedule-days, smart-boxes, box-compartments, box-logs, dose-records, notifications, adherence-reports, user-devices).
 

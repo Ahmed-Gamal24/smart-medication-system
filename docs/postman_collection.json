@@ -1,10 +1,80 @@
 {
   "info": {
     "_postman_id": "c1a2b3d4-e5f6-7890-abcd-ef0123456789",
-    "name": "Smart Medication App - Example Requests",
+    "name": "Smart Medication App - Auth + Example API Requests",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "authToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
   "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Jane Doe\",\n  \"password\": \"SecurePass123\",\n  \"email\": \"jane@example.com\",\n  \"phone\": \"+966500000000\",\n  \"role\": \"patient\",\n  \"preferredLanguage\": \"en\",\n  \"profilePictureUrl\": \"https://example.com/avatar.png\",\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {},
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"accessToken\": \"eyJhbGciOiJIUzI1NiJ9...\",\n  \"tokenType\": \"Bearer\",\n  \"expiresIn\": 43200,\n  \"userId\": \"11111111-2222-3333-4444-555555555555\",\n  \"role\": \"patient\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"jane@example.com\",\n  \"password\": \"SecurePass123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"accessToken\": \"eyJhbGciOiJIUzI1NiJ9...\",\n  \"tokenType\": \"Bearer\",\n  \"expiresIn\": 43200,\n  \"userId\": \"11111111-2222-3333-4444-555555555555\",\n  \"role\": \"patient\"\n}"
+            }
+          ]
+        }
+      ]
+    },
     {
       "name": "Users",
       "item": [
@@ -13,17 +83,16 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Ahmed Ali\",\n  \"passwordHash\": \"hashed-password-value\",\n  \"email\": \"ahmed.ali@example.com\",\n  \"phone\": \"+201234567890\",\n  \"role\": \"patient\",\n  \"preferredLanguage\": \"en\",\n  \"profilePictureUrl\": \"https://example.com/avatar.png\",\n  \"isActive\": true\n}"
+              "raw": "{\n  \"fullName\": \"Ahmed Ali\",\n  \"password\": \"SecurePass123\",\n  \"email\": \"ahmed.ali@example.com\",\n  \"phone\": \"+201234567890\",\n  \"role\": \"patient\",\n  \"preferredLanguage\": \"en\",\n  \"profilePictureUrl\": \"https://example.com/avatar.png\",\n  \"isActive\": true\n}"
             },
             "url": {
-              "raw": "http://localhost:8080/users",
-              "protocol": "http",
-              "host": ["localhost"],
-              "port": "8080",
+              "raw": "{{baseUrl}}/users",
+              "host": ["{{baseUrl}}"],
               "path": ["users"]
             }
           },
@@ -41,8 +110,14 @@
           "name": "Get Users",
           "request": {
             "method": "GET",
-            "header": [],
-            "url": { "raw": "http://localhost:8080/users", "protocol": "http", "host": ["localhost"], "port": "8080", "path": ["users"] }
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["users"]
+            }
           },
           "response": [
             {
@@ -62,14 +137,28 @@
           "name": "Create Prescription",
           "request": {
             "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"doctorId\": \"11111111-2222-3333-4444-555555555555\",\n  \"patientId\": \"22222222-3333-4444-5555-666666666666\",\n  \"diagnosis\": \"Hypertension\",\n  \"notes\": \"Take once daily\",\n  \"startDate\": \"2026-09-01\",\n  \"endDate\": \"2026-10-01\",\n  \"status\": \"active\"\n}"
             },
-            "url": { "raw": "http://localhost:8080/prescriptions", "protocol": "http", "host": ["localhost"], "port": "8080", "path": ["prescriptions"] }
+            "url": {
+              "raw": "{{baseUrl}}/prescriptions",
+              "host": ["{{baseUrl}}"],
+              "path": ["prescriptions"]
+            }
           },
-          "response": [ { "name": "201", "status": "Created", "code": 201, "body": "{ \"id\": \"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\", \"doctorId\": \"11111111-2222-3333-4444-555555555555\" }" } ]
+          "response": [
+            {
+              "name": "201",
+              "status": "Created",
+              "code": 201,
+              "body": "{ \"id\": \"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\", \"doctorId\": \"11111111-2222-3333-4444-555555555555\" }"
+            }
+          ]
         }
       ]
     },
@@ -80,14 +169,28 @@
           "name": "Create Medication",
           "request": {
             "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"prescriptionId\": \"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\",\n  \"drugName\": \"Amlodipine\",\n  \"dosage\": \"5 mg\",\n  \"unit\": \"mg\",\n  \"withFood\": false,\n  \"mealTiming\": \"any\",\n  \"instructions\": \"Once daily in the morning\",\n  \"totalDays\": 30,\n  \"refillReminderDays\": 3,\n  \"isActive\": true\n}"
             },
-            "url": { "raw": "http://localhost:8080/medications", "protocol": "http", "host": ["localhost"], "port": "8080", "path": ["medications"] }
+            "url": {
+              "raw": "{{baseUrl}}/medications",
+              "host": ["{{baseUrl}}"],
+              "path": ["medications"]
+            }
           },
-          "response": [ { "name": "201", "status": "Created", "code": 201, "body": "{ \"id\": \"99999999-8888-7777-6666-555555555555\", \"drugName\": \"Amlodipine\" }" } ]
+          "response": [
+            {
+              "name": "201",
+              "status": "Created",
+              "code": 201,
+              "body": "{ \"id\": \"99999999-8888-7777-6666-555555555555\", \"drugName\": \"Amlodipine\" }"
+            }
+          ]
         }
       ]
     },
@@ -98,14 +201,28 @@
           "name": "Register Smart Box",
           "request": {
             "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"patientId\": \"22222222-3333-4444-5555-666666666666\",\n  \"deviceSerialNumber\": \"SN-00012345\",\n  \"deviceName\": \"Home Box\",\n  \"firmwareVersion\": \"1.0.0\",\n  \"wifiSsid\": \"HomeWiFi\",\n  \"isOnline\": false,\n  \"lastSeenAt\": null,\n  \"registeredAt\": \"2026-09-27T10:00:00+02:00\"\n}"
             },
-            "url": { "raw": "http://localhost:8080/api/smart-boxes", "protocol": "http", "host": ["localhost"], "port": "8080", "path": ["api","smart-boxes"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/smart-boxes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "smart-boxes"]
+            }
           },
-          "response": [ { "name": "201", "status": "Created", "code": 201, "body": "{ \"id\": \"bbbbbbbb-cccc-dddd-eeee-ffffffffffff\", \"deviceSerialNumber\": \"SN-00012345\" }" } ]
+          "response": [
+            {
+              "name": "201",
+              "status": "Created",
+              "code": 201,
+              "body": "{ \"id\": \"bbbbbbbb-cccc-dddd-eeee-ffffffffffff\", \"deviceSerialNumber\": \"SN-00012345\" }"
+            }
+          ]
         }
       ]
     }

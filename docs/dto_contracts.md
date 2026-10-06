@@ -4,9 +4,32 @@ DTO Contracts (frozen)
 Overview
 - This document lists the request DTOs and their required fields (frontend contract). All date/time fields use ISO-8601. UUIDs are strings.
 
+Auth contracts
+
+`CreateUserRequest` for registration (`POST /auth/register`)
+- `fullName` (string) — required
+- `password` (string) — required, 8–72 chars
+- `email` (string, email) — required
+- `phone` (string) — optional
+- `role` (string) — required, one of `doctor`, `patient`, `caregiver`
+- `preferredLanguage` (string) — required, `ar` or `en`
+- `profilePictureUrl` (string, uri) — optional
+- `isActive` (boolean) — optional, default `true`
+
+`LoginRequest` (`POST /auth/login`)
+- `email` (string, email) — required
+- `password` (string) — required
+
+`AuthResponse`
+- `accessToken` (string) — JWT bearer token
+- `tokenType` (string) — always `Bearer`
+- `expiresIn` (integer) — seconds until token expiry
+- `userId` (uuid) — user id
+- `role` (string) — user role
+
 `CreateUserRequest` (POST /users)
 - `fullName` (string) — required
-- `passwordHash` (string) — required
+- `password` (string) — required, 8–72 chars
 - `email` (string, email) — required
 - `phone` (string) — optional
 - `role` (string) — required, one of `doctor`, `patient`, `caregiver`
