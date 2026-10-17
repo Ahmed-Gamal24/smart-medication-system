@@ -1,15 +1,22 @@
 package dev.smart.medication.app.caregivers.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.util.UUID;
 
 public class CreateCaregiverRelationRequest {
 
-    private UUID caregiverUserId;
-    private UUID patientUserId;
+    @NotNull private UUID caregiverUserId;
+    @NotNull private UUID patientUserId;
+
+    @jakarta.validation.constraints.Size(max = 255)
     private String relationType;
+
     private String status;
     private boolean canReceiveAlerts;
     private String linkedAt;
+
+    @jakarta.validation.constraints.Size(max = 255)
     private String respondedAt;
 
     public UUID getCaregiverUserId() {

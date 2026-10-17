@@ -1,18 +1,27 @@
 package dev.smart.medication.app.patients.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.time.LocalDate;
 import java.util.UUID;
 
 public class CreatePatientProfileRequest {
 
-    private UUID userId;
+    @NotNull private UUID userId;
     private LocalDate dateOfBirth;
+
+    @jakarta.validation.constraints.Size(max = 255)
     private String gender;
+
     private String bloodType;
     private String medicalHistory;
     private String emergencyContactName;
+
+    @jakarta.validation.constraints.Size(max = 255)
     private String emergencyContactPhone;
-    private String timezone;
+
+    @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.NotBlank
+    private String timezone = "Africa/Cairo";
 
     public UUID getUserId() {
         return userId;

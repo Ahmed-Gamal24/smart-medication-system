@@ -5,6 +5,16 @@ import java.util.UUID;
 
 public class SmartBoxResponse {
 
+    private boolean paired;
+
+    public boolean isPaired() {
+        return paired;
+    }
+
+    public void setPaired(boolean value) {
+        paired = value;
+    }
+
     private UUID id;
     private UUID patientId;
     private String deviceSerialNumber;

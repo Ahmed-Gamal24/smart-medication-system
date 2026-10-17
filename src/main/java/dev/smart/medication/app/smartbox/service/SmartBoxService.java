@@ -1,116 +1,84 @@
 package dev.smart.medication.app.smartbox.service;
 
-import java.util.List;
-import java.util.UUID;
-import java.sql.Timestamp;
-import java.time.OffsetDateTime;
-
-import org.springframework.stereotype.Service;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataAccessException;
-
+import dev.smart.medication.app.auth.security.AccessPolicy;
 import dev.smart.medication.app.smartbox.entity.SmartBox;
 import dev.smart.medication.app.smartbox.repository.SmartBoxRepository;
 
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
 @Service
+@Transactional
 public class SmartBoxService {
-
     private final SmartBoxRepository smartBoxRepository;
-    private final JdbcTemplate jdbcTemplate;
-    private static final Logger log = LoggerFactory.getLogger(SmartBoxService.class);
+    private final AccessPolicy access;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-    public SmartBoxService(SmartBoxRepository smartBoxRepository, JdbcTemplate jdbcTemplate) {
+    public SmartBoxService(
+            SmartBoxRepository smartBoxRepository,
+            AccessPolicy access,
+            org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.smartBoxRepository = smartBoxRepository;
-        this.jdbcTemplate = jdbcTemplate;
+        this.access = access;
+        this.jdbc = jdbc;
     }
 
     public SmartBox createSmartBox(SmartBox smartBox) {
-        // Ensure serial duplicate
-        if (smartBox.getDeviceSerialNumber() != null && (smartBox.getDeviceSerialNumberDuplicate() == null
-                || smartBox.getDeviceSerialNumberDuplicate().isEmpty())) {
-            smartBox.setDeviceSerialNumberDuplicate(smartBox.getDeviceSerialNumber());
-        }
-        // Default paired to false
-        smartBox.setPaired(smartBox.isPaired());
-
-        log.info(
-                "Inserting SmartBox via JdbcTemplate: patientId={} deviceSerialNumber={} deviceSerialNumberDuplicate={} isPaired={}",
-                smartBox.getPatientId(), smartBox.getDeviceSerialNumber(), smartBox.getDeviceSerialNumberDuplicate(),
-                smartBox.isPaired());
-
-        String sql = "INSERT INTO smart_boxes (id, patient_id, device_serial, device_serial_number, device_name, firmware_version, wifi_ssid, is_online, is_paired, last_seen_at, registered_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?, now(), now())";
-
-        UUID id = smartBox.getId() == null ? UUID.randomUUID() : smartBox.getId();
-
-        Object lastSeen = null;
-        OffsetDateTime lsa = smartBox.getLastSeenAt();
-        if (lsa != null) {
-            lastSeen = Timestamp.from(lsa.toInstant());
-        }
-
-        int attempts = 0;
-        while (true) {
-            try {
-                jdbcTemplate.update(sql,
-                        id,
-                        smartBox.getPatientId(),
-                        smartBox.getDeviceSerialNumber(),
-                        smartBox.getDeviceSerialNumberDuplicate(),
-                        smartBox.getDeviceName(),
-                        smartBox.getFirmwareVersion(),
-                        smartBox.getWifiSsid(),
-                        smartBox.isOnline(),
-                        smartBox.isPaired(),
-                        lastSeen);
-
-                smartBox.setId(id);
-                return smartBox;
-            } catch (DataAccessException ex) {
-                attempts++;
-                log.warn("Insert failed (attempt {}) due to DB error: {}", attempts, ex.getMessage());
-                String msg = ex.getMessage() == null ? "" : ex.getMessage().toLowerCase();
-                if ((msg.contains("device_serial_number") || msg.contains("device_serial")) && attempts <= 3) {
-                    String suffix = "-" + UUID.randomUUID().toString().substring(0, 8);
-                    String current = smartBox.getDeviceSerialNumberDuplicate() != null
-                            && !smartBox.getDeviceSerialNumberDuplicate().isEmpty()
-                                    ? smartBox.getDeviceSerialNumberDuplicate()
-                                    : smartBox.getDeviceSerialNumber();
-                    String newDup = current + suffix;
-                    log.info("Adjusting device_serial_number to avoid duplicate: {}", newDup);
-                    smartBox.setDeviceSerialNumberDuplicate(newDup);
-                    continue;
-                }
-                throw ex;
-            }
-        }
+        access.requirePatientWrite(smartBox.getPatientId());
+        if (Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                        "select exists(select 1 from hardware_assets where serial=?)",
+                        Boolean.class,
+                        smartBox.getDeviceSerialNumber())))
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "Use a physical pairing ticket for this provisioned device");
+        smartBox.setOnline(false);
+        smartBox.setLastSeenAt(null);
+        smartBox.setFirmwareVersion(null);
+        smartBox.setRegisteredAt(null);
+        smartBox.setCreatedAt(null);
+        smartBox.setPaired(false);
+        return smartBoxRepository.save(smartBox);
     }
 
     public List<SmartBox> getAllSmartBoxes() {
-        return smartBoxRepository.findAll();
+        return smartBoxRepository.findByPatientIdIn(
+                access.readablePatientIds(), dev.smart.medication.app.common.ListWindow.request());
     }
 
     public SmartBox getSmartBoxById(UUID id) {
-        return smartBoxRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Smart box not found"));
+        SmartBox box = smartBoxRepository.findById(id).orElseThrow(AccessPolicy::notFound);
+        access.requirePatientRead(box.getPatientId());
+        return box;
     }
 
-    public SmartBox updateSmartBox(UUID id, SmartBox updatedSmartBox) {
+    public SmartBox updateSmartBox(UUID id, SmartBox submitted) {
         SmartBox existing = getSmartBoxById(id);
-        existing.setPatientId(updatedSmartBox.getPatientId());
-        existing.setDeviceSerialNumber(updatedSmartBox.getDeviceSerialNumber());
-        existing.setDeviceName(updatedSmartBox.getDeviceName());
-        existing.setFirmwareVersion(updatedSmartBox.getFirmwareVersion());
-        existing.setWifiSsid(updatedSmartBox.getWifiSsid());
-        existing.setOnline(updatedSmartBox.isOnline());
-        existing.setLastSeenAt(updatedSmartBox.getLastSeenAt());
-        existing.setRegisteredAt(updatedSmartBox.getRegisteredAt());
+        access.requirePatientWrite(existing.getPatientId());
+        AccessPolicy.sameOwner(existing.getPatientId(), submitted.getPatientId());
+        if (!java.util.Objects.equals(
+                existing.getDeviceSerialNumber(), submitted.getDeviceSerialNumber()))
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "Device serials are immutable");
+        existing.setDeviceName(submitted.getDeviceName());
         return smartBoxRepository.save(existing);
     }
 
     public void deleteSmartBox(UUID id) {
         SmartBox existing = getSmartBoxById(id);
+        access.requirePatientWrite(existing.getPatientId());
+        jdbc.query(
+                "select id from users where id=? for key share",
+                (row, n) -> row.getObject(1, UUID.class),
+                existing.getPatientId());
+        jdbc.query(
+                "select id from hardware_assets where paired_box_id=? for update",
+                (row, n) -> row.getObject(1, UUID.class),
+                id);
         smartBoxRepository.delete(existing);
     }
 }

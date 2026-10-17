@@ -1,11 +1,13 @@
 package dev.smart.medication.app.patients.controller;
 
-import java.util.List;
-import java.util.UUID;
-import java.util.stream.Collectors;
+import dev.smart.medication.app.patients.dto.CreatePatientProfileRequest;
+import dev.smart.medication.app.patients.dto.PatientProfileResponse;
+import dev.smart.medication.app.patients.entity.PatientProfile;
+import dev.smart.medication.app.patients.service.PatientProfileService;
+
+import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
-import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,10 +17,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import dev.smart.medication.app.patients.dto.CreatePatientProfileRequest;
-import dev.smart.medication.app.patients.dto.PatientProfileResponse;
-import dev.smart.medication.app.patients.entity.PatientProfile;
-import dev.smart.medication.app.patients.service.PatientProfileService;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/patients")
@@ -54,14 +55,19 @@ public class PatientProfileController {
                 .collect(Collectors.toList());
     }
 
+    @GetMapping("/by-user/{userId}")
+    public PatientProfileResponse byUser(@PathVariable UUID userId) {
+        return toResponse(patientProfileService.getByUserId(userId));
+    }
+
     @GetMapping("/{id}")
     public PatientProfileResponse getPatientProfileById(@PathVariable UUID id) {
         return toResponse(patientProfileService.getPatientProfileById(id));
     }
 
     @PutMapping("/{id}")
-    public PatientProfileResponse updatePatientProfile(@PathVariable UUID id,
-            @Valid @RequestBody CreatePatientProfileRequest request) {
+    public PatientProfileResponse updatePatientProfile(
+            @PathVariable UUID id, @Valid @RequestBody CreatePatientProfileRequest request) {
         PatientProfile patientProfile = new PatientProfile();
         patientProfile.setUserId(request.getUserId());
         patientProfile.setDateOfBirth(request.getDateOfBirth());

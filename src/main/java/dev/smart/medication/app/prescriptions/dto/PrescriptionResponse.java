@@ -1,7 +1,7 @@
 package dev.smart.medication.app.prescriptions.dto;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public class PrescriptionResponse {
@@ -14,7 +14,7 @@ public class PrescriptionResponse {
     private LocalDate startDate;
     private LocalDate endDate;
     private String status;
-    private LocalDateTime createdAt;
+    private OffsetDateTime createdAt;
 
     public UUID getId() {
         return id;
@@ -80,11 +80,11 @@ public class PrescriptionResponse {
         this.status = status;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public OffsetDateTime getCreatedAt() {
         return createdAt;
     }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public void setCreatedAt(OffsetDateTime createdAt) {
         this.createdAt = createdAt;
     }
 }

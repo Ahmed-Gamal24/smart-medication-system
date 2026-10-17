@@ -1,24 +1,26 @@
 package dev.smart.medication.app.medications.dto;
 
-import java.util.UUID;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
+import java.util.UUID;
+
 public class CreateMedicationRequest {
 
-    @NotNull
-    private UUID prescriptionId;
+    @NotNull private UUID prescriptionId;
 
     @NotNull
+    @jakarta.validation.constraints.Size(max = 255)
     private String drugName;
 
-    @NotNull
-    private String dosage;
+    @NotNull private String dosage;
 
+    @jakarta.validation.constraints.Size(max = 50)
     private String unit;
 
     private boolean withFood;
 
+    @jakarta.validation.constraints.Size(max = 255)
     private String mealTiming;
 
     private String instructions;

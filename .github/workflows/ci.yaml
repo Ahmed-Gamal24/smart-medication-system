@@ -1,0 +1,47 @@
+name: Backend checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ['14.24', '18.6']
+    env:
+      TEST_POSTGRES_IMAGE: postgres:${{ matrix.postgres }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Start disposable PostgreSQL
+        run: docker compose -f compose.test.yaml up -d --wait
+      - name: Build and run integration tests
+        run: ./mvnw -B verify
+      - name: Verify Docker packaging
+        if: matrix.postgres == '18.6'
+        run: docker build --tag smart-medication-ci .
+      - uses: actions/setup-node@v7
+        if: matrix.postgres == '18.6'
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Exercise the actual mobile client against an isolated API
+        if: matrix.postgres == '18.6'
+        run: ./ops/smoke_mobile_api.sh
+      - name: Remove test database
+        if: always()
+        run: docker compose -f compose.test.yaml down --volumes

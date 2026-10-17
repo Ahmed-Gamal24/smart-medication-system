@@ -1,12 +1,17 @@
 package dev.smart.medication.app.smartbox.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public class CreateBoxLogRequest {
 
-    private UUID compartmentId;
+    @NotNull private UUID compartmentId;
+
+    @jakarta.validation.constraints.Size(max = 255)
     private String eventType;
+
     private String triggeredBy;
     private OffsetDateTime eventTime;
     private OffsetDateTime syncedAt;

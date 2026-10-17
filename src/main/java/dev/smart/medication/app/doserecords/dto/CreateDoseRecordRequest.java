@@ -1,17 +1,24 @@
 package dev.smart.medication.app.doserecords.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public class CreateDoseRecordRequest {
 
-    private UUID medicationId;
-    private UUID patientId;
+    @NotNull private UUID medicationId;
+    @NotNull private UUID patientId;
     private UUID scheduleId;
     private UUID compartmentId;
-    private OffsetDateTime scheduledAt;
+    @NotNull private OffsetDateTime scheduledAt;
     private OffsetDateTime takenAt;
+
+    @jakarta.validation.constraints.NotBlank
+    @jakarta.validation.constraints.Pattern(regexp = "taken|missed|skipped|late")
+    @jakarta.validation.constraints.Size(max = 255)
     private String status;
+
     private String confirmedBy;
     private String notes;
 

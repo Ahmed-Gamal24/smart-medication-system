@@ -1,6 +1,6 @@
 package dev.smart.medication.app.user.dto;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public class UserResponse {
@@ -13,8 +13,18 @@ public class UserResponse {
     private String preferredLanguage;
     private String profilePictureUrl;
     private boolean isActive;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+    private boolean emailVerified;
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(boolean value) {
+        emailVerified = value;
+    }
+
+    private OffsetDateTime createdAt;
+    private OffsetDateTime updatedAt;
 
     public UUID getId() {
         return id;
@@ -80,19 +90,19 @@ public class UserResponse {
         isActive = active;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public OffsetDateTime getCreatedAt() {
         return createdAt;
     }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public void setCreatedAt(OffsetDateTime createdAt) {
         this.createdAt = createdAt;
     }
 
-    public LocalDateTime getUpdatedAt() {
+    public OffsetDateTime getUpdatedAt() {
         return updatedAt;
     }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
+    public void setUpdatedAt(OffsetDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
 }

@@ -10,3 +10,7 @@ target
 *.log
 *.pid
 backups/
+
+mobile/
+node_modules/
+ops/

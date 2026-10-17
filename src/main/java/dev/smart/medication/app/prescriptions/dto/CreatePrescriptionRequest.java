@@ -1,26 +1,26 @@
 package dev.smart.medication.app.prescriptions.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.time.LocalDate;
 import java.util.UUID;
 
-import jakarta.validation.constraints.NotNull;
-
 public class CreatePrescriptionRequest {
 
-    @NotNull
-    private UUID doctorId;
+    @NotNull private UUID doctorId;
 
-    @NotNull
-    private UUID patientId;
+    @NotNull private UUID patientId;
 
+    @jakarta.validation.constraints.Size(max = 255)
     private String diagnosis;
+
     private String notes;
 
-    @NotNull
-    private LocalDate startDate;
+    @NotNull private LocalDate startDate;
 
     private LocalDate endDate;
 
+    @jakarta.validation.constraints.Size(max = 255)
     private String status = "active";
 
     public UUID getDoctorId() {

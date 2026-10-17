@@ -38,3 +38,18 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# React Native / Expo
+node_modules/
+.expo/
+mobile/dist-preview/
+mobile/android/
+mobile/ios/
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+
+# Generated native preview packages
+mobile/artifacts/
+mobile/.preview-signing/

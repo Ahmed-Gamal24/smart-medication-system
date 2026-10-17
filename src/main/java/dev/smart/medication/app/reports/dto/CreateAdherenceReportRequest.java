@@ -5,10 +5,16 @@ import java.util.UUID;
 
 public class CreateAdherenceReportRequest {
 
-    private UUID patientId;
-    private UUID prescriptionId;
-    private LocalDate reportDate;
+    @jakarta.validation.constraints.NotNull private UUID patientId;
+    @jakarta.validation.constraints.NotNull private UUID prescriptionId;
+    @jakarta.validation.constraints.NotNull private LocalDate reportDate;
+
+    @jakarta.validation.constraints.NotNull
+    @jakarta.validation.constraints.DecimalMin("0")
+    @jakarta.validation.constraints.DecimalMax("100")
     private Float adherencePercentage;
+
+    @jakarta.validation.constraints.Size(max = 255)
     private String aiInsights;
 
     public UUID getPatientId() {

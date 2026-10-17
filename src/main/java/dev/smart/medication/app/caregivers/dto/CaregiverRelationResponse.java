@@ -5,6 +5,25 @@ import java.util.UUID;
 
 public class CaregiverRelationResponse {
 
+    private String caregiverName;
+    private String patientName;
+
+    public String getCaregiverName() {
+        return caregiverName;
+    }
+
+    public void setCaregiverName(String value) {
+        caregiverName = value;
+    }
+
+    public String getPatientName() {
+        return patientName;
+    }
+
+    public void setPatientName(String value) {
+        patientName = value;
+    }
+
     private UUID id;
     private UUID caregiverUserId;
     private UUID patientUserId;

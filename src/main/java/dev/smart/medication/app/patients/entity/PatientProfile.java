@@ -1,22 +1,20 @@
 package dev.smart.medication.app.patients.entity;
 
-import java.time.LocalDate;
-import java.util.UUID;
-
-import org.hibernate.annotations.UuidGenerator;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.UuidGenerator;
+
+import java.time.LocalDate;
+import java.util.UUID;
+
 @Entity
 @Table(name = "patient_profiles")
 public class PatientProfile {
 
-    @Id
-    @UuidGenerator
-    private UUID id;
+    @Id @UuidGenerator private UUID id;
 
     @Column(name = "user_id", nullable = false, unique = true)
     private UUID userId;
@@ -41,6 +39,17 @@ public class PatientProfile {
 
     @Column(name = "timezone")
     private String timezone;
+
+    @Column(name = "timezone_changed_at")
+    private java.time.OffsetDateTime timezoneChangedAt;
+
+    public java.time.OffsetDateTime getTimezoneChangedAt() {
+        return timezoneChangedAt;
+    }
+
+    public void setTimezoneChangedAt(java.time.OffsetDateTime value) {
+        timezoneChangedAt = value;
+    }
 
     public UUID getId() {
         return id;

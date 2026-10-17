@@ -1,11 +1,16 @@
 package dev.smart.medication.app.doctors.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.util.UUID;
 
 public class CreateDoctorProfileRequest {
 
-    private UUID userId;
+    @NotNull private UUID userId;
+
+    @jakarta.validation.constraints.Size(max = 255)
     private String specialty;
+
     private String licenseNumber;
     private String hospitalName;
     private String bio;

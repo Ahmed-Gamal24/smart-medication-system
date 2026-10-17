@@ -1,13 +1,23 @@
 package dev.smart.medication.app.medications.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.util.UUID;
 
 public class CreateMedicationScheduleRequest {
 
-    private UUID medicationId;
+    @NotNull private UUID medicationId;
+
+    @jakarta.validation.constraints.NotBlank
+    @jakarta.validation.constraints.Pattern(regexp = "([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]")
+    @jakarta.validation.constraints.Size(max = 255)
     private String scheduledTime;
+
+    @jakarta.validation.constraints.NotBlank
+    @jakarta.validation.constraints.Pattern(regexp = "daily|specific_days|as_needed")
     private String frequency;
-    private boolean isActive;
+
+    private boolean isActive = true;
 
     public UUID getMedicationId() {
         return medicationId;

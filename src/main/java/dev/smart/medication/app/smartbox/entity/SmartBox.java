@@ -1,30 +1,22 @@
 package dev.smart.medication.app.smartbox.entity;
 
-import java.time.OffsetDateTime;
-import java.time.LocalDateTime;
-import java.util.UUID;
-
-import org.hibernate.annotations.UuidGenerator;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.annotation.LastModifiedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EntityListeners;
 import jakarta.persistence.Id;
-import jakarta.persistence.Table;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+
+import org.hibernate.annotations.UuidGenerator;
+
+import java.time.OffsetDateTime;
+import java.util.UUID;
 
 @Entity
 @Table(name = "smart_boxes")
-@EntityListeners(AuditingEntityListener.class)
 public class SmartBox {
 
-    @Id
-    @UuidGenerator
-    private UUID id;
+    @Id @UuidGenerator private UUID id;
 
     @Column(name = "patient_id", nullable = false)
     private UUID patientId;
@@ -57,13 +49,11 @@ public class SmartBox {
     @Column(name = "last_seen_at")
     private OffsetDateTime lastSeenAt;
 
-    @CreatedDate
     @Column(name = "registered_at", updatable = false)
-    private LocalDateTime registeredAt;
+    private OffsetDateTime registeredAt;
 
-    @CreatedDate
     @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
+    private OffsetDateTime createdAt;
 
     public UUID getId() {
         return id;
@@ -150,18 +140,18 @@ public class SmartBox {
     }
 
     public OffsetDateTime getRegisteredAt() {
-        return registeredAt == null ? null : registeredAt.atOffset(java.time.ZoneOffset.UTC);
+        return registeredAt;
     }
 
     public void setRegisteredAt(OffsetDateTime registeredAt) {
-        this.registeredAt = registeredAt == null ? null : registeredAt.toLocalDateTime();
+        this.registeredAt = registeredAt;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public OffsetDateTime getCreatedAt() {
         return createdAt;
     }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public void setCreatedAt(OffsetDateTime createdAt) {
         this.createdAt = createdAt;
     }
 
@@ -174,13 +164,9 @@ public class SmartBox {
         if (this.deviceSerialNumberDuplicate == null && this.deviceSerialNumber != null) {
             this.deviceSerialNumberDuplicate = this.deviceSerialNumber;
         }
-        // ensure isPaired default (explicitly set to false if not already true)
-        if (!this.isPaired) {
-            this.isPaired = false;
-        }
-        // ensure createdAt/registeredAt are set if auditing didn't populate yet
+        // Creation timestamps are instants, independent of the JVM default timezone.
         if (this.createdAt == null) {
-            this.createdAt = java.time.LocalDateTime.now();
+            this.createdAt = OffsetDateTime.now(java.time.ZoneOffset.UTC);
         }
         if (this.registeredAt == null) {
             this.registeredAt = this.createdAt;

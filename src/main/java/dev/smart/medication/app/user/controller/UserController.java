@@ -1,24 +1,25 @@
 package dev.smart.medication.app.user.controller;
 
-import java.util.List;
-import java.util.UUID;
-import java.util.stream.Collectors;
+import dev.smart.medication.app.user.dto.ChangePasswordRequest;
+import dev.smart.medication.app.user.dto.UpdateUserRequest;
+import dev.smart.medication.app.user.dto.UserResponse;
+import dev.smart.medication.app.user.entity.User;
+import dev.smart.medication.app.user.service.UserService;
+
+import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
-import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import dev.smart.medication.app.user.dto.CreateUserRequest;
-import dev.smart.medication.app.user.dto.UserResponse;
-import dev.smart.medication.app.user.entity.User;
-import dev.smart.medication.app.user.service.UserService;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/users")
@@ -27,22 +28,6 @@ public class UserController {
 
     public UserController(UserService userService) {
         this.userService = userService;
-    }
-
-    @PostMapping
-    public ResponseEntity<UserResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
-        User user = new User();
-        user.setFullName(request.getFullName());
-        user.setPasswordHash(request.getPassword());
-        user.setEmail(request.getEmail());
-        user.setPhone(request.getPhone());
-        user.setRole(request.getRole());
-        user.setPreferredLanguage(request.getPreferredLanguage());
-        user.setProfilePictureUrl(request.getProfilePictureUrl());
-        user.setActive(request.isActive());
-
-        User saved = userService.createUser(user);
-        return ResponseEntity.created(null).body(toResponse(saved));
     }
 
     @GetMapping
@@ -63,18 +48,16 @@ public class UserController {
     }
 
     @PutMapping("/{id}")
-    public UserResponse updateUser(@PathVariable UUID id, @Valid @RequestBody CreateUserRequest request) {
-        User user = new User();
-        user.setFullName(request.getFullName());
-        user.setPasswordHash(request.getPassword());
-        user.setEmail(request.getEmail());
-        user.setPhone(request.getPhone());
-        user.setRole(request.getRole());
-        user.setPreferredLanguage(request.getPreferredLanguage());
-        user.setProfilePictureUrl(request.getProfilePictureUrl());
-        user.setActive(request.isActive());
+    public UserResponse updateUser(
+            @PathVariable UUID id, @Valid @RequestBody UpdateUserRequest request) {
+        return toResponse(userService.updateUser(id, request));
+    }
 
-        return toResponse(userService.updateUser(id, user));
+    @PutMapping("/{id}/password")
+    public ResponseEntity<Void> changePassword(
+            @PathVariable UUID id, @Valid @RequestBody ChangePasswordRequest request) {
+        userService.changePassword(id, request.currentPassword(), request.newPassword());
+        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/{id}")
@@ -92,6 +75,7 @@ public class UserController {
         response.setPreferredLanguage(user.getPreferredLanguage());
         response.setProfilePictureUrl(user.getProfilePictureUrl());
         response.setActive(user.isActive());
+        response.setEmailVerified(user.isEmailVerified());
         response.setCreatedAt(user.getCreatedAt());
         response.setUpdatedAt(user.getUpdatedAt());
         return response;

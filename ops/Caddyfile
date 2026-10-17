@@ -1,0 +1,13 @@
+{$PUBLIC_HOST} {
+    encode zstd gzip
+    @operator_only path /api/admin/* /actuator/metrics* /actuator/info /v3/api-docs* /swagger-ui* /swagger-ui.html
+    respond @operator_only 404
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        Referrer-Policy "no-referrer"
+        X-Content-Type-Options "nosniff"
+    }
+    reverse_proxy 127.0.0.1:8080 {
+        header_up X-Forwarded-For {remote_host}
+    }
+}

@@ -1,27 +1,22 @@
 package dev.smart.medication.app.reports.entity;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+
+import org.hibernate.annotations.UuidGenerator;
+
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-import org.hibernate.annotations.UuidGenerator;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EntityListeners;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-
 @Entity
 @Table(name = "adherence_reports")
-@EntityListeners(AuditingEntityListener.class)
 public class AdherenceReport {
 
-    @Id
-    @UuidGenerator
-    private UUID id;
+    @Id @UuidGenerator private UUID id;
 
     @Column(name = "patient_id", nullable = false)
     private UUID patientId;
@@ -38,7 +33,6 @@ public class AdherenceReport {
     @Column(name = "ai_insights")
     private String aiInsights;
 
-    @CreatedDate
     @Column(name = "generated_at", updatable = false)
     private OffsetDateTime generatedAt;
 
@@ -96,5 +90,12 @@ public class AdherenceReport {
 
     public void setGeneratedAt(OffsetDateTime generatedAt) {
         this.generatedAt = generatedAt;
+    }
+
+    @PrePersist
+    public void initializeCreationTime() {
+        if (generatedAt == null) {
+            generatedAt = OffsetDateTime.now();
+        }
     }
 }

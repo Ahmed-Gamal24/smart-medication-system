@@ -1,21 +1,23 @@
 package dev.smart.medication.app.smartbox.dto;
 
-import java.time.OffsetDateTime;
-import java.util.UUID;
-
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
 public class CreateSmartBoxRequest {
 
-    @NotNull
-    private UUID patientId;
+    @NotNull private UUID patientId;
 
     @NotBlank
+    @jakarta.validation.constraints.Size(max = 255)
     private String deviceSerialNumber;
 
     private String deviceName;
     private String firmwareVersion;
+
+    @jakarta.validation.constraints.Size(max = 255)
     private String wifiSsid;
 
     private boolean isOnline = false;

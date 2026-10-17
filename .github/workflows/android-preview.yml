@@ -1,0 +1,47 @@
+name: Android preview APK
+on:
+  workflow_dispatch:
+    inputs:
+      api_origin:
+        description: HTTPS staging API origin (no credentials or path)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_origin }}
+      EXPO_NO_TELEMETRY: "1"
+      GRADLE_OPTS: -Dorg.gradle.daemon=false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install the required Android toolchain
+        run: sdkmanager 'platform-tools' 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Compile and verify signed preview APK
+        run: npm run android:preview
+      - uses: actions/upload-artifact@v7
+        with:
+          name: smart-medication-android-preview
+          path: mobile/artifacts/*
+          if-no-files-found: error
+          retention-days: 7
