@@ -1,7 +1,12 @@
 .git
 .idea
 .vscode
+.agents
+.codex
+.aws
 .env
 .env.*
 target
 *.log
+*.pid
+backups/

@@ -2,7 +2,11 @@ HELP.md
 target/
 .env
 .env.*
+!.env.example
 .envrc
+/backups/
+*.log
+*.pid
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/

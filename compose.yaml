@@ -1,0 +1,49 @@
+name: smart-medication
+
+services:
+  db:
+    image: postgres:14.24
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-smart_medication}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smart-medication-local-password}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - type: bind
+        source: ./src/main/resources/db/smart_medication_schema.sql
+        target: /docker-entrypoint-initdb.d/01-schema.sql
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      # The init server accepts Unix sockets only. TCP becomes available after
+      # the schema has been imported and the final PostgreSQL server starts.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      start_period: 20s
+      retries: 12
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      PORT: "8080"
+      DATABASE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-smart_medication}
+      DB_USERNAME: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-smart-medication-local-password}
+      JWT_SECRET: ${JWT_SECRET:-docker-local-development-signing-key-change-before-deploy-2026}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
