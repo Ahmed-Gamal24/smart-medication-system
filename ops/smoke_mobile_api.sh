@@ -11,6 +11,27 @@ node --eval 'if (Number(process.versions.node.split(".")[0]) !== 24) process.exi
 smoke_db_port="${SMOKE_DB_PORT:-15441}"
 smoke_api_port="${SMOKE_API_PORT:-18091}"
 [[ "$smoke_db_port" =~ ^[0-9]{4,5}$ && "$smoke_api_port" =~ ^[0-9]{4,5}$ ]]
+# Refuse occupied ports before creating fixtures or starting Docker/API processes.
+node --input-type=module - "$smoke_db_port" "$smoke_api_port" <<'JS'
+import { createServer } from 'node:net';
+const ports = process.argv.slice(2).map(Number), listeners = [];
+try {
+  if (ports.some(port => port < 1024 || port > 65535) || ports[0] === ports[1])
+    throw new Error('Choose two different unprivileged ports between 1024 and 65535.');
+  for (const port of ports) {
+    const listener = createServer();
+    await new Promise((resolve, reject) => listener.once('error', reject).listen(port, '127.0.0.1', resolve));
+    listeners.push(listener);
+  }
+} catch (error) {
+  console.error(error.code === 'EADDRINUSE'
+    ? 'A smoke-test port is already in use. Set SMOKE_DB_PORT and SMOKE_API_PORT to unused ports.'
+    : 'Smoke-test port preflight failed: ' + (error.code || error.message));
+  process.exitCode = 1;
+} finally {
+  await Promise.all(listeners.map(listener => new Promise(resolve => listener.close(resolve))));
+}
+JS
 smoke_project="smart-medication-api-smoke-$$"
 smoke_dir="$(mktemp -d "${TMPDIR:-/tmp}/smart-medication-api-smoke.XXXXXX")"
 smoke_pid=''
@@ -39,7 +60,7 @@ smoke_pid=$!
 smoke_ready=false
 for ((attempt=0; attempt<90; attempt++)); do
   if ! kill -0 "$smoke_pid" 2>/dev/null; then printf '%s\n' 'Isolated API exited during startup.' >&2; exit 1; fi
-  if curl --fail --silent "http://127.0.0.1:$smoke_api_port/readyz" >/dev/null; then smoke_ready=true; break; fi
+  if curl --fail --silent --connect-timeout 2 --max-time 3 "http://127.0.0.1:$smoke_api_port/readyz" >/dev/null; then smoke_ready=true; break; fi
   sleep 1
 done
 [[ "$smoke_ready" == true ]] || { printf '%s\n' 'Isolated API did not become ready.' >&2; exit 1; }

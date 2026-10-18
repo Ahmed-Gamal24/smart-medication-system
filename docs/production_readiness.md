@@ -317,6 +317,8 @@ repeatable repository-owned check. It creates a dedicated disposable database/AP
 forces datasource and Flyway URLs to that database, disables external delivery, runs
 verification/approval/consent/treatment and confirmation replay/deletion, and cleans
 up its environment. The script passed locally and is included in backend CI.
+It now refuses occupied or colliding ports before starting services, with bounded
+readiness requests. Both refusal checks and the complete HTTP journey passed again.
 
 Production SMTP now requires certificate hostname verification in addition to TLS.
 The affected production-configuration tests passed under Java 21. Test configuration
@@ -325,8 +327,32 @@ migration credentials/URLs. The complete backend suite was then repeated success
 123 tests, zero failures/errors/skips. Final mobile type checking, all fourteen tests,
 Hermes export and the 716-source runtime dependency check passed.
 
+Disposable native project generation also passed for HTTPS preview and production
+variants using synthetic settings: both generated manifests disable cleartext traffic
+and application backup and remove microphone/storage/overlay permissions. This is
+configuration evidence; no production package was signed or published.
+
 An isolated native Android preview builder and manual CI workflow are prepared. The
 builder uses a separate preview signing key, verifies package/signature/permissions,
 and writes artifact checksums and source-snapshot metadata. Native APK results are
 recorded after compilation completes. See [mobile previews](mobile_preview.md) and
 the [device acceptance checklist](release_validation.md).
+
+## Backend dependency patches — 2026-10-18
+
+Spring Boot is now 4.1.1, with Jackson 3.1.8 / 2.21.8 BOMs and Tomcat 11.0.27 patch
+overrides for advisories published after the Boot dependency baseline. The complete
+Java 21 suite passed against an isolated native PostgreSQL 14.24 cluster: 123 tests,
+zero failures/errors/skips. The actual mobile HTTP clinical journey then passed again
+against the rebuilt JAR and a separate disposable Docker database.
+
+The packaged-runtime audit identified five affected libraries in the old JAR and
+no matching advisories among all 109 libraries in the rebuilt JAR. It verifies artifact
+bytes and refuses unidentified libraries or incomplete API results. Six audit-control
+tests passed. Backend CI now runs the audit and retains its timestamped/hash-bound
+report. This is runtime Maven dependency evidence, not a container/JDK/mobile tooling
+security assessment. See [backend dependency review](backend_dependency_review.md).
+
+The previous PostgreSQL 18 result above predates these dependency patches. The CI
+matrix is configured to repeat that verification; no new local PostgreSQL 18 result
+is claimed for this patch set.

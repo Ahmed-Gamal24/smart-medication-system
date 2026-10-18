@@ -53,3 +53,8 @@ mobile/ios/
 # Generated native preview packages
 mobile/artifacts/
 mobile/.preview-signing/
+
+# Local toolchains and resumable native build workspaces
+.local-tools/
+.local-build/
+__pycache__/

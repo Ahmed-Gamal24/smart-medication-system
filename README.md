@@ -87,6 +87,10 @@ For a separately initialized native PostgreSQL test cluster, set TEST_DATABASE_U
 TEST_DB_USERNAME, TEST_DB_PASSWORD and TEST_POSTGRES_BIN_DIR. For a differently named
 Docker test project, set TEST_POSTGRES_PROJECT so the restore drill uses the right server.
 
+After packaging, `python3 ops/audit_backend_dependencies.py` checks every packaged
+runtime library against current OSV advisories. CI runs the same check; see
+[backend dependency review](docs/backend_dependency_review.md) for scope and patch versions.
+
 ## Schema and deployment
 
 `src/main/resources/db/smart_medication_schema.sql` is the immutable original schema
