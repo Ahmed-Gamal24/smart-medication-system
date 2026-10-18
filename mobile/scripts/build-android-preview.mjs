@@ -7,6 +7,7 @@ import {
   realpath,
   rm,
   copyFile,
+  appendFile,
   writeFile,
   stat,
 } from 'node:fs/promises';
@@ -15,13 +16,23 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, X509Certificate } from 'node:crypto';
 import { createRequire } from 'node:module';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const verificationBuilderSha256 = createHash('sha256')
+  .update(await readFile(fileURLToPath(import.meta.url)))
+  .digest('hex');
 const { resolveBuild } = createRequire(import.meta.url)('../config/build.cjs');
-const local = process.argv.includes('--local');
-if (process.argv.slice(2).some((arg) => arg !== '--local'))
-  throw new Error('Usage: npm run android:preview [-- --local]');
+let local = false,
+  resumePath;
+const args = process.argv.slice(2);
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--local') local = true;
+  else if (args[i] === '--resume' && !resumePath && args[i + 1] && !args[i + 1].startsWith('--'))
+    resumePath = resolve(args[++i]);
+  else
+    throw new Error('Usage: npm run android:preview -- [--local] [--resume /absolute/workspace]');
+}
 const env = {
   ...process.env,
   APP_VARIANT: local ? 'local-preview' : 'preview',
@@ -60,75 +71,142 @@ const java = spawnSync(join(env.JAVA_HOME, 'bin', 'java'), ['-version'], { encod
 if (java.status !== 0 || !/(?:openjdk|java) version "21[.]/.test(java.stderr + java.stdout))
   throw new Error('The preview build requires Java 21.');
 const space = await import('node:fs/promises').then((fs) => fs.statfs(root));
-if (Number(space.bavail) * Number(space.bsize) < 2 * 1024 ** 3)
+const minimumFreeBytes = resumePath ? 512 * 1024 ** 2 : 2 * 1024 ** 3;
+if (Number(space.bavail) * Number(space.bsize) < minimumFreeBytes)
   throw new Error(
-    'At least 2 GiB of free project disk space is required; a first SDK/Gradle install needs more.',
+    `${resumePath ? 'At least 512 MiB' : 'At least 2 GiB'} of free project disk space is required; a first SDK/Gradle install needs more.`,
   );
-const workspace = await mkdtemp(
-  join(env.ANDROID_PREVIEW_TEMP_DIR || tmpdir(), 'smart-medication-android-preview-'),
-);
+const workspace = resumePath
+  ? await realpath(resumePath)
+  : await mkdtemp(
+      join(env.ANDROID_PREVIEW_TEMP_DIR || tmpdir(), 'smart-medication-android-preview-'),
+    );
+if (workspace === root || workspace.startsWith(root + '/'))
+  throw new Error('Native workspaces must be outside the mobile source directory.');
 const artifacts = join(root, 'artifacts');
-try {
-  await cp(root, workspace, {
-    recursive: true,
-    filter: (source) => {
-      const part = relative(root, source).split(/[\\/]/)[0];
-      return (
-        ![
-          'node_modules',
-          'android',
-          'ios',
-          'artifacts',
-          'dist-preview',
-          '.expo',
-          '.preview-signing',
-        ].includes(part) && !part.startsWith('.env')
-      );
-    },
-  });
-  const sourceDigest = createHash('sha256');
-  async function hashSource(directory) {
-    for (const name of (await readdir(directory)).sort()) {
-      const path = join(directory, name),
-        info = await stat(path);
-      if (info.isDirectory()) await hashSource(path);
+const marker = '.smart-medication-preview.json';
+const included = (path) => {
+  const part = path.split(/[\\/]/)[0];
+  return (
+    ![
+      'node_modules',
+      'android',
+      'ios',
+      'artifacts',
+      'dist-preview',
+      '.expo',
+      '.preview-signing',
+      marker,
+    ].includes(part) && !part.startsWith('.env')
+  );
+};
+async function fingerprint(directory) {
+  const all = createHash('sha256'),
+    app = createHash('sha256');
+  async function visit(folder) {
+    for (const name of (await readdir(folder)).sort()) {
+      const path = join(folder, name),
+        key = relative(directory, path);
+      if (!included(key)) continue;
+      if ((await stat(path)).isDirectory()) await visit(path);
       else {
-        sourceDigest.update(relative(workspace, path) + '\0');
-        sourceDigest.update(await readFile(path));
-      }
-    }
-  }
-  await hashSource(workspace);
-  const sourceSha256 = sourceDigest.digest('hex');
-  // Hard links keep dependencies inside Metro's project root without duplicating package data.
-  // Separate directories keep generated native build files isolated from the source project.
-  const modules = join(workspace, 'node_modules');
-  const fs = await import('node:fs/promises');
-  async function linkDependencies(source, destination) {
-    await mkdir(destination, { recursive: true });
-    for (const name of await readdir(source)) {
-      const input = join(source, name),
-        output = join(destination, name),
-        info = await fs.lstat(input);
-      if (info.isSymbolicLink()) await fs.symlink(await fs.readlink(input), output);
-      else if (info.isDirectory()) await linkDependencies(input, output);
-      else {
-        try {
-          await fs.link(input, output);
-        } catch (error) {
-          if (error.code !== 'EXDEV') throw error;
-          await copyFile(input, output);
+        const data = await readFile(path);
+        all.update(key + '\0');
+        all.update(data);
+        // The verifier may be repaired without recompiling unchanged application inputs.
+        if (key.replaceAll('\\', '/') !== 'scripts/build-android-preview.mjs') {
+          app.update(key + '\0');
+          app.update(data);
         }
       }
     }
   }
-  await linkDependencies(await realpath(join(root, 'node_modules')), modules);
-  console.log(`Generating isolated ${build.channel} native project: ${workspace}`);
-  run(
-    process.execPath,
-    [join(modules, 'expo', 'bin', 'cli'), 'prebuild', '--platform', 'android', '--no-install'],
-    { cwd: workspace },
-  );
+  await visit(directory);
+  return { sourceSha256: all.digest('hex'), resumeSha256: app.digest('hex') };
+}
+const settings = {
+  channel: build.channel,
+  applicationId: build.applicationId,
+  apiOrigin: build.apiOrigin,
+  architectures,
+  publicEnvironment: Object.fromEntries(
+    [
+      'EXPO_PUBLIC_API_URL',
+      'EXPO_PUBLIC_ACCOUNT_ORIGIN',
+      'EXPO_PUBLIC_PRIVACY_URL',
+      'EAS_PROJECT_ID',
+      'MOBILE_APPLICATION_ID',
+    ].map((key) => [key, env[key] || null]),
+  ),
+};
+let input;
+try {
+  if (resumePath) {
+    input = JSON.parse(await readFile(join(workspace, marker), 'utf8'));
+    if (
+      input.version !== 1 ||
+      input.stage !== 'ready' ||
+      JSON.stringify(input.settings) !== JSON.stringify(settings)
+    )
+      throw new Error(
+        'Resume requires the original variant, API, architecture and public build settings.',
+      );
+    if ((await fingerprint(root)).resumeSha256 !== input.resumeSha256)
+      throw new Error('Mobile application inputs changed. Start a new preview build.');
+    if (!existsSync(join(workspace, 'android', 'gradlew')))
+      throw new Error('The workspace has no complete native project; start a new preview build.');
+    console.log(`Resuming unchanged ${build.channel} native project: ${workspace}`);
+  } else {
+    await cp(root, workspace, {
+      recursive: true,
+      filter: (source) => included(relative(root, source)),
+    });
+    input = {
+      version: 1,
+      stage: 'preparing',
+      settings,
+      ...(await fingerprint(workspace)),
+      baseRevision:
+        spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout?.trim() ||
+        null,
+    };
+    await writeFile(join(workspace, marker), JSON.stringify(input), { mode: 0o600 });
+    // Hard links keep dependencies inside Metro's project root without duplicating package data.
+    // Separate directories keep generated native build files isolated from the source project.
+    const modules = join(workspace, 'node_modules');
+    const fs = await import('node:fs/promises');
+    async function linkDependencies(source, destination) {
+      await mkdir(destination, { recursive: true });
+      for (const name of await readdir(source)) {
+        const input = join(source, name),
+          output = join(destination, name),
+          info = await fs.lstat(input);
+        if (info.isSymbolicLink()) await fs.symlink(await fs.readlink(input), output);
+        else if (info.isDirectory()) await linkDependencies(input, output);
+        else {
+          try {
+            await fs.link(input, output);
+          } catch (error) {
+            if (error.code !== 'EXDEV') throw error;
+            await copyFile(input, output);
+          }
+        }
+      }
+    }
+    await linkDependencies(await realpath(join(root, 'node_modules')), modules);
+    console.log(`Generating isolated ${build.channel} native project: ${workspace}`);
+    run(
+      process.execPath,
+      [join(modules, 'expo', 'bin', 'cli'), 'prebuild', '--platform', 'android', '--no-install'],
+      { cwd: workspace },
+    );
+    await appendFile(
+      join(workspace, 'android', 'app', 'build.gradle'),
+      '\n// Bound Metro processes for local preview builds.\nreact { extraPackagerArgs = ["--max-workers", "2"] }\n',
+    );
+    input.stage = 'ready';
+    await writeFile(join(workspace, marker), JSON.stringify(input));
+  }
   const signing = join(root, '.preview-signing', 'debug.keystore');
   await mkdir(dirname(signing), { recursive: true, mode: 0o700 });
   if (!existsSync(signing))
@@ -162,8 +240,10 @@ try {
       ':app:assembleRelease',
       `-PreactNativeArchitectures=${architectures}`,
       '--no-daemon',
-      '--max-workers=2',
-      '-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m',
+      '--build-cache',
+      '--max-workers=1',
+      '-Pkotlin.compiler.execution.strategy=in-process',
+      '-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=768m',
     ],
     { cwd: join(workspace, 'android') },
   );
@@ -183,18 +263,58 @@ try {
   );
   const tools = toolVersions
     .map((version) => join(sdk, 'build-tools', version))
-    .find((path) => existsSync(join(path, 'apksigner')) && existsSync(join(path, 'aapt2')));
-  if (!tools) throw new Error('Android Build Tools with apksigner and aapt2 are required.');
-  run(join(tools, 'apksigner'), ['verify', '--verbose', '--print-certs', apk]);
+    .find(
+      (path) =>
+        existsSync(join(path, 'apksigner')) &&
+        existsSync(join(path, 'aapt2')) &&
+        existsSync(join(path, 'zipalign')),
+    );
+  if (!tools)
+    throw new Error('Android Build Tools with apksigner, aapt2 and zipalign are required.');
+  const signature = run(join(tools, 'apksigner'), ['verify', '--verbose', '--print-certs', apk], {
+    stdio: 'pipe',
+    encoding: 'utf8',
+  });
+  process.stdout.write(signature.stdout);
+  if (signature.stderr) process.stderr.write(signature.stderr);
+  const certificate = run(
+    join(env.JAVA_HOME, 'bin', 'keytool'),
+    ['-exportcert', '-keystore', signing, '-storepass', 'android', '-alias', 'androiddebugkey'],
+    { stdio: 'pipe' },
+  );
+  const signingCertificateSha256 = new X509Certificate(certificate.stdout).fingerprint256
+    .replaceAll(':', '')
+    .toLowerCase();
+  const signers = [
+    ...signature.stdout.matchAll(
+      /^(?:Signer #\d+|V\d+(?:\.\d+)? Signer(?: #\d+)?):?\s+certificate SHA-256 digest:\s*([a-f0-9]{64})\s*$/gim,
+    ),
+  ];
+  const signerCount = Number(signature.stdout.match(/^Number of signers:\s*(\d+)\s*$/im)?.[1]);
+  if (
+    signerCount !== 1 ||
+    signers.length === 0 ||
+    signers.some((match) => match[1].toLowerCase() !== signingCertificateSha256)
+  )
+    throw new Error('APK must be signed only with the expected local preview certificate.');
+  run(join(tools, 'zipalign'), ['-c', '-P', '16', '4', apk]);
   const badging = spawnSync(join(tools, 'aapt2'), ['dump', 'badging', apk], { encoding: 'utf8' });
   if (badging.status !== 0 || !badging.stdout.includes(`package: name='${build.applicationId}'`))
     throw new Error('APK package does not match the isolated preview identity.');
-  for (const permission of [
+  const nativeCode = badging.stdout.match(/^native-code:\s*(.+)$/m)?.[1] || '';
+  const packagedArchitectures = [...nativeCode.matchAll(/'([^']+)'/g)].map((match) => match[1]);
+  if (
+    [...new Set(architectures.split(','))].sort().join(',') !==
+    packagedArchitectures.sort().join(',')
+  )
+    throw new Error('APK native architectures do not match the requested preview targets.');
+  const forbiddenPermissions = [
     'RECORD_AUDIO',
     'READ_EXTERNAL_STORAGE',
     'WRITE_EXTERNAL_STORAGE',
     'SYSTEM_ALERT_WINDOW',
-  ])
+  ];
+  for (const permission of forbiddenPermissions)
     if (badging.stdout.includes(`uses-permission: name='android.permission.${permission}'`))
       throw new Error(`Preview unexpectedly requests ${permission}.`);
   if (badging.stdout.includes('application-debuggable'))
@@ -206,12 +326,25 @@ try {
   );
   const bool = (name) => {
     const value = manifest.stdout.match(
-      new RegExp(`android:${name}\\([^)]*\\)=\\(type 0x12\\)(0x[0-9a-f]+)`, 'i'),
+      new RegExp(
+        `android:${name}\\([^)]*\\)\\s*=\\s*(?:\\(type\\s+0x12\\)\\s*)?(true|false|0x[0-9a-f]+)\\b`,
+        'i',
+      ),
     )?.[1];
-    return value === undefined ? undefined : Number(value) !== 0;
+    if (value === undefined) return undefined;
+    if (value.toLowerCase() === 'true') return true;
+    if (value.toLowerCase() === 'false') return false;
+    return Number(value) !== 0;
   };
   if (manifest.status !== 0 || bool('usesCleartextTraffic') !== build.cleartext)
     throw new Error('Merged APK does not enforce the expected native transport policy.');
+  if (/android:networkSecurityConfig\(/.test(manifest.stdout))
+    throw new Error(
+      'A network-security configuration could override the verified transport policy.',
+    );
+  for (const permission of forbiddenPermissions)
+    if (manifest.stdout.includes(`android.permission.${permission}`))
+      throw new Error(`Merged manifest unexpectedly declares ${permission}.`);
   if (bool('allowBackup') !== false) throw new Error('Merged APK must disable application backup.');
   const contents = spawnSync(join(env.JAVA_HOME, 'bin', 'jar'), ['tf', apk], {
     encoding: 'utf8',
@@ -227,8 +360,6 @@ try {
   await mkdir(artifacts, { recursive: true });
   const filename = `smart-medication-${build.channel}.apk`;
   await copyFile(apk, join(artifacts, filename));
-  const revision =
-    spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout?.trim() || null;
   await writeFile(join(artifacts, filename + '.sha256'), hash + '  ' + filename + '\n');
   await writeFile(
     join(artifacts, filename + '.json'),
@@ -241,10 +372,14 @@ try {
         sha256: hash,
         bytes: (await stat(apk)).size,
         builtAt: new Date().toISOString(),
-        baseRevision: revision,
-        sourceSha256,
+        baseRevision: input.baseRevision,
+        sourceSha256: input.sourceSha256,
+        appSourceSha256: input.resumeSha256,
+        verificationBuilderSha256,
         nativePolicyVerified: true,
+        zipAlignmentPageBytes: 16384,
         signing: 'local preview key; not a store release',
+        signingCertificateSha256,
         testDataOnly: true,
       },
       null,

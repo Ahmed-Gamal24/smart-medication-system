@@ -8,6 +8,8 @@ The current automated verification is recorded in production_readiness.md.
 | Journey | Expected evidence |
 | --- | --- |
 | Fresh installation | Starts without Metro; English/Arabic and large text remain usable; no unexpected microphone/storage permission |
+| Native page sizes | ZIP and ELF LOAD/RELRO reports match the APK hash; install and run on a 16 KB device (`adb shell getconf PAGE_SIZE` returns 16384) |
+| App update | Upgrade a signed installation with queued synthetic confirmations; account isolation and pending events survive; package identity and signing certificate match |
 | Registration and email | Generic email requests; one-use verification; real staging SMTP link opens the intended HTTPS page |
 | Recovery and security | Reset and email change revoke old sessions; logout and account switches never show prior account data |
 | Clinician review | Pending account cannot prescribe; operator approval and patient acceptance are both required; correction reason visible |

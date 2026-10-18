@@ -14,3 +14,5 @@ backups/
 mobile/
 node_modules/
 ops/
+.local-tools/
+.local-build/

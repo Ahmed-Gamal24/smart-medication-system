@@ -261,7 +261,8 @@ when the build and server are configured. The app cancels reminders at sign-out 
 keeps queued clinical confirmations scoped to their originating account. Native permission
 requests are explicit, camera scans store no photos, and microphone access is disabled.
 
-Type checking, eleven client tests and an Android Hermes export passed with the QR module.
+Type checking, fourteen client/configuration tests, an Android Hermes export and a signed
+Android preview build passed with the QR module.
 The client tests cover refresh/logout races, offline retry outcomes and complete treatment
 payloads/validation. CI now repeats mobile type/tests/export checks alongside the Java 21
 PostgreSQL matrix. These checks do not replace signed builds, physical accessibility/
@@ -353,6 +354,43 @@ tests passed. Backend CI now runs the audit and retains its timestamped/hash-bou
 report. This is runtime Maven dependency evidence, not a container/JDK/mobile tooling
 security assessment. See [backend dependency review](backend_dependency_review.md).
 
-The previous PostgreSQL 18 result above predates these dependency patches. The CI
-matrix is configured to repeat that verification; no new local PostgreSQL 18 result
-is claimed for this patch set.
+The previous PostgreSQL 18 and production Docker-image results above predate these
+dependency patches. CI is configured to repeat the database matrix and image build;
+neither was repeated locally for this patch set. Rebuild and verify the production
+image before deployment.
+
+## Verified Android preview — 2026-10-19 (Cairo)
+
+The native release build completed, and the current verifier passed against the actual
+APK. The local test artifact is `mobile/artifacts/smart-medication-local-preview.apk`
+(30,255,308 bytes), with package identity `dev.smartmedication.localpreview`, arm64-v8a
+and API origin `http://127.0.0.1:8080`. Its manifest reports minimum API 24, target API 36
+and compile API 37. USB forwarding is described in [mobile previews](mobile_preview.md).
+
+Artifact SHA-256:
+`44d0d948b98bed72f49d653bfcdd542507c9aeb9756fe10f9951ac8c6100fcf3`.
+
+The APK signature matches the retained local preview certificate. Package identity,
+architectures, blocked microphone/storage/overlay permissions, disabled debugging and
+backup, local-only cleartext policy, embedded JavaScript and 16 KB ZIP alignment all
+passed. The manifest contains no network-security override. The verifier handles both
+legacy typed booleans and SDK 37 literal booleans/certificate output, and records the
+original input snapshot, application input hash and executing verifier hash separately.
+The current application inputs match that recorded snapshot.
+
+All 21 packaged ARM64 native libraries passed LOAD alignment, file/address congruence
+and RELRO overlap checks. The native build bundled 723 JavaScript modules; its final
+source map passed the 716-entry runtime dependency check. Twelve operations/artifact
+control tests passed, and actual NDK-built 16 KB/4 KB ARM64 fixtures were accepted/rejected
+as expected. Changed-origin and changed-source resume attempts were also refused.
+
+APK/checksum/build metadata/native alignment reports remain in the ignored artifacts
+directory. Private source maps, R8 mappings and native symbols were retained for crash
+investigation. The completed isolated workspace was removed and SDK tools restored to
+persistent storage. The manual CI workflow now runs the same native alignment checks.
+
+No Android device was connected, so installation, launch, UI/accessibility, offline
+persistence and permission/notification behavior still require phone testing. No iOS
+or production store package was built. The two mobile build-tool advisories remain open.
+Actual HTTPS staging/provider setup, physical phones/firmware validation, operator
+privacy information and controlled store signing/publishing remain release gates.

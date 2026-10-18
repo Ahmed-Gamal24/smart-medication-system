@@ -34,3 +34,8 @@ entries were checked and neither node-forge nor braces appeared in the runtime g
 `npm run verify:runtime` repeats this check after `npm run bundle`, and mobile CI runs
 both. This is evidence of runtime reachability for the current app; it does not remove
 the risks in development/build tooling or constitute acceptance of the advisories.
+
+The signed local Android preview was verified on 2026-10-19 (Cairo). Its actual native
+build source map also contains 716 source entries with neither advisory package present.
+All 21 packaged native libraries passed the static 16 KB ELF checks. These packaging
+results do not resolve the fifteen reported tooling findings or replace device testing.

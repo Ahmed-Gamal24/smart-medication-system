@@ -11,7 +11,7 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: mobile
@@ -33,12 +33,16 @@ jobs:
           distribution: temurin
           java-version: "21"
       - name: Install the required Android toolchain
-        run: sdkmanager 'platform-tools' 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+        run: sdkmanager 'platform-tools' 'platforms;android-37.0' 'build-tools;36.0.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: Test artifact verification controls
+        run: python3 -m unittest discover -s ../ops/tests -p 'test_*.py'
       - name: Compile and verify signed preview APK
         run: npm run android:preview
+      - name: Verify native 16 KB ELF alignment
+        run: python3 ../ops/verify_android_elf.py artifacts/smart-medication-preview.apk
       - uses: actions/upload-artifact@v7
         with:
           name: smart-medication-android-preview
