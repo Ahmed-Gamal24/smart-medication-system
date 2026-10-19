@@ -3,6 +3,9 @@
 React Native / Expo SDK 58 with TypeScript. The app includes patient daily doses,
 secure offline confirmations, treatments, patient-controlled caregiver/doctor sharing,
 notifications, local reminders, professional applications and account/session security.
+Patients have a getting-started checklist, editable patient and emergency-contact details,
+and four weeks of dose history with daily status filters and server-calculated weekly
+summaries. Treatment cards support status filters and expandable medication instructions.
 Doctors can create complete treatments with multiple medications/times, selected weekdays
 or as-needed schedules atomically after patient consent. Patients pair a provisioned
 physical box by QR or manual temporary code and assign active medications to its
@@ -31,6 +34,36 @@ iOS devices before release. Web is not currently a supported deployment target.
 For QR scanning, native reminder testing and remote push integration, use a development
 build with the required platform notification configuration; Expo Go has limitations.
 
+## Patient experience
+
+On **Today**, the setup checklist links to email verification, patient timezone setup,
+and clinician consent. Treatment is created by an approved clinician after the patient
+accepts their request. **Care team → Share my patient ID** opens the native share sheet
+with the patient's ID and consent instructions. It grants no access by itself; the
+recipient submits a request and the patient accepts or rejects it. Invitation links/QR
+codes are a future improvement. Reminders and the physical box are optional.
+
+**Account** edits timezone, birth date, sex, blood type, medical history and emergency
+contact details. Only timezone is required. Saving requires verified email; blank optional
+fields clear the stored value. The emergency contact is informational, not an automatic
+calling or emergency-dispatch feature. A timezone change affects future doses while
+preserving completed history.
+
+**Today → View dose history** opens four seven-day pages ending today, using the patient's
+timezone. Each day has separate status filters and a read-only list of synchronized
+records. The weekly summary comes from the API after that week's doses are materialized;
+pending and cancelled doses do not contribute to its percentage. An empty denominator
+displays no percentage. Locally queued confirmations appear only after server acceptance.
+Daily lists warn when the API's 500-record limit may omit records. The Android Back button
+returns from history to Today. Caregiver history remains the existing daily view.
+
+**Treatment** filters all/active/completed/cancelled courses. Expand a card to see the
+complete medication instructions, selected weekdays, as-needed guidance and treatment
+notes. Dates are calendar dates and do not shift with the device timezone.
+
+These changes are source-level improvements. The previously generated preview APK does
+not update automatically; rebuild and install it before testing the new screens.
+
 ## Verification
 
 ```bash
@@ -46,6 +79,18 @@ and account deletion against the production-profile Java 21 image with isolated 
 The Android export validates JavaScript/Hermes bundling; it is not a signed installable
 APK/AAB and does not replace physical device tests. API authorization and clinical
 flows are tested by the Java integration suite against a disposable PostgreSQL server.
+
+For an additional real HTTP check against a local disposable API and Mailpit (both must
+already be running), use Node 24 from the repository root:
+
+```bash
+node --experimental-strip-types mobile/integration/patient-profile-flow.mjs
+```
+
+The script accepts loopback HTTP origins only. It creates a synthetic patient, verifies
+its email through Mailpit, checks profile create/update/clear and empty-history requests,
+then erases that account through email confirmation. It does not erase other accounts
+or read their messages. `SMOKE_API_ORIGIN` and `MAILPIT_ORIGIN` override the local ports.
 
 A queued confirmation is displayed as pending until the server acknowledges it.
 A rejected confirmation remains available for review; never silently replace its event

@@ -6,6 +6,15 @@ on:
         description: HTTPS staging API origin (no credentials or path)
         required: true
         type: string
+      architectures:
+        description: CPU targets (ARM64 phone, x86_64 emulator, or both)
+        required: true
+        type: choice
+        default: arm64-v8a
+        options:
+          - arm64-v8a
+          - x86_64
+          - arm64-v8a,x86_64
 permissions:
   contents: read
 jobs:
@@ -17,6 +26,7 @@ jobs:
         working-directory: mobile
     env:
       EXPO_PUBLIC_API_URL: ${{ inputs.api_origin }}
+      REACT_NATIVE_ARCHITECTURES: ${{ inputs.architectures }}
       EXPO_NO_TELEMETRY: "1"
       GRADLE_OPTS: -Dorg.gradle.daemon=false
     steps:

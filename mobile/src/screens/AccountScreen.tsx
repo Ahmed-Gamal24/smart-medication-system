@@ -8,6 +8,7 @@ import { addDays, localDate } from '../core/dates';
 import { enablePush, pushBuildConfigured } from '../platform/push';
 import { privateStorage } from '../platform/storage';
 import { clearReminders, enableReminders } from '../platform/reminders';
+import { PatientProfileEditor } from '../components/PatientProfileEditor';
 import type { Occurrence, PatientProfile } from '../core/types';
 
 type ActiveSession = { id: string; createdAt: string; expiresAt: string };
@@ -19,10 +20,7 @@ export function AccountScreen() {
     [repeat, setRepeat] = useState(''),
     [email, setEmail] = useState(''),
     [mode, setMode] = useState<'password' | 'email' | null>(null);
-  const [timezone, setTimezone] = useState(
-      () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo',
-    ),
-    [license, setLicense] = useState(''),
+  const [license, setLicense] = useState(''),
     [specialty, setSpecialty] = useState(''),
     [hospital, setHospital] = useState(''),
     [bio, setBio] = useState('');
@@ -56,9 +54,6 @@ export function AccountScreen() {
   const profile = profiles.data;
   const profileReady =
     !!profile || (profiles.error instanceof ApiError && profiles.error.status === 404);
-  useEffect(() => {
-    if (profile) setTimezone(profile.timezone);
-  }, [profile?.timezone]);
   const passwordChange = () =>
     run(async () => {
       if (nextPassword !== repeat) throw new UserFacingError(t('passwordsMismatch'));
@@ -86,28 +81,6 @@ export function AccountScreen() {
       setEmail('');
       setMode(null);
       Alert.alert(t('done'), t('genericEmail'));
-    });
-  const saveProfile = () =>
-    run(async () => {
-      if (!profileReady) throw new UserFacingError(t('tryAgain'));
-      const preserved = profile as (PatientProfile & Record<string, unknown>) | null;
-      const body: Record<string, unknown> = { userId: session?.userId, timezone };
-      for (const field of [
-        'dateOfBirth',
-        'gender',
-        'bloodType',
-        'medicalHistory',
-        'emergencyContactName',
-        'emergencyContactPhone',
-      ])
-        if (preserved?.[field] !== undefined) body[field] = preserved[field];
-      await api.request(
-        profile ? '/patients/' + profile.id : '/patients',
-        profile ? 'PUT' : 'POST',
-        body,
-      );
-      profiles.reload();
-      Alert.alert(t('done'));
     });
   const reminders = () =>
     run(async () => {
@@ -156,20 +129,25 @@ export function AccountScreen() {
         <Button secondary title={t('refresh')} onPress={() => run(reloadUser)} />
       </Card>
       {session?.role === 'patient' && (
-        <Card>
-          <Copy>{profile ? t('timezone') : t('setup')}</Copy>
-          <Field label={t('timezone')} value={timezone} onChangeText={setTimezone} />
-          <Button title={t('save')} onPress={saveProfile} disabled={busy || !profileReady} />
-          {!profileReady && <Button secondary title={t('tryAgain')} onPress={profiles.reload} />}
+        <>
+          <PatientProfileEditor
+            profile={profile}
+            loading={profiles.loading}
+            ready={profileReady}
+            reload={profiles.reload}
+          />
           {!(push.data?.enabled && pushBuildConfigured()) && (
-            <Button
-              secondary
-              title={t('enableReminders')}
-              onPress={reminders}
-              disabled={busy || !profileReady}
-            />
+            <Card>
+              <Copy>{t('reminders')}</Copy>
+              <Button
+                secondary
+                title={t('enableReminders')}
+                onPress={reminders}
+                disabled={busy || !profileReady}
+              />
+            </Card>
           )}
-        </Card>
+        </>
       )}
       {push.data?.enabled && pushBuildConfigured() && (
         <Button

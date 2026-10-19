@@ -1,6 +1,6 @@
 import { UserFacingError } from '../core/client';
 import React, { useState } from 'react';
-import { Alert, Switch, View } from 'react-native';
+import { Alert, Share, Switch, View } from 'react-native';
 import { useApp } from '../AppContext';
 import { Button, Busy, Card, Copy, Field, Page, styles, useAction } from '../components/ui';
 import { usePage } from '../components/usePage';
@@ -59,6 +59,23 @@ export function TeamScreen() {
       <Card>
         <Copy muted>{t('yourId')}</Copy>
         <Copy>{session?.userId}</Copy>
+        {session?.role === 'patient' && (
+          <>
+            <Copy muted>{t('sharePatientBody')}</Copy>
+            <Button
+              secondary
+              title={t('sharePatientId')}
+              disabled={busy}
+              onPress={() =>
+                run(async () => {
+                  await Share.share({
+                    message: t('sharePatientMessage') + '\n\n' + session.userId,
+                  });
+                })
+              }
+            />
+          </>
+        )}
       </Card>
       {(session?.role === 'caregiver' || session?.role === 'doctor') && (
         <Card>

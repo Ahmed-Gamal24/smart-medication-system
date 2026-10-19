@@ -22,8 +22,12 @@ export type PatientProfile = {
   id: string;
   userId: string;
   timezone: string;
-  emergencyContactName?: string;
-  emergencyContactPhone?: string;
+  dateOfBirth?: string | null;
+  gender?: 'male' | 'female' | null;
+  bloodType?: string | null;
+  medicalHistory?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
 };
 export type Occurrence = {
   id: string;

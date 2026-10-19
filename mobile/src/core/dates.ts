@@ -13,3 +13,22 @@ export function addDays(date: string, days: number): string {
   result.setUTCDate(result.getUTCDate() + days);
   return result.toISOString().slice(0, 10);
 }
+
+export function validDate(date: string): boolean {
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+    Number.isFinite(Date.parse(date + 'T00:00:00Z')) &&
+    new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) === date
+  );
+}
+
+// Calendar labels must not move to another day in the device's timezone.
+export function displayDate(date: string, language: 'en' | 'ar', weekday = false): string {
+  return new Date(date + 'T12:00:00Z').toLocaleDateString(language, {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: 'short',
+    year: weekday ? undefined : 'numeric',
+    weekday: weekday ? 'short' : undefined,
+  });
+}

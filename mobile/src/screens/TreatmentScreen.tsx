@@ -2,7 +2,19 @@ import React, { useState } from 'react';
 import { Alert, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useApp } from '../AppContext';
-import { Button, Busy, Card, Copy, Field, Page, styles, useAction } from '../components/ui';
+import {
+  Button,
+  Busy,
+  Card,
+  Choices,
+  Copy,
+  Field,
+  Page,
+  styles,
+  useAction,
+} from '../components/ui';
+import { TreatmentCard } from '../components/TreatmentCard';
+import type { Navigate } from '../core/navigation';
 import { usePage } from '../components/usePage';
 import { Paging } from '../components/Paging';
 import { localDate } from '../core/dates';
@@ -16,7 +28,7 @@ const freshDrug = (): DraftMedication => ({
   totalDays: '',
   schedules: [{ time: '09:00', frequency: 'daily', days: [] }],
 });
-export function TreatmentScreen() {
+export function TreatmentScreen({ navigate }: { navigate: Navigate }) {
   const { api, session, t, language } = useApp(),
     { busy, run } = useAction();
   const [editing, setEditing] = useState(false),
@@ -26,7 +38,10 @@ export function TreatmentScreen() {
     [end, setEnd] = useState(''),
     [drugs, setDrugs] = useState<DraftMedication[]>(() => [freshDrug()]);
   const [command, setCommand] = useState<{ eventId: string; payload: string } | null>(null);
-  const treatments = usePage<Treatment>('/api/treatments');
+  const [status, setStatus] = useState<'all' | 'active' | 'completed' | 'cancelled'>('all');
+  const treatments = usePage<Treatment>(
+    '/api/treatments' + (status === 'all' ? '' : '?status=' + status),
+  );
   const relations = usePage<ClinicalRelation>(
     session?.role === 'doctor' ? '/api/doctor-patient-relations' : null,
   );
@@ -53,6 +68,12 @@ export function TreatmentScreen() {
   return (
     <Page>
       <Copy heading>{t('treatment')}</Copy>
+      <Choices
+        options={['all', 'active', 'completed', 'cancelled'] as const}
+        value={status}
+        onChange={setStatus}
+        label={(value) => t(value)}
+      />
       <View style={styles.row}>
         <Button secondary title={t('refresh')} onPress={treatments.reload} />
         {session?.role === 'doctor' && (
@@ -212,37 +233,33 @@ export function TreatmentScreen() {
         </Card>
       )}
       {treatments.loading && <Busy />}
-      {!!treatments.error && <Copy>{t('connection')}</Copy>}
+      {!!treatments.error && (
+        <Card>
+          <Copy>{t('connection')}</Copy>
+          <Button title={t('tryAgain')} onPress={treatments.reload} />
+        </Card>
+      )}
       {treatments.data?.length === 0 && (
         <Card>
           <Copy muted>{t('noTreatment')}</Copy>
+          {treatments.offset === 0 && (
+            <>
+              <Copy muted>
+                {t(
+                  session?.role === 'doctor'
+                    ? 'noTreatmentDoctor'
+                    : session?.role === 'caregiver'
+                      ? 'noTreatmentCaregiver'
+                      : 'treatmentBody',
+                )}
+              </Copy>
+              <Button secondary title={t('openTeam')} onPress={() => navigate('team')} />
+            </>
+          )}
         </Card>
       )}
       {treatments.data?.map((rx) => (
-        <Card key={rx.id}>
-          <Copy>{rx.diagnosis || t('treatment')}</Copy>
-          <Copy muted>
-            {rx.patientName} · {rx.doctorName}
-          </Copy>
-          <Copy muted>
-            {rx.startDate}
-            {rx.endDate ? ' → ' + rx.endDate : ''} · {rx.status}
-          </Copy>
-          {rx.medications.map((drug) => (
-            <View key={drug.id} style={{ gap: 5 }}>
-              <Copy>
-                {drug.drugName} · {drug.dosage}
-              </Copy>
-              {drug.instructions && <Copy muted>{drug.instructions}</Copy>}
-              {drug.schedules.map((slot) => (
-                <Copy muted key={slot.id}>
-                  {slot.time.slice(0, 5)} · {t(slot.frequency)}
-                  {slot.days.length ? ' · ' + slot.days.map((d) => weekdays[d - 1]).join(', ') : ''}
-                </Copy>
-              ))}
-            </View>
-          ))}
-        </Card>
+        <TreatmentCard key={rx.id} treatment={rx} />
       ))}
       <Paging page={treatments} />
     </Page>

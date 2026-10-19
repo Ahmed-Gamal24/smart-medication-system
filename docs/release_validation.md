@@ -14,6 +14,11 @@ The current automated verification is recorded in production_readiness.md.
 | Recovery and security | Reset and email change revoke old sessions; logout and account switches never show prior account data |
 | Clinician review | Pending account cannot prescribe; operator approval and patient acceptance are both required; correction reason visible |
 | Treatment | Multiple drugs/times, selected weekdays and as-needed instructions match the issued prescription; dates/timezone visible |
+| Patient setup | Checklist distinguishes verified email, saved profile and active treatment; links reach Account/Care team; a box is optional |
+| Patient profile | Existing fields survive a timezone edit; optional fields clear explicitly; invalid birth date/timezone cannot save; unverified account is prompted to verify |
+| Dose history | Four weekly pages, day/status filters, null percentage for no evaluated doses, server counts, patient timezone and queued-record distinction; Android Back returns to Today |
+| Treatment browsing | Status filter resets pagination; expandable details show inactive medications, notes and as-needed guidance; calendar dates do not shift across timezones |
+| Patient ID sharing | Share sheet contains only own patient ID and consent instructions; cancelling has no side effect; recipient still needs accepted consent |
 | Daily doses | Correct local date and IANA timezone; DST behavior; stopped courses have no future expected doses |
 | Offline confirmation | Queue survives closing/reopening; reconnect sends the identical event; acknowledgement removes it; permanent conflicts remain reviewable |
 | Shared phone | Different account cannot read/synchronize old queue or receive old account's reminders/push |

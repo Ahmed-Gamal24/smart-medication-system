@@ -115,16 +115,18 @@ export function Button({
   onPress,
   secondary = false,
   disabled = false,
+  expanded,
 }: {
   title: string;
   onPress: () => void | Promise<void>;
   secondary?: boolean;
   disabled?: boolean;
+  expanded?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, expanded }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -156,7 +158,49 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   );
 }
 export function Busy() {
-  return <ActivityIndicator accessibilityLabel="Loading" size="large" color={palette.accent} />;
+  const { t } = useApp();
+  return (
+    <ActivityIndicator accessibilityLabel={t('loading')} size="large" color={palette.accent} />
+  );
+}
+
+export function Choices<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  disabled = false,
+}: {
+  options: readonly T[];
+  value: T;
+  onChange: (value: T) => void;
+  label: (value: T) => string;
+  disabled?: boolean;
+}) {
+  const { language } = useApp();
+  return (
+    <View style={[styles.row, language === 'ar' && { flexDirection: 'row-reverse' }]}>
+      {options.map((option) => (
+        <Pressable
+          key={option}
+          accessibilityRole="radio"
+          accessibilityLabel={label(option)}
+          accessibilityState={{ selected: option === value, disabled }}
+          disabled={disabled}
+          onPress={() => onChange(option)}
+          style={[
+            styles.button,
+            option !== value && styles.secondary,
+            { opacity: disabled ? 0.45 : 1 },
+          ]}
+        >
+          <Text style={[styles.buttonText, option !== value && { color: palette.accent }]}>
+            {label(option)}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
 }
 export function useAction() {
   const { report } = useApp();

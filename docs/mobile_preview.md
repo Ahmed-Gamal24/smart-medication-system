@@ -44,6 +44,8 @@ The manual **Android preview APK** GitHub Actions workflow accepts the same HTTP
 origin and produces a verified downloadable artifact. It never deploys the API or
 submits an app to a store. It runs only when manually requested. Uploaded artifacts
 expire after seven days. The workflow needs no production signing secrets.
+Its **architectures** selector supports an ARM64 phone, an x86_64 emulator or both;
+the default remains ARM64. The downloadable metadata records the packaged targets.
 
 ## Local API APK with USB forwarding
 
@@ -73,6 +75,34 @@ microphone, storage and overlay permissions in preview packages and verifies the
 merged APK. Application backup is disabled. Background
 push still requires the EAS/APNs/FCM project configuration; local reminders can be tested
 without an Expo account. An APK alone does not provide a working notification provider.
+
+## Android emulator
+
+In Android Studio, open **Device Manager → Create Virtual Device**, choose a Pixel
+profile and an Android 16 / API 36 **x86_64** system image, then start the device.
+Linux needs working KVM hardware acceleration. Budget disk space for the emulator,
+system image and AVD data in addition to the native build workspace. See Google's
+[AVD setup](https://developer.android.com/studio/run/managing-avds) and
+[emulator acceleration](https://developer.android.com/studio/run/emulator-acceleration).
+
+From `mobile/`, build a single local APK for both the physical ARM64 phone and the
+x86_64 emulator:
+
+```bash
+REACT_NATIVE_ARCHITECTURES=arm64-v8a,x86_64 \
+EXPO_PUBLIC_API_URL=http://127.0.0.1:8080 npm run android:preview -- --local
+adb -e install -r artifacts/smart-medication-local-preview.apk
+adb -e reverse tcp:8080 tcp:8080
+adb -e shell am start -n dev.smartmedication.localpreview/.MainActivity
+```
+
+`-e` selects the emulator when a physical phone is also connected. Start only one
+emulator for these commands, or select its serial explicitly with `-s emulator-5554`
+(use the actual serial from `adb devices -l`). The API must already be running on
+the laptop. Reverse forwarding lets this same localhost-configured APK use either
+device; neither Metro nor a physical USB connection is needed for the emulator.
+Reapply forwarding after restarting it. The APK's `.json` metadata lists its actual
+architectures; an older ARM64-only package needs an x86_64 or universal rebuild.
 
 ## Signing and repeatable builds
 

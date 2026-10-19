@@ -1,6 +1,14 @@
 import Constants from 'expo-constants';
-import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  BackHandler,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { AppProvider, useApp } from './src/AppContext';
@@ -12,13 +20,23 @@ import { TeamScreen } from './src/screens/TeamScreen';
 import { InboxScreen } from './src/screens/InboxScreen';
 import { SmartBoxScreen } from './src/screens/SmartBoxScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
+import { HistoryScreen } from './src/screens/HistoryScreen';
+import type { Destination } from './src/core/navigation';
 import type { MessageKey } from './src/i18n';
 
-type Tab = 'box' | 'today' | 'treatment' | 'team' | 'inbox' | 'account';
+type Tab = Exclude<Destination, 'history'>;
 function Application() {
   const { ready, session, user, language, t, api } = useApp(),
     { run, busy } = useAction();
-  const [tab, setTab] = useState<Tab>('today');
+  const [tab, setTab] = useState<Destination>('today');
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (tab !== 'history') return false;
+      setTab('today');
+      return true;
+    });
+    return () => subscription.remove();
+  }, [tab]);
   if (!ready)
     return (
       <View style={layout.center}>
@@ -33,7 +51,12 @@ function Application() {
       : session?.role === 'patient'
         ? ['today', 'treatment', 'box', 'team', 'inbox', 'account']
         : ['today', 'treatment', 'team', 'inbox', 'account'];
-  const active = tabs.includes(tab) ? tab : tabs[0];
+  const active =
+    tab === 'history' && session?.role === 'patient'
+      ? tab
+      : tabs.includes(tab as Tab)
+        ? tab
+        : tabs[0];
   const verified = user?.emailVerified ?? session?.emailVerified;
   return (
     <SafeAreaView style={layout.safe}>
@@ -57,7 +80,7 @@ function Application() {
           <AuthScreen />
         ) : (
           <>
-            <View style={layout.content}>
+            <View key={session.userId + ':' + session.role} style={layout.content}>
               {!verified && (
                 <View style={layout.verification}>
                   <Copy>{t('verifyTitle')}</Copy>
@@ -77,10 +100,12 @@ function Application() {
                   />
                 </View>
               )}
-              {active === 'today' ? (
-                <TodayScreen />
+              {active === 'history' ? (
+                <HistoryScreen navigate={setTab} />
+              ) : active === 'today' ? (
+                <TodayScreen navigate={setTab} />
               ) : active === 'treatment' ? (
-                <TreatmentScreen />
+                <TreatmentScreen navigate={setTab} />
               ) : active === 'box' ? (
                 <SmartBoxScreen />
               ) : active === 'team' ? (
@@ -96,14 +121,23 @@ function Application() {
                 <Pressable
                   key={value}
                   accessibilityRole="tab"
-                  accessibilityState={{ selected: value === active }}
+                  accessibilityState={{
+                    selected: value === active || (active === 'history' && value === 'today'),
+                  }}
                   onPress={() => setTab(value)}
-                  style={[layout.tab, value === active && layout.selected]}
+                  style={[
+                    layout.tab,
+                    (value === active || (active === 'history' && value === 'today')) &&
+                      layout.selected,
+                  ]}
                 >
                   <Text
                     style={[
                       layout.tabText,
-                      value === active && { color: palette.accent, fontWeight: '700' },
+                      (value === active || (active === 'history' && value === 'today')) && {
+                        color: palette.accent,
+                        fontWeight: '700',
+                      },
                     ]}
                   >
                     {t(value as MessageKey)}

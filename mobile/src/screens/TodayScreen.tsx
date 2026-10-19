@@ -5,24 +5,28 @@ import { useApp } from '../AppContext';
 import { Button, Busy, Card, Copy, Page, styles, useAction, palette } from '../components/ui';
 import { usePage } from '../components/usePage';
 import { Paging } from '../components/Paging';
+import { PatientSetup } from '../components/PatientSetup';
+import { useDoseSummary } from '../components/useDoseSummary';
+import type { Navigate } from '../core/navigation';
 import { ApiError } from '../core/client';
 import { useResource } from '../components/useResource';
 import { cancelDoseReminder } from '../platform/reminders';
 import { addDays, localDate } from '../core/dates';
 import type {
-  Adherence,
   CaregiverRelation,
   Occurrence,
   PatientProfile,
   QueuedConfirmation,
+  Treatment,
 } from '../core/types';
 
-export function TodayScreen() {
-  const { api, queue, session, t, language, report } = useApp();
+export function TodayScreen({ navigate }: { navigate: Navigate }) {
+  const { api, queue, session, user, t, language, report } = useApp();
   const { busy, run } = useAction();
   const [selected, setSelected] = useState<string | null>(null),
     [offset, setOffset] = useState(0),
     [queued, setQueued] = useState<QueuedConfirmation[]>([]);
+  const [showSetup, setShowSetup] = useState(false);
   const relations = usePage<CaregiverRelation>(
     session?.role === 'caregiver' ? '/caregivers' : null,
   );
@@ -34,15 +38,25 @@ export function TodayScreen() {
     date = addDays(today, offset);
   const timezoneReady =
     !!profiles.data || (profiles.error instanceof ApiError && profiles.error.status === 404);
+  const activeTreatment = useResource<Treatment[]>(
+    session?.role === 'patient'
+      ? `/api/treatments?patientId=${session.userId}&status=active&limit=1`
+      : null,
+  );
+  const needsSetup =
+    session?.role === 'patient' &&
+    (!(user?.emailVerified ?? session.emailVerified) ||
+      (timezoneReady && !profile) ||
+      activeTreatment.data?.length === 0);
   const doses = useResource<Occurrence[]>(
     target && timezoneReady
       ? `/api/dose-occurrences?patientId=${target}&from=${date}&to=${date}`
       : null,
   );
-  const adherence = useResource<Adherence>(
-    target && timezoneReady
-      ? `/api/adherence-summary?patientId=${target}&from=${addDays(today, -6)}&to=${today}`
-      : null,
+  const adherence = useDoseSummary(
+    target && timezoneReady ? target : null,
+    addDays(today, -6),
+    today,
   );
   const refreshQueue = async () => {
     if (session) setQueued(await queue.list(session.userId));
@@ -67,6 +81,8 @@ export function TodayScreen() {
       await refreshQueue();
       doses.reload();
       adherence.reload();
+      activeTreatment.reload();
+      profiles.reload();
     }
   };
   useEffect(() => {
@@ -120,6 +136,28 @@ export function TodayScreen() {
         {date} · {timezone}
       </Copy>
       <Copy heading>{t('today')}</Copy>
+      {session?.role === 'patient' && (
+        <>
+          <View style={styles.row}>
+            <Button secondary title={t('viewHistory')} onPress={() => navigate('history')} />
+            <Button
+              secondary
+              title={t('showSetup')}
+              onPress={() => setShowSetup((value) => !value)}
+            />
+          </View>
+          {(needsSetup || showSetup) && timezoneReady && activeTreatment.data && (
+            <PatientSetup
+              profileReady={!!profile}
+              hasTreatment={activeTreatment.data.length > 0}
+              navigate={navigate}
+            />
+          )}
+          {!!activeTreatment.error && (
+            <Button secondary title={t('tryAgain')} onPress={activeTreatment.reload} />
+          )}
+        </>
+      )}
       {session?.role === 'caregiver' && (
         <Card>
           <Copy>{t('selectPatient')}</Copy>
@@ -135,21 +173,24 @@ export function TodayScreen() {
             ))}
           <Paging page={relations} />
           {!relations.data?.some((item) => item.status === 'accepted') && (
-            <Copy muted>{t('noRelations')}</Copy>
+            <>
+              <Copy muted>{t('noCaregiverPatient')}</Copy>
+              <Button secondary title={t('openTeam')} onPress={() => navigate('team')} />
+            </>
           )}
         </Card>
       )}
       <View style={styles.row}>
         <Button
           secondary
-          title="‹"
+          title={t('previousDay')}
           disabled={offset <= -7}
           onPress={() => setOffset((value) => value - 1)}
         />
         <Button secondary title={t('today')} onPress={() => setOffset(0)} />
         <Button
           secondary
-          title="›"
+          title={t('nextDay')}
           disabled={offset >= 7}
           onPress={() => setOffset((value) => value + 1)}
         />
@@ -186,6 +227,8 @@ export function TodayScreen() {
       {target && doses.data?.length === 0 && (
         <Card>
           <Copy muted>{t('noDoses')}</Copy>
+          <Copy muted>{t('emptyDayBody')}</Copy>
+          <Button secondary title={t('viewTreatment')} onPress={() => navigate('treatment')} />
         </Card>
       )}
       {doses.data?.map((dose) => {
@@ -235,6 +278,12 @@ export function TodayScreen() {
           </Card>
         );
       })}
+      {!!adherence.error && (
+        <Card>
+          <Copy>{t('connection')}</Copy>
+          <Button title={t('tryAgain')} onPress={adherence.reload} />
+        </Card>
+      )}
       {adherence.data && (
         <Card>
           <Copy>{t('lastWeek')}</Copy>

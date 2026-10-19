@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import Constants from 'expo-constants';
 import { Alert, AppState } from 'react-native';
 import { TreatmentValidationError } from './core/treatment';
+import { ProfileValidationError } from './core/profile';
 import { ApiClient, ApiError, UserFacingError } from './core/client';
 import { OfflineQueue } from './core/offlineQueue';
 import type { Session, User, PatientProfile, Occurrence } from './core/types';
@@ -46,7 +47,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       t('error'),
       error instanceof UserFacingError
         ? error.message
-        : error instanceof TreatmentValidationError
+        : error instanceof TreatmentValidationError || error instanceof ProfileValidationError
           ? t(error.code)
           : error instanceof ApiError && error.status === 0
             ? t('connection')

@@ -56,6 +56,59 @@ minutes. Logins also have a ten-attempt email budget per fifteen minutes, cleare
 successful login. Exceeding a budget returns 429 and Retry-After. Client forwarding
 headers are not trusted by default. Rate-limit keys are HMACs, not raw IPs/emails.
 
+## Patient experience increment — 2026-10-19 (Cairo)
+
+The mobile source now includes a patient setup checklist linked to account verification,
+timezone/profile setup and clinician consent, with useful explanations for empty dose
+and treatment lists. Patients can edit optional demographic, medical-history and emergency
+contact details; timezone edits preserve the existing profile, and blank optional values
+clear explicitly. Unverified accounts are prompted to verify before saving.
+
+Patient dose history provides four seven-day pages, daily status filters and canonical
+weekly summaries. Both Today and History materialize the complete summary interval before
+reading server counts, instead of calculating percentages from the capped occurrence list.
+Queued confirmations remain distinct from synchronized history. The Android Back button
+returns from History to Today. Treatment cards filter by course status and expand to
+complete instructions, weekdays, as-needed guidance and notes. Pagination resets when
+filters change, and screen state remounts when the signed-in account or role changes.
+
+Care team offers a native share sheet for the patient's own ID and consent instructions.
+Sharing grants no access; clinician approval and patient acceptance still apply.
+
+Verification: TypeScript and all 21 mobile tests passed. The final Android Hermes export
+bundled 730 modules, and its runtime dependency check inspected 723 source entries. The
+repeatable `mobile/integration/patient-profile-flow.mjs` also passed against the separate
+local test API and Mailpit: verified registration, complete profile round trip, preserving
+fields on timezone edits, clearing optional fields, empty-history semantics and mailbox-
+confirmed erasure of its synthetic account. No production email provider was used.
+
+The updated universal APK built successfully in 29 minutes 19 seconds. It contains
+ARM64 and x86_64 targets, is 53,450,529 bytes, and retains the previous preview signing
+certificate. The build verified package identity, permissions, backup/debugging policy,
+transport, embedded JavaScript, both ABIs and 16 KB ZIP alignment. All 42 packaged native
+libraries passed 16 KB ELF LOAD/RELRO checks. Its source snapshot matches the current
+mobile inputs and includes the new patient UI modules.
+
+Current artifact SHA-256:
+`3a957204ca847ba07c478e6131fff2952c63472c4a47a04fc40d81ef8a7c1437`.
+The APK/checksum/metadata/alignment reports are in `mobile/artifacts/` (ignored by Git).
+
+The APK was installed over the previous test app on an RMX1971 running Android 11,
+preserving sign-in. The setup checklist and History entry rendered, History opened and
+loaded its weekly summary, and Arabic patient-profile labels rendered. The updated app
+process remained alive with no fatal errors observed. USB descriptor errors (-71) were
+resolved by changing ports during testing; further automated gestures were blocked by
+the phone's shell INJECT_EVENTS restriction. Remaining gestures, profile saves through
+the UI, treatment/care-team controls, accessibility, permissions and notification behavior
+still require manual device acceptance. No emulator runtime or 16 KB device was tested.
+
+Debug mappings, source maps, symbols and hash-bound evidence were retained privately;
+the completed generated native workspace was removed to recover disk space. The manual
+Android preview workflow now offers ARM64, x86_64 or both CPU targets. It has not been
+triggered by this local work. The checklist cases are in `release_validation.md`.
+Invitation links/QR codes, fuller caregiver/clinician interfaces, real provider
+configuration and the remaining release gates are still open.
+
 ## Remaining release gates
 
 The backend and mobile implementation below exists locally and is covered by automated
@@ -359,10 +412,11 @@ dependency patches. CI is configured to repeat the database matrix and image bui
 neither was repeated locally for this patch set. Rebuild and verify the production
 image before deployment.
 
-## Verified Android preview — 2026-10-19 (Cairo)
+## Earlier ARM64 preview — 2026-10-19 (Cairo)
 
-The native release build completed, and the current verifier passed against the actual
-APK. The local test artifact is `mobile/artifacts/smart-medication-local-preview.apk`
+This records the first preview, superseded by the universal patient-experience build
+described above. At that time the native release build and verifier passed against the
+actual APK. The earlier local test artifact was `mobile/artifacts/smart-medication-local-preview.apk`
 (30,255,308 bytes), with package identity `dev.smartmedication.localpreview`, arm64-v8a
 and API origin `http://127.0.0.1:8080`. Its manifest reports minimum API 24, target API 36
 and compile API 37. USB forwarding is described in [mobile previews](mobile_preview.md).
@@ -376,7 +430,7 @@ backup, local-only cleartext policy, embedded JavaScript and 16 KB ZIP alignment
 passed. The manifest contains no network-security override. The verifier handles both
 legacy typed booleans and SDK 37 literal booleans/certificate output, and records the
 original input snapshot, application input hash and executing verifier hash separately.
-The current application inputs match that recorded snapshot.
+The application inputs matched that recorded snapshot at verification time.
 
 All 21 packaged ARM64 native libraries passed LOAD alignment, file/address congruence
 and RELRO overlap checks. The native build bundled 723 JavaScript modules; its final
@@ -389,7 +443,7 @@ directory. Private source maps, R8 mappings and native symbols were retained for
 investigation. The completed isolated workspace was removed and SDK tools restored to
 persistent storage. The manual CI workflow now runs the same native alignment checks.
 
-No Android device was connected, so installation, launch, UI/accessibility, offline
+No Android device was connected during that initial build verification, so installation, launch, UI/accessibility, offline
 persistence and permission/notification behavior still require phone testing. No iOS
 or production store package was built. The two mobile build-tool advisories remain open.
 Actual HTTPS staging/provider setup, physical phones/firmware validation, operator
