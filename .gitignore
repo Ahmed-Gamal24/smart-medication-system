@@ -57,4 +57,6 @@ mobile/.preview-signing/
 # Local toolchains and resumable native build workspaces
 .local-tools/
 .local-build/
+.gradle/
+.cxx/
 __pycache__/

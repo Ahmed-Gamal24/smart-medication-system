@@ -111,8 +111,10 @@ public class DoctorApplications {
                              + (select count(*) from caregiver_relations where caregiver_user_id = ? or patient_user_id = ?)
                              + (select count(*) from smart_boxes where patient_id = ?)
                              + (select count(*) from doctor_patient_relations where patient_user_id = ?)
+                             + (select count(*) from patient_visits where patient_id = ?)
                         """,
                         Long.class,
+                        user.getId(),
                         user.getId(),
                         user.getId(),
                         user.getId(),
@@ -148,9 +150,11 @@ public class DoctorApplications {
                 request.specialty(),
                 request.hospitalName(),
                 request.bio());
-        user.setRole("doctor_pending");
-        user.invalidateCredentials();
-        sessions.revokeAll(user.getId());
+        if (!"doctor_pending".equals(user.getRole())) {
+            user.setRole("doctor_pending");
+            user.invalidateCredentials();
+            sessions.revokeAll(user.getId());
+        }
         audit.record("DOCTOR_APPLICATION_SUBMITTED", user.getId(), user.getId(), Map.of());
         return own();
     }
@@ -164,6 +168,20 @@ public class DoctorApplications {
                 ROW,
                 limit,
                 offset);
+    }
+
+    public dev.smart.medication.app.administration.PlatformAdministration.Page<Application> forAdministration(
+            String status, String query, int limit, int offset) {
+        current.requireRole("admin");
+        if (!List.of("all", "pending", "approved", "rejected").contains(status))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid application status");
+        String where = "where (?='all' or a.status=?) and (?='' or position(lower(?) in lower("
+                + "u.full_name || ' ' || u.email || ' ' || a.license_number || ' ' || a.specialty))>0)";
+        long total = jdbc.queryForObject("select count(*) from doctor_applications a join users u"
+                + " on u.id=a.applicant_user_id " + where, Long.class, status, status, query, query);
+        var rows = jdbc.query(SELECT + where + " order by a.submitted_at desc,a.id limit ? offset ?",
+                ROW, status, status, query, query, limit, offset);
+        return new dev.smart.medication.app.administration.PlatformAdministration.Page<>(rows, total, limit, offset);
     }
 
     @Transactional

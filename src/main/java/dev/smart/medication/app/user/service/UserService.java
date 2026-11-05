@@ -10,7 +10,6 @@ import dev.smart.medication.app.user.entity.User;
 import dev.smart.medication.app.user.repository.UserRepository;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -44,12 +43,11 @@ public class UserService {
     }
 
     public User createUser(User user) {
-        if ("doctor".equals(user.getRole())) {
-            throw new AccessDeniedException("Doctor accounts require operator approval");
-        }
-        if (!List.of("patient", "caregiver").contains(user.getRole())) {
+        if (!List.of("patient", "caregiver", "doctor").contains(user.getRole())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid registration role");
         }
+        // A public doctor selection records intent only, never clinical authority.
+        if ("doctor".equals(user.getRole())) user.setRole("doctor_pending");
         PasswordPolicy.validate(user.getPasswordHash());
         user.setEmail(normalizeEmail(user.getEmail()));
         if (userRepository.findByEmail(user.getEmail()).isPresent()) {

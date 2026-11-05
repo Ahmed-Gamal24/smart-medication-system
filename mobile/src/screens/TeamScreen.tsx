@@ -1,107 +1,230 @@
-import { UserFacingError } from '../core/client';
 import React, { useState } from 'react';
 import { Alert, Share, Switch, View } from 'react-native';
 import { useApp } from '../AppContext';
-import { Button, Busy, Card, Copy, Field, Page, styles, useAction } from '../components/ui';
+import { UserFacingError } from '../core/client';
+import {
+  Button,
+  Busy,
+  Card,
+  Choices,
+  Copy,
+  Empty,
+  Field,
+  Notice,
+  Page,
+  StatusBadge,
+  useAction,
+  useWords,
+} from '../components/ui';
 import { usePage } from '../components/usePage';
 import { Paging } from '../components/Paging';
 import type { CaregiverRelation, ClinicalRelation } from '../core/types';
-
-export function TeamScreen() {
+import type { Navigate } from '../core/navigation';
+export function TeamScreen({
+  requestOnly = false,
+  navigate,
+}: {
+  requestOnly?: boolean;
+  navigate?: Navigate;
+}) {
   const { api, session, t } = useApp(),
+    w = useWords(),
     { busy, run } = useAction();
-  const [patientId, setPatient] = useState('');
-  const clinical = usePage<ClinicalRelation>('/api/doctor-patient-relations');
-  const caregivers = usePage<CaregiverRelation>(session?.role !== 'doctor' ? '/caregivers' : null);
+  const [patientId, setPatient] = useState(''),
+    [relationType, setRelationType] = useState('family'),
+    [sent, setSent] = useState(false);
+  const clinical = usePage<ClinicalRelation>(!requestOnly ? '/api/doctor-patient-relations' : null);
+  const caregivers = usePage<CaregiverRelation>(
+    !requestOnly && session?.role !== 'doctor' ? '/caregivers' : null,
+  );
+  const change = (action: () => Promise<void>, revoking = false) => {
+    const apply = () => run(action);
+    if (revoking)
+      Alert.alert(
+        w('Stop sharing?', 'إيقاف المشاركة؟'),
+        w('Access to the shared patient record will end.', 'صلاحية الوصول للسجل المشترك هتنتهي.'),
+        [
+          { text: t('cancel'), style: 'cancel' },
+          { text: w('Stop sharing', 'إيقاف المشاركة'), style: 'destructive', onPress: apply },
+        ],
+      );
+    else apply();
+  };
   const respond = (id: string, status: string) =>
-    run(async () => {
+    change(async () => {
       await api.request('/api/doctor-patient-relations/' + id, 'PUT', { status });
       clinical.reload();
-    });
+    }, status === 'revoked');
   const caregiverRespond = (
     item: CaregiverRelation,
     status: string,
     alerts = item.canReceiveAlerts,
   ) =>
-    run(async () => {
+    change(async () => {
       await api.request('/caregivers/' + item.id, 'PUT', {
         patientUserId: item.patientUserId,
         caregiverUserId: item.caregiverUserId,
-        relationType: item.relationType ?? 'family',
+        relationType: item.relationType || 'family',
         status,
         canReceiveAlerts: alerts,
       });
       caregivers.reload();
-    });
+    }, status === 'revoked');
   const request = () =>
     run(async () => {
-      if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(patientId.trim()))
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(patientId.trim()))
         throw new UserFacingError(t('invalidPatientId'));
-      if (session?.role === 'doctor') {
+      if (session?.role === 'doctor')
         await api.request('/api/doctor-patient-relations', 'POST', { patientId: patientId.trim() });
-        clinical.reload();
-      } else {
+      else
         await api.request('/caregivers', 'POST', {
           patientUserId: patientId.trim(),
           caregiverUserId: session?.userId,
-          relationType: 'family',
+          relationType,
           status: 'pending',
           canReceiveAlerts: false,
         });
-        caregivers.reload();
-      }
-      setPatient('');
-      Alert.alert(t('done'));
+      setSent(true);
     });
-  return (
-    <Page>
-      <Copy heading>{t('team')}</Copy>
-      <Card>
-        <Copy muted>{t('yourId')}</Copy>
-        <Copy>{session?.userId}</Copy>
-        {session?.role === 'patient' && (
+  if (requestOnly)
+    return (
+      <Page>
+        <Copy heading>{w('Add a patient', 'إضافة مريض')}</Copy>
+        {sent ? (
           <>
-            <Copy muted>{t('sharePatientBody')}</Copy>
+            <Notice tone="success">
+              {w(
+                'Request sent. Waiting for the patient’s approval.',
+                'تم إرسال الطلب. في انتظار موافقة المريض.',
+              )}
+            </Notice>
+            <Copy>
+              {w(
+                'Their name, medicines and record stay private until they approve.',
+                'اسم المريض وأدويته وسجله بيفضلوا خاصين لحد موافقته.',
+              )}
+            </Copy>
             <Button
-              secondary
-              title={t('sharePatientId')}
-              disabled={busy}
-              onPress={() =>
-                run(async () => {
-                  await Share.share({
-                    message: t('sharePatientMessage') + '\n\n' + session.userId,
-                  });
-                })
-              }
+              title={w('Back to patients', 'العودة للمرضى')}
+              onPress={() => navigate?.('patients')}
             />
           </>
+        ) : (
+          <>
+            <Copy>
+              {w(
+                'Ask the patient to share their ID from My space → Doctors and family.',
+                'اطلب من المريض يشارك معرّفه من حسابي ← الأطباء والعائلة.',
+              )}
+            </Copy>
+            <Card>
+              <Field
+                label={w('Shared patient ID', 'معرّف المريض المُشارك')}
+                value={patientId}
+                onChangeText={setPatient}
+                maxLength={36}
+                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+              />
+              {session?.role === 'caregiver' && (
+                <>
+                  <Copy bold>{w('Your relationship', 'صلة القرابة')}</Copy>
+                  <Choices
+                    options={['family', 'friend', 'caregiver']}
+                    value={relationType}
+                    onChange={setRelationType}
+                    label={(value) =>
+                      value === 'family'
+                        ? w('Family', 'من العائلة')
+                        : value === 'friend'
+                          ? w('Friend', 'صديق')
+                          : w('Caregiver', 'مرافق')
+                    }
+                  />
+                </>
+              )}
+              <Copy muted>
+                {session?.role === 'doctor'
+                  ? w(
+                      'You can read and prescribe only after the patient approves sharing.',
+                      'تقدر تعرض السجل وتكتب روشتة بعد موافقة المريض على المشاركة.',
+                    )
+                  : w(
+                      'Access is read-only. Unconfirmed-dose alerts start off and are controlled by the patient.',
+                      'الصلاحية للقراءة فقط. تنبيهات الجرعات غير المؤكدة بتبدأ مقفولة والمريض بيتحكم فيها.',
+                    )}
+              </Copy>
+              <Button
+                title={w('Send access request', 'إرسال طلب المشاركة')}
+                onPress={request}
+                disabled={busy || !patientId.trim()}
+              />
+            </Card>
+          </>
         )}
-      </Card>
-      {(session?.role === 'caregiver' || session?.role === 'doctor') && (
+      </Page>
+    );
+  return (
+    <Page>
+      <Copy heading>{w('Doctors and family', 'الأطباء والعائلة')}</Copy>
+      {session?.role === 'patient' && (
         <Card>
-          <Copy>{t('request')}</Copy>
-          <Field label={t('patientId')} value={patientId} onChangeText={setPatient} />
-          <Button title={t('request')} onPress={request} disabled={busy} />
+          <Copy bold>{w('Share my patient ID', 'مشاركة معرّفي')}</Copy>
+          <Copy muted>{t('sharePatientBody')}</Copy>
+          <Copy selectable style={{ fontSize: 16, writingDirection: 'ltr', textAlign: 'left' }}>
+            {session.userId}
+          </Copy>
+          <Button
+            secondary
+            icon="people"
+            title={t('sharePatientId')}
+            onPress={() =>
+              run(async () => {
+                await Share.share({ message: t('sharePatientMessage') + '\n\n' + session.userId });
+              })
+            }
+          />
         </Card>
       )}
       {(clinical.loading || caregivers.loading) && <Busy />}
-      {clinical.error || caregivers.error ? (
-        <Button
-          secondary
-          title={t('tryAgain')}
+      {!!(clinical.error || caregivers.error) && (
+        <Empty
+          title={t('connection')}
+          action={t('tryAgain')}
           onPress={() => {
             clinical.reload();
             caregivers.reload();
           }}
         />
-      ) : null}
-      <Copy>{t('consent')}</Copy>
+      )}
       {clinical.data?.map((item) => (
         <Card key={item.id}>
-          <Copy>{session?.role === 'doctor' ? item.patientName : item.doctorName}</Copy>
-          <Copy muted>{item.status}</Copy>
+          <Copy bold>
+            {session?.role === 'doctor'
+              ? item.status === 'accepted'
+                ? item.patientName
+                : w('Patient request', 'طلب لمريض')
+              : item.doctorName}
+          </Copy>
+          <StatusBadge
+            status={item.status}
+            label={
+              item.status === 'pending'
+                ? w('Awaiting approval', 'في انتظار الموافقة')
+                : item.status === 'accepted'
+                  ? w('Sharing active', 'المشاركة مفعّلة')
+                  : item.status === 'rejected'
+                    ? w('Request declined', 'الطلب مرفوض')
+                    : w('Sharing ended', 'المشاركة متوقفة')
+            }
+          />
           {session?.role === 'patient' && item.status === 'pending' && (
-            <View style={styles.row}>
+            <>
+              <Copy>
+                {w(
+                  'This doctor will be able to read your profile, prescriptions and dose records, and add prescriptions. They cannot confirm doses for you.',
+                  'الطبيب يقدر يشوف بياناتك وروشتاتك وسجل جرعاتك ويضيف روشتات. ما يقدرش يؤكد تناول الجرعات بدلًا منك.',
+                )}
+              </Copy>
               <Button
                 title={t('accept')}
                 onPress={() => respond(item.id, 'accepted')}
@@ -113,12 +236,12 @@ export function TeamScreen() {
                 onPress={() => respond(item.id, 'rejected')}
                 disabled={busy}
               />
-            </View>
+            </>
           )}
           {session?.role === 'patient' && item.status === 'accepted' && (
             <Button
-              secondary
-              title={t('revoke')}
+              danger
+              title={w('Stop sharing', 'إيقاف المشاركة')}
               onPress={() => respond(item.id, 'revoked')}
               disabled={busy}
             />
@@ -128,14 +251,31 @@ export function TeamScreen() {
       <Paging page={clinical} />
       {caregivers.data?.map((item) => (
         <Card key={item.id}>
-          <Copy>
+          <Copy bold>
             {session?.role === 'patient'
-              ? (item.caregiverName ?? item.caregiverUserId)
-              : (item.patientName ?? item.patientUserId)}
+              ? item.caregiverName || w('Caregiver', 'مرافق')
+              : item.status === 'accepted'
+                ? item.patientName || w('Shared patient', 'مريض مشارك')
+                : w('Patient request', 'طلب لمريض')}
           </Copy>
-          <Copy muted>{item.status}</Copy>
+          <StatusBadge
+            status={item.status}
+            label={
+              item.status === 'pending'
+                ? w('Awaiting approval', 'في انتظار الموافقة')
+                : item.status === 'accepted'
+                  ? w('Sharing active', 'المشاركة مفعّلة')
+                  : w('Sharing ended', 'المشاركة متوقفة')
+            }
+          />
           {session?.role === 'patient' && item.status === 'pending' && (
-            <View style={styles.row}>
+            <>
+              <Copy>
+                {w(
+                  'This person can read your shared medicines and dose record after approval. They cannot change treatment or confirm your doses.',
+                  'الشخص ده يقدر يشوف أدويتك وسجل جرعاتك بعد موافقتك. ما يقدرش يغيّر العلاج ولا يؤكد الجرعات.',
+                )}
+              </Copy>
               <Button
                 title={t('accept')}
                 onPress={() => caregiverRespond(item, 'accepted', false)}
@@ -147,11 +287,19 @@ export function TeamScreen() {
                 onPress={() => caregiverRespond(item, 'rejected', false)}
                 disabled={busy}
               />
-            </View>
+            </>
           )}
           {session?.role === 'patient' && item.status === 'accepted' && (
             <>
-              <Copy muted>{t('alertsBody')}</Copy>
+              <Copy bold>
+                {w('Allow unconfirmed-dose alerts', 'السماح بتنبيهات الجرعات غير المؤكدة')}
+              </Copy>
+              <Copy muted>
+                {w(
+                  'Separate from record sharing. This is not emergency monitoring.',
+                  'ده منفصل عن مشاركة السجل. مش متابعة للطوارئ.',
+                )}
+              </Copy>
               <Switch
                 accessibilityLabel={t('alerts')}
                 value={item.canReceiveAlerts}
@@ -159,8 +307,8 @@ export function TeamScreen() {
                 onValueChange={(value) => caregiverRespond(item, 'accepted', value)}
               />
               <Button
-                secondary
-                title={t('revoke')}
+                danger
+                title={w('Stop sharing', 'إيقاف المشاركة')}
                 onPress={() => caregiverRespond(item, 'revoked', false)}
                 disabled={busy}
               />
@@ -168,22 +316,22 @@ export function TeamScreen() {
           )}
           {session?.role === 'caregiver' && (
             <Button
-              secondary
-              title={t('revoke')}
+              danger
+              title={w('Remove connection', 'إزالة الاتصال')}
+              disabled={busy}
               onPress={() =>
-                run(async () => {
+                change(async () => {
                   await api.request('/caregivers/' + item.id, 'DELETE');
                   caregivers.reload();
-                })
+                }, true)
               }
-              disabled={busy}
             />
           )}
         </Card>
       ))}
       <Paging page={caregivers} />
       {clinical.data?.length === 0 && (caregivers.data?.length ?? 0) === 0 && (
-        <Copy muted>{t('noRelations')}</Copy>
+        <Empty title={t('noRelations')} />
       )}
     </Page>
   );

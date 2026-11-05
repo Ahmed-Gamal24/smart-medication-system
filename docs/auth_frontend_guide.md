@@ -1,8 +1,9 @@
 # Authentication and mobile integration
 
-Public registration accepts patient/caregiver accounts only. Doctor applications use
-a dedicated verified account, operator approval and patient consent. There is no public
-administrator registration or client-editable role/approval field.
+Public registration accepts patient, caregiver and doctor intent. A `role: "doctor"`
+request returns a restricted `doctor_pending` account, never an approved doctor.
+Doctor applications require email verification, operator approval and patient consent.
+There is no public administrator registration or client-editable approval field.
 
 ## Sessions
 
@@ -49,16 +50,16 @@ reads are available while verifying; clinical writes and granting sharing consen
 require a verified address. Read `/users/{ownId}` to refresh the current verification
 state after confirming a link. Existing access tokens observe verification immediately.
 
-| Endpoint | JSON body | Result |
-| --- | --- | --- |
-| POST /auth/request-verification | email | Generic 202 |
-| POST /auth/forgot-password | email | Generic 202 |
-| POST /auth/verify-email | token | 204, one use, 24 hours |
-| POST /auth/reset-password | token, newPassword | 204, one use, 20 minutes; all sessions revoked |
-| POST /auth/change-email | newEmail, currentPassword | Authenticated; 202, confirmation at the new address |
-| POST /auth/confirm-email-change | token | 204; all sessions revoked |
-| POST /auth/request-account-deletion | email | Generic 202 |
-| POST /auth/confirm-account-deletion | token | 204; email-confirmed account erasure |
+| Endpoint                            | JSON body                 | Result                                              |
+| ----------------------------------- | ------------------------- | --------------------------------------------------- |
+| POST /auth/request-verification     | email                     | Generic 202                                         |
+| POST /auth/forgot-password          | email                     | Generic 202                                         |
+| POST /auth/verify-email             | token                     | 204, one use, 24 hours                              |
+| POST /auth/reset-password           | token, newPassword        | 204, one use, 20 minutes; all sessions revoked      |
+| POST /auth/change-email             | newEmail, currentPassword | Authenticated; 202, confirmation at the new address |
+| POST /auth/confirm-email-change     | token                     | 204; all sessions revoked                           |
+| POST /auth/request-account-deletion | email                     | Generic 202                                         |
+| POST /auth/confirm-account-deletion | token                     | 204; email-confirmed account erasure                |
 
 Forgot/verification/deletion requests return the same generic response for unknown
 addresses. Per-IP and per-email budgets return 429/Retry-After or suppress excess
@@ -76,7 +77,9 @@ newPassword. Roles, active status, password hashes and server timestamps are rej
 as unknown profile fields. Passwords must fit within 72 UTF-8 bytes, not merely characters.
 
 `POST /api/doctor-applications` submits licenseNumber, specialty and optional hospitalName/bio.
-Its role change revokes sessions, so sign in again. Pending applicants cannot prescribe.
+A patient/caregiver-to-professional role change revokes sessions, so sign in again.
+An already-pending doctor can submit/update credentials without being logged out.
+Pending applicants cannot prescribe.
 An administrator reviews the latest application revision, and an approved clinician
 signs in again. Approval alone does not grant a patient's records.
 
@@ -116,3 +119,18 @@ token. GET returns registration metadata only, DELETE /{id} removes an owned bin
 and DELETE on the collection removes this session's bindings. The server rechecks
 session/consent/current dose state before sending generic notifications. Push receipt
 acceptance is not proof of display or ingestion. Development defaults to disabled push.
+
+## Local doctor-onboarding smoke check
+
+With the local API and Mailpit running, Node 24 can verify the complete pending
+registration/verification/submission flow and the approval guards:
+
+```bash
+MAILPIT_ORIGIN=http://127.0.0.1:18025 \
+node --experimental-strip-types ops/smoke_doctor_onboarding.mjs
+```
+
+Use your configured `MAIL_UI_PORT` (the default is 8025); `SMOKE_API_ORIGIN` can
+override the API origin. Both origins must be loopback HTTP. The check creates one
+synthetic account, reads only its own test emails and erases that account through
+mailbox proof. It does not approve a doctor or change existing accounts.

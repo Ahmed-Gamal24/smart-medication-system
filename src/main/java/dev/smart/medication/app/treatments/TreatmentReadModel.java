@@ -25,6 +25,7 @@ public class TreatmentReadModel {
             String instructions,
             boolean active,
             boolean assignable,
+            Integer totalDays,
             List<Slot> schedules) {}
 
     public record Treatment(
@@ -38,6 +39,9 @@ public class TreatmentReadModel {
             LocalDate startDate,
             LocalDate endDate,
             String status,
+            String source,
+            String reportedPrescriber,
+            UUID replacesId,
             List<Drug> medications) {}
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -52,6 +56,17 @@ public class TreatmentReadModel {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<Treatment> list(UUID patient, String status) {
+        return read(patient, status, null);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Treatment one(UUID id) {
+        var rows = jdbc.queryForList("select patient_id from prescriptions where id=:id", Map.of("id", id));
+        if (rows.isEmpty()) throw AccessPolicy.notFound();
+        return read((UUID) rows.getFirst().get("patient_id"), null, id).getFirst();
+    }
+
+    private List<Treatment> read(UUID patient, String status, UUID selectedId) {
         var patients = access.readablePatientIds();
         if (patient != null) {
             access.requirePatientRead(patient);
@@ -70,10 +85,11 @@ public class TreatmentReadModel {
             where = " and p.status=:status";
             args.put("status", status);
         }
+        if (selectedId != null) { where += " and p.id=:id"; args.put("id", selectedId); args.put("offset", 0); }
         var parents =
                 jdbc.queryForList(
                         "select p.*,u.full_name patient_name,d.full_name doctor_name from"
-                            + " prescriptions p join users u on u.id=p.patient_id join users d on"
+                            + " prescriptions p join users u on u.id=p.patient_id left join users d on"
                             + " d.id=p.doctor_id where p.patient_id in(:patients)"
                                 + where
                                 + " order by p.created_at desc,p.id limit :limit offset :offset",
@@ -170,6 +186,7 @@ public class TreatmentReadModel {
                                 (String) drug.get("instructions"),
                                 active,
                                 assignable,
+                                total,
                                 slots));
             }
             result.add(
@@ -184,6 +201,9 @@ public class TreatmentReadModel {
                             start,
                             end,
                             (String) parent.get("status"),
+                            (String) parent.get("source"),
+                            (String) parent.get("reported_prescriber"),
+                            (UUID) parent.get("replaces_id"),
                             children));
         }
         return result;

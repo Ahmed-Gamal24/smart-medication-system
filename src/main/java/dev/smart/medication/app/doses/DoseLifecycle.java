@@ -85,13 +85,13 @@ public class DoseLifecycle {
         UUID id = UUID.randomUUID();
         String message =
                 "reminder".equals(kind)
-                        ? "A scheduled medication reminder is ready. Open Smart Medication for"
+                        ? "A scheduled medication reminder is ready. Open Dawak for"
                                 + " details."
-                        : "A scheduled dose has not been confirmed. Open Smart Medication for"
+                        : "A scheduled dose has not been confirmed. Open Dawak for"
                                 + " details.";
         jdbc.update(
                 "insert into notifications(id, user_id, dose_record_id, type, title, body, message,"
-                        + " created_at) values (?, ?, ?, ?, 'Smart Medication', ?, ?, ?)",
+                        + " created_at) values (?, ?, ?, ?, 'Dawak', ?, ?, ?)",
                 id,
                 user,
                 record,

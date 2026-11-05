@@ -4,6 +4,184 @@ This document tracks the implementation toward a tested backend, React Native ap
 and distributable release. Work continues through the stages below. A successful
 build alone does not mean that a live service or app-store submission is ready.
 
+## Owner administration dashboard — 2026-11-05 (Cairo)
+
+The Java application serves an Arabic RTL owner dashboard at `/admin/`, using the
+Dawak artwork and locally bundled fonts. It includes overview counts and seven-day
+registrations, searched/paginated doctor applications and decisions, account
+suspension/reactivation/session revocation, hardware inventory and one-time device
+credentials, audit history and operating queue indicators. It uses actual existing
+Java/PostgreSQL services; no mock data or independent administrative data store ships
+in the dashboard. See [administrator setup and deployment](administration_dashboard.md).
+
+The new administrator login rejects ordinary roles without retaining a new session.
+Every data endpoint enforces the live administrator role. Account actions require
+reasons and a matching security version, invalidate sessions and append audit events.
+Administrator accounts cannot be suspended through these endpoints. Existing doctor
+review revisions, patient consent and hardware credential policies remain enforced.
+Browser tokens are held only in page memory, with cookies omitted, single-flight
+refresh and guards against stale responses; reload requires sign-in. CSP and no-store
+headers protect the shell/data. The supplied public Caddy proxy blocks dashboard,
+admin-login and administration routes; production access uses a private connection.
+
+Verification: **148 Java tests** passed against a fresh disposable PostgreSQL 14
+cluster, including **8 new administration integration tests**. All **182 Java source
+files** matched the tested copy. **6 browser-session unit tests** passed, including
+native browser transport invocation, concurrent rotation and responses after logout.
+An isolated real API/browser run passed **15 checks with 9 screenshots**: approval,
+rejection, stale-review conflict, server pagination, escaping untrusted account text,
+session revocation, suspension/reactivation, device provision/rotation/revocation,
+audit reasons, operating indicators, 390px layout, logout cleanup and reload login.
+There were no browser runtime errors or CSP violations. Fictional accounts/devices
+were confined to the disposable browser-test database.
+
+The Docker image was built and deployed locally. Live checks verified owner login,
+all six administration data endpoints, anonymous denial and exact deployed JS/CSS,
+HTML/artwork bytes. The existing database volume, clinical record counts and Flyway
+version were preserved; one local owner account was created with a random password
+stored only in an ignored private file. The verification session was logged out.
+No mobile APK rebuild was needed. Public deployment, public administrative access,
+MFA, external provider probing and owner analytics beyond these operating counts
+are not claimed by this checkpoint.
+
+## Dawak identity — 0.2.3, 2026-11-05 (Cairo)
+
+The public name is **دواك — Dawak**. The generated capsule/check artwork is bundled
+as the launcher icon and mobile header/loading image. Arabic and English mobile
+copy, future reminder/push messages, account email subjects, account web pages and
+the design reference use the new name. See [brand assets and generation prompt](dawak_brand.md).
+Package identifiers, secure-storage keys, deep links and database names remain stable.
+
+Validation: TypeScript, **49 mobile tests**, **25 browser snapshots**, Android/iOS
+Hermes exports and **36 related Java tests** passed. All 204 API source/build files
+matched the isolated Java test copy. Native export maps contain 1,765 combined
+entries; the APK map contains 902. They exclude browser review adapters and the
+documented advisory build-tool packages. The local API was rebuilt without resetting
+the database; readiness and all four account pages passed live HTTP checks.
+
+The universal ARM64/x86_64 local APK is **59,020,970 bytes**, SHA-256
+`189d177fbfba5d6982f9d65ff6a83b700e8e343289377cc111fab42f0f4747f3`.
+Its current source fingerprints, preserved signing certificate, native policy,
+embedded artwork pixels and launcher label **دواك · Local** were verified.
+All **44 native libraries** passed static 16 KB LOAD/RELRO checks.
+The APK was installed in place on the existing Android API 37 emulator, retaining
+the package UID. The first launch during the resource-heavy cold boot showed a
+responsiveness dialog; after boot completed, relaunch succeeded and the actual
+native app hierarchy displayed **دواك** without that dialog. This is branding and
+startup verification, not a new full clinical journey or performance acceptance run.
+Native iPhone and physical-phone checks remain separate; this APK is a local preview,
+not a store release.
+
+## AM/PM dose-time editor — 0.2.2, 2026-11-05 (Cairo)
+
+The shared medicine editor uses a 12-hour clock with AM/PM. Arabic labels explicitly
+show صباحًا/مساءً in the editor, prescription review, medicine list and details.
+API schedules and reminders retain their existing 24-hour values and patient timezone.
+The browser editor accepts Arabic/Persian digits and rejects incomplete or invalid times.
+
+Validation: TypeScript and **49 mobile tests** passed, including every minute's
+12/24-hour round trip, midnight/noon boundaries and distinct morning/evening API
+schedule values. The **25 browser snapshots** passed with an evening medicine retained
+through review and fictional saving. On the existing Android API 37 emulator, both
+AM/PM controls appeared with the system clock explicitly set to 24 hours. Selecting
+PM displayed `9:00 مساءً`; cancelling a subsequent AM edit preserved that value.
+The original clock preference was restored and the unsaved draft discarded. The
+existing signed-in account was retained; no medicine record was submitted. Native
+iOS and physical-phone acceptance remain separate checks.
+
+The universal ARM64/x86_64 APK was installed in place as **0.2.2**. It is
+**58,117,466 bytes**, SHA-256
+`54426f1090f0c9c52c82a0397dfce469dac308d8f09056b2d9a9ac777094f002`.
+The preview certificate, native policy, embedded bundle and current source fingerprints
+were verified; all **44 native libraries** passed static 16 KB LOAD/RELRO checks.
+The local API, database and mail service are healthy. Build snapshots now exclude
+generated local-module Gradle/CMake caches so their changes do not invalidate resume;
+actual reminder sources and build configuration remain included and regression tested.
+
+## Direct doctor onboarding — 0.2.1, 2026-11-04 (Cairo)
+
+Registration offers Patient / Doctor / Caregiver. A public doctor selection creates
+only `doctor_pending`, with no patient or doctor profile and no clinical privileges.
+The mobile app opens Doctor account directly: email verification, professional
+credentials, then review status. Missing applications show the form; rejection shows
+the reason and a correction path. Pending credential submissions keep their session;
+converting another dedicated role and administrative approval/revocation still revoke
+sessions. Doctor approval and patient consent remain mandatory. No schema migration
+or administrative mobile bypass was added.
+
+Validation: **140 Java tests** passed against a fresh disposable PostgreSQL 14 cluster,
+with all 204 API source/build files matching the tested copy. TypeScript and all
+**45 mobile tests** passed. Browser checks passed **25 snapshots**, including a full
+doctor registration → email verification → credential submission → pending status
+journey, with no patient navigation and no logout after pending submission. These
+fictional browser adapters do not replace native-device or real-provider checks.
+
+The universal ARM64/x86_64 **0.2.1** APK was built and installed in place on the
+existing emulator. It is **58,115,918 bytes**, SHA-256
+`10648a5231bb4e06ac1a0be3ce53d80a4ce7f388b8e429743d9552280a4e87dc`.
+The previous preview certificate is preserved and mobile inputs match the workspace.
+All 44 native libraries passed static 16 KB LOAD/RELRO checks. Four UI fonts, native
+reminder receiver/backport, permission/transport policy, ZIP alignment and the embedded
+JavaScript were verified. The APK source map has 885 entries; the Android/iOS exports
+have 1,761 combined entries. Both exclude browser fixtures and advisory build-tool packages.
+
+The local Compose backend was rebuilt without resetting its database volume. The
+real-client smoke check in `ops/smoke_doctor_onboarding.mjs` passed direct pending
+registration, local Mailpit email proof, professional submission without logout,
+self-approval denial and clinical-access denial. It erased only its synthetic account
+through mailbox proof. This is real local HTTP/API coverage; full authenticated
+native UI journeys, physical notification delivery and native iPhone QA remain separate.
+
+## First redesigned mobile version — 2026-11-04 (Cairo)
+
+The React Native application now implements the independent `product-design/`
+visual direction. The previous `design/` export has been removed. The current scope,
+API additions and installation steps are in [mobile_first_version.md](mobile_first_version.md).
+Earlier dated increments below are historical and do not describe the current navigation.
+
+- Three role destinations, Arabic/English fonts and controls, a fixed patient context,
+  current medicines first, and a persistent prescribing action in the doctor's workspace.
+- Three-step prescribing with dose patterns/times inside each medicine's editor.
+- Patient-owned medicines, source labels, edit/archive, linked prior plans and finite-end preservation.
+- Patient-reported visits, preserved treatment snapshots and readable doctor/caregiver dose reports.
+- SecureStore-backed pending commands retain event identity and patient context across
+  restarts; durable resolution makes post-commit cleanup failures safe.
+- V12/V13 add provenance, visits and committed snapshots without editing the original
+  schema baseline. Legacy clinical deletes now cancel/deactivate; privacy erasure remains separate.
+- V14 aligns caregiver relationship choices with the mobile form and preserves legacy
+  values. API responses hide the patient name before acceptance and after revocation.
+- Test data and web review adapters are excluded from both native JavaScript bundles.
+
+Final automated checks on this checkpoint passed TypeScript, **45 mobile tests**,
+**743 native recurrence assertions**, **137 Java integration/unit tests** against a
+new isolated native PostgreSQL 14 cluster, and Android/iOS Hermes exports. The Java
+suite included migration, privilege and backup/restore checks; all 204 source/build
+files matched the isolated copy tested. No application database was used. Browser
+journey checks passed with **20 snapshots**, including full saves, caregiver requests,
+visits, consent loss, 320px layouts and doubled browser text. This uses fictional API
+and storage fixtures and is not evidence of native device behavior or a real-server
+mobile end-to-end run. Both native source maps were checked: 1,759 entries contained
+no browser fixture adapters, `react-native-web`, `react-dom`, `node-forge` or `braces`.
+Documented build-tool dependency findings remain open.
+
+The signed local ARM64 APK **0.2.0** was built and verified on this checkpoint:
+33,153,507 bytes, SHA-256
+`99c7b99b8ef6d42634f1544fa447bd134630243dbc7cecf27a156ad4bf875878`.
+The existing preview certificate was preserved. APK inputs match the workspace;
+embedded JavaScript matches the checked release bundle. All four UI fonts are
+included. Native checks passed for permissions/transport, disabled backup/debugging,
+16 KB ZIP alignment, all 22 native libraries' ELF LOAD alignment, Android 7 Java-time
+backport and the private reminder receiver/restoration actions. The actual APK source
+map's 884 entries also exclude review/browser adapters and the advisory packages.
+The JavaScript maps and R8 mapping are retained privately. No Android device was
+connected at the final check; no physical installation or notification delivery is claimed.
+
+Physical Android/iOS, TalkBack/VoiceOver, native OS font scaling, actual notification
+and firmware delivery, staging providers/operations and representative usability
+sessions remain acceptance gates. The first UI version does not provide doctor
+aggregate editing with optimistic revisions or automatic historical dose-to-version
+binding. Do not interpret the version browser as reconstruction of pre-migration changes.
+
 ## Implemented and verified
 
 - Ownership checks for accounts and all medical resources, with database-scoped lists.
@@ -109,6 +287,52 @@ triggered by this local work. The checklist cases are in `release_validation.md`
 Invitation links/QR codes, fuller caregiver/clinician interfaces, real provider
 configuration and the remaining release gates are still open.
 
+## Continuing reminders increment — 2026-10-20 (Cairo)
+
+The 24-hour local notification horizon has been replaced in source. A verified,
+patient-owned `/api/reminder-plan` returns complete timed recurrence rules with
+patient timezone, treatment dates, the earlier medication-duration end, adoption/
+timezone cutovers and accepted date dismissals. It does not use the capped occurrence
+browser or materialize historical doses. No database migration is required.
+
+A local Android Expo module persists a minimal non-backed-up plan, arms one next
+exact alarm and re-arms natively when it fires. Boot/update/clock/permission broadcasts
+restore it. It does not need daily JavaScript execution or network access for the saved
+schedule. Explicit notification/exact-alarm access is required. New native builds are
+required; the prior APK does not gain the module through a JavaScript refresh.
+
+The iOS path uses calendar repeats for started open-ended schedules and a complete
+set of dated requests for finite courses within a conservative 60-request budget.
+Larger/future-start indefinite plans require configured remote push, with explicit
+failure if unavailable. Remote session expiry/provider/connectivity rules still apply.
+This is not an assertion that all courses can run indefinitely offline on iOS.
+
+Account supports enabling, status/error explanations and disabling; local disabling
+works offline. Refresh/profile saves reconcile changed plans. A completed date does
+not cancel future repeats. Logout and account rebinding clear local work; generation
+checks and serialized operations prevent stale activation. New remote prescription
+changes require opening online; the last saved schedule cannot discover remote edits.
+
+Verification: 34 mobile tests and TypeScript checks passed, 743 native recurrence
+assertions passed, and all 18 PostgreSQL dose/reminder integration tests passed,
+including five new reminder-plan scenarios. The final API pass used an isolated source
+copy to avoid interference from the IDE's generated class/resource output.
+
+The Android ARM64 preview built successfully in 12 minutes 34 seconds. Its SHA-256 is
+`801a422f0de3e733a637925addee360fa132f45181f65e1e88c77882f961cb7a` (30,374,022 bytes).
+Its mobile-source fingerprints match the current source and its signing certificate
+matches the previous preview, allowing an update without uninstalling. Binary checks
+confirmed Android 7 minimum/API desugaring, notification/exact-alarm/boot permissions,
+the private reminder receiver and restore actions, packaged JavaScript, native transport/
+backup/debugging policy, 16 KB ZIP alignment and all 21 ELF libraries' LOAD alignment.
+R8 mappings and JavaScript source maps were retained privately with the APK hash under
+ignored `.local-build/reminder-debug/`. The APK/checksum/metadata are in `mobile/artifacts/`.
+
+No physical device was connected; actual delivery, reboot/update restoration,
+permissions, OEM behavior and iOS native behavior still require device acceptance. See
+[medication_reminders.md](medication_reminders.md) for behavior, platform constraints
+and the required device acceptance cases. This does not close the remaining release gates.
+
 ## Remaining release gates
 
 The backend and mobile implementation below exists locally and is covered by automated
@@ -173,7 +397,8 @@ first administrator. The password must contain at least 16 characters and fit wi
 non-administrator causes startup to fail. Remove bootstrap credentials after setup.
 Never include them in mobile builds, source control, screenshots or logs.
 
-Public registration remains patient/caregiver only. A dedicated account submits
+Public registration now also accepts doctor intent as a restricted `doctor_pending`
+account (see the 0.2.1 increment). A dedicated verified account submits
 `POST /api/doctor-applications` with licenseNumber, specialty and optional hospitalName/bio.
 Its role changes to doctor_pending and its old sessions are revoked. Pending applicants
 can correct and resubmit credentials, but cannot read medical records or prescribe.
@@ -185,7 +410,11 @@ POST /api/admin/doctor-applications/{id}/review
 ```
 
 ```json
-{"decision":"approved","reason":"Credentials independently verified","revision":0}
+{
+  "decision": "approved",
+  "reason": "Credentials independently verified",
+  "revision": 0
+}
 ```
 
 The revision must match the latest application. Rejection uses decision=rejected.
@@ -273,8 +502,7 @@ accept limit=1..100 and offset=0..10000, defaulting to 50, sorted by resource ID
 Patient filters are applied before pagination.
 
 [PostgreSQL's support policy](https://www.postgresql.org/support/versioning/) lists
-14.24 as supported only until 2026-11-12. CI now also targets 18.6, supported through
-2030. Fresh test clusters use tmpfs for both versions. Existing databases must be
+14.24 as supported only until 2026-11-12. CI now also targets 18.6, supported through 2030. Fresh test clusters use tmpfs for both versions. Existing databases must be
 backed up and upgraded explicitly; no local database was upgraded by this work.
 
 ## Remote push and authenticated hardware
@@ -309,9 +537,10 @@ multi-time and selected-weekday/as-needed treatments through the atomic idempote
 endpoint. Patients assign only eligible medications within provisioned physical slots.
 Timezone reads use the patient's direct scoped profile endpoint.
 
-Local reminders rearm when foregrounded; remote Expo push can be enabled separately
-when the build and server are configured. The app cancels reminders at sign-out and
-keeps queued clinical confirmations scoped to their originating account. Native permission
+The continuing-reminders increment above supersedes the former foreground-only
+24-hour local scheduler. Remote Expo push still requires configured build/server
+credentials. The app cancels reminders at sign-out and keeps queued clinical
+confirmations scoped to their originating account. Native permission
 requests are explicit, camera scans store no photos, and microphone access is disabled.
 
 Type checking, fourteen client/configuration tests, an Android Hermes export and a signed
@@ -334,8 +563,7 @@ and keys were removed afterward; no development/production records were accessed
 The complete Docker image built successfully using Java 21 and the non-root medication
 user. An isolated production-profile container started with separate migration/runtime
 roles, a read-only filesystem, dropped capabilities and private generated test secrets.
-Readiness returned UP, unauthenticated metrics returned 401 and disabled OpenAPI returned
-404. No real external delivery provider or public deployment was used.
+Readiness returned UP, unauthenticated metrics returned 401 and disabled OpenAPI returned 404. No real external delivery provider or public deployment was used.
 
 ## Final source verification — 2026-10-18
 

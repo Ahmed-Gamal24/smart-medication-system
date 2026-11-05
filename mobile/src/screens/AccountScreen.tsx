@@ -1,51 +1,48 @@
-import React, { useEffect, useState } from 'react';
+import Constants from 'expo-constants';
+import React, { useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
 import { ApiError, UserFacingError } from '../core/client';
 import { useApp } from '../AppContext';
-import { Button, Card, Copy, Field, Page, styles, useAction } from '../components/ui';
+import {
+  Button,
+  Card,
+  Copy,
+  Field,
+  Page,
+  styles,
+  useAction,
+  MenuRow,
+  useWords,
+} from '../components/ui';
 import { useResource } from '../components/useResource';
-import { addDays, localDate } from '../core/dates';
 import { enablePush, pushBuildConfigured } from '../platform/push';
 import { privateStorage } from '../platform/storage';
-import { clearReminders, enableReminders } from '../platform/reminders';
-import { PatientProfileEditor } from '../components/PatientProfileEditor';
-import type { Occurrence, PatientProfile } from '../core/types';
+import { clearReminders } from '../platform/reminders';
+import type { Navigate } from '../core/navigation';
+import type { PatientProfile } from '../core/types';
 
 type ActiveSession = { id: string; createdAt: string; expiresAt: string };
-export function AccountScreen() {
-  const { api, session, user, t, language, setLanguage, reloadUser } = useApp(),
+export function AccountScreen({ navigate }: { navigate: Navigate }) {
+  const w = useWords();
+  const [section, setSection] = useState<'main' | 'reminders' | 'security' | 'sessions'>('main');
+  const {
+      api,
+      session,
+      user,
+      t,
+      language,
+      setLanguage,
+      reloadUser,
+      setReminders,
+      reminderStatus,
+      reminderProblem,
+    } = useApp(),
     { busy, run } = useAction();
   const [password, setPassword] = useState(''),
     [nextPassword, setNextPassword] = useState(''),
     [repeat, setRepeat] = useState(''),
     [email, setEmail] = useState(''),
     [mode, setMode] = useState<'password' | 'email' | null>(null);
-  const [license, setLicense] = useState(''),
-    [specialty, setSpecialty] = useState(''),
-    [hospital, setHospital] = useState(''),
-    [bio, setBio] = useState('');
-  const application = useResource<{
-    id: string;
-    status: string;
-    licenseNumber: string;
-    specialty: string;
-    hospitalName?: string;
-    bio?: string;
-    reviewReason?: string;
-    revision: number;
-  }>(
-    session?.role === 'doctor_pending' || session?.role === 'doctor'
-      ? '/api/doctor-applications/me'
-      : null,
-  );
-  useEffect(() => {
-    if (application.data) {
-      setLicense(application.data.licenseNumber);
-      setSpecialty(application.data.specialty);
-      setHospital(application.data.hospitalName ?? '');
-      setBio(application.data.bio ?? '');
-    }
-  }, [application.data?.id, application.data?.revision]);
   const push = useResource<{ enabled: boolean }>('/api/push-devices/capabilities');
   const sessions = useResource<ActiveSession[]>('/auth/sessions'),
     profiles = useResource<PatientProfile>(
@@ -82,278 +79,268 @@ export function AccountScreen() {
       setMode(null);
       Alert.alert(t('done'), t('genericEmail'));
     });
-  const reminders = () =>
-    run(async () => {
-      if (!session) return;
-      const today = localDate(new Date(), profile?.timezone ?? 'Africa/Cairo');
-      const doses = await api.request<Occurrence[]>(
-        `/api/dose-occurrences?patientId=${session.userId}&from=${today}&to=${addDays(today, 1)}`,
-      );
-      const userId = session.userId;
-      const allowed = await enableReminders(
-        doses,
-        t('brand'),
-        t('reminderBody'),
-        true,
-        () => api.current()?.userId === userId,
-      );
-      if (allowed) {
-        await privateStorage.set('reminders-' + userId, 'true');
-        await privateStorage.remove('push-' + userId);
-      }
-      Alert.alert(t('reminders'), t(allowed ? 'remindersEnabled' : 'permissionDenied'));
-    });
-  const apply = () =>
-    run(async () => {
-      const epoch = api.epoch();
-      await api.request('/api/doctor-applications', 'POST', {
-        licenseNumber: license,
-        specialty,
-        hospitalName: hospital || null,
-        bio: bio || null,
-      });
-      try {
-        await clearReminders();
-      } finally {
-        await api.clear(epoch);
-      }
-      Alert.alert(t('done'), t('pendingDoctor'));
-    });
   return (
     <Page>
-      <Copy heading>{t('account')}</Copy>
-      <Card>
-        <Copy>{user?.fullName ?? t('brand')}</Copy>
-        <Copy muted>{user?.email}</Copy>
-        <Copy muted>{session ? t(session.role) : ''}</Copy>
-        <Button secondary title={t('refresh')} onPress={() => run(reloadUser)} />
-      </Card>
-      {session?.role === 'patient' && (
+      <Copy heading>{w('Settings', 'الإعدادات')}</Copy>
+      {section !== 'main' && (
+        <Button
+          quiet
+          title={w('Back to settings', 'العودة للإعدادات')}
+          onPress={() => {
+            setSection('main');
+            setMode(null);
+            setPassword('');
+          }}
+        />
+      )}
+      {section === 'main' && (
         <>
-          <PatientProfileEditor
-            profile={profile}
-            loading={profiles.loading}
-            ready={profileReady}
-            reload={profiles.reload}
+          <Card>
+            <Copy>{user?.fullName ?? t('brand')}</Copy>
+            <Copy muted>{user?.email}</Copy>
+            <Copy muted>{session ? t(session.role) : ''}</Copy>
+            <Button secondary title={t('refresh')} onPress={() => run(reloadUser)} />
+          </Card>
+          <MenuRow
+            icon="bell"
+            title={w('Reminders and alerts', 'التذكيرات والتنبيهات')}
+            onPress={() => setSection('reminders')}
           />
-          {!(push.data?.enabled && pushBuildConfigured()) && (
-            <Card>
-              <Copy>{t('reminders')}</Copy>
-              <Button
-                secondary
-                title={t('enableReminders')}
-                onPress={reminders}
-                disabled={busy || !profileReady}
-              />
-            </Card>
+          <MenuRow icon="shield" title={t('security')} onPress={() => setSection('security')} />
+          <MenuRow icon="person" title={t('sessions')} onPress={() => setSection('sessions')} />
+          {session?.role === 'patient' && (
+            <MenuRow
+              icon="box"
+              title={w('Optional smart box', 'علبة الدواء الاختيارية')}
+              onPress={() => navigate('box')}
+            />
           )}
+          <MenuRow
+            icon="file"
+            title={w('Professional account', 'الحساب المهني')}
+            detail={w('Doctor application and review status', 'طلب حساب طبيب وحالة المراجعة')}
+            onPress={() => navigate('professional')}
+          />
+          <Button
+            secondary
+            title={language === 'en' ? t('arabic') : t('english')}
+            onPress={() => run(() => setLanguage(language === 'en' ? 'ar' : 'en'))}
+          />
         </>
       )}
-      {push.data?.enabled && pushBuildConfigured() && (
-        <Button
-          secondary
-          title={t('enablePush')}
-          disabled={busy}
-          onPress={() =>
-            run(async () => {
-              const enabled = await enablePush(api);
-              if (enabled && session) {
-                await privateStorage.set('push-' + session.userId, 'true');
-                await privateStorage.remove('reminders-' + session.userId);
-                await clearReminders();
-              }
-              Alert.alert(t('reminders'), t(enabled ? 'pushEnabled' : 'permissionDenied'));
-            })
-          }
-        />
-      )}
-      <Card>
-        <Copy>{t('security')}</Copy>
-        <View style={styles.row}>
-          <Button
-            secondary
-            title={t('changePassword')}
-            onPress={() => {
-              setMode('password');
-              setPassword('');
-            }}
-          />
-          <Button
-            secondary
-            title={t('changeEmail')}
-            onPress={() => {
-              setMode('email');
-              setPassword('');
-            }}
-          />
-        </View>
-        {mode && (
-          <>
-            <Field
-              label={t('currentPassword')}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="current-password"
-              maxLength={72}
-            />
-            {mode === 'password' ? (
-              <>
-                <Field
-                  label={t('newPassword')}
-                  value={nextPassword}
-                  onChangeText={setNextPassword}
-                  secureTextEntry
-                  autoComplete="new-password"
-                  maxLength={72}
-                />
-                <Field
-                  label={t('repeatPassword')}
-                  value={repeat}
-                  onChangeText={setRepeat}
-                  secureTextEntry
-                  autoComplete="new-password"
-                  maxLength={72}
-                />
-              </>
-            ) : (
-              <Field
-                label={t('emailChange')}
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoComplete="email"
-                maxLength={255}
-              />
+      {section === 'reminders' && session?.role === 'patient' && (
+        <>
+          <Card>
+            <Copy>{t('reminders')}</Copy>
+            <Copy muted>{t('remindersAutomatic')}</Copy>
+            {reminderStatus && (
+              <Copy>
+                {t(
+                  reminderStatus === 'off'
+                    ? 'remindersOff'
+                    : reminderStatus === 'denied'
+                      ? 'permissionDenied'
+                      : reminderStatus === 'remote'
+                        ? 'pushEnabled'
+                        : 'remindersEnabled',
+                )}
+              </Copy>
             )}
-            <Button
-              title={t('save')}
-              onPress={mode === 'password' ? passwordChange : emailChange}
-              disabled={busy}
-            />
-          </>
-        )}
-      </Card>
-      <Card>
-        <Copy>{t('sessions')}</Copy>
-        {sessions.data?.map((item) => (
-          <View key={item.id} style={{ gap: 8 }}>
-            <Copy muted>{new Date(item.createdAt).toLocaleString(language)}</Copy>
+            {reminderProblem && <Copy>{t(reminderProblem)}</Copy>}
             <Button
               secondary
-              title={t('revokeSession')}
-              disabled={busy}
-              onPress={() =>
-                run(async () => {
-                  await api.request('/auth/sessions/' + item.id, 'DELETE');
-                  sessions.reload();
-                })
-              }
+              title={t('enableReminders')}
+              onPress={() => run(() => setReminders(true))}
+              disabled={busy || !profileReady || !(user?.emailVerified ?? session.emailVerified)}
+            />
+            {reminderStatus !== 'off' && (
+              <Button
+                secondary
+                title={t('disableReminders')}
+                onPress={() => run(() => setReminders(false))}
+                disabled={busy}
+              />
+            )}
+          </Card>
+        </>
+      )}
+      {section === 'reminders' &&
+        session?.role !== 'patient' &&
+        push.data?.enabled &&
+        pushBuildConfigured() && (
+          <Button
+            secondary
+            title={t('enablePush')}
+            disabled={busy}
+            onPress={() =>
+              run(async () => {
+                const enabled = await enablePush(api);
+                if (enabled && session) {
+                  await privateStorage.set('push-' + session.userId, 'true');
+                  await privateStorage.remove('reminders-' + session.userId);
+                  await clearReminders();
+                }
+                Alert.alert(t('reminders'), t(enabled ? 'pushEnabled' : 'permissionDenied'));
+              })
+            }
+          />
+        )}
+      {section === 'security' && (
+        <Card>
+          <Copy>{t('security')}</Copy>
+          <View style={styles.row}>
+            <Button
+              secondary
+              title={t('changePassword')}
+              onPress={() => {
+                setMode('password');
+                setPassword('');
+              }}
+            />
+            <Button
+              secondary
+              title={t('changeEmail')}
+              onPress={() => {
+                setMode('email');
+                setPassword('');
+              }}
             />
           </View>
-        ))}
-        <Button
-          secondary
-          title={t('logoutAll')}
-          disabled={busy}
-          onPress={() =>
-            run(async () => {
-              const epoch = api.epoch();
-              await api.request('/auth/logout-all', 'POST');
-              try {
-                await clearReminders();
-              } finally {
-                await api.clear(epoch);
-              }
-            })
-          }
-        />
-      </Card>
-      {application.data && (
+          {mode && (
+            <>
+              <Field
+                label={t('currentPassword')}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                autoComplete="current-password"
+                maxLength={72}
+              />
+              {mode === 'password' ? (
+                <>
+                  <Field
+                    label={t('newPassword')}
+                    value={nextPassword}
+                    onChangeText={setNextPassword}
+                    secureTextEntry
+                    autoComplete="new-password"
+                    maxLength={72}
+                  />
+                  <Field
+                    label={t('repeatPassword')}
+                    value={repeat}
+                    onChangeText={setRepeat}
+                    secureTextEntry
+                    autoComplete="new-password"
+                    maxLength={72}
+                  />
+                </>
+              ) : (
+                <Field
+                  label={t('emailChange')}
+                  value={email}
+                  onChangeText={setEmail}
+                  keyboardType="email-address"
+                  autoComplete="email"
+                  maxLength={255}
+                />
+              )}
+              <Button
+                title={t('save')}
+                onPress={mode === 'password' ? passwordChange : emailChange}
+                disabled={busy}
+              />
+            </>
+          )}
+        </Card>
+      )}
+      {section === 'sessions' && (
         <Card>
-          <Copy>{t('doctorApplication')}</Copy>
-          <Copy>
-            {application.data.status === 'approved'
-              ? t('approved')
-              : application.data.status === 'rejected'
-                ? t('rejected')
-                : application.data.status === 'revoked'
-                  ? t('revoked')
-                  : t('pendingDoctor')}
+          <Copy>{t('sessions')}</Copy>
+          {!!sessions.error && <Button title={t('tryAgain')} onPress={sessions.reload} />}
+          {sessions.data?.map((item) => (
+            <View key={item.id} style={{ gap: 8 }}>
+              <Copy muted>{new Date(item.createdAt).toLocaleString(language)}</Copy>
+              <Button
+                secondary
+                title={t('revokeSession')}
+                disabled={busy}
+                onPress={() =>
+                  run(async () => {
+                    await api.request('/auth/sessions/' + item.id, 'DELETE');
+                    sessions.reload();
+                  })
+                }
+              />
+            </View>
+          ))}
+          <Button
+            secondary
+            title={t('logoutAll')}
+            disabled={busy}
+            onPress={() =>
+              run(async () => {
+                const epoch = api.epoch();
+                await api.request('/auth/logout-all', 'POST');
+                try {
+                  await clearReminders();
+                } finally {
+                  await api.clear(epoch);
+                }
+              })
+            }
+          />
+        </Card>
+      )}
+      {section === 'reminders' &&
+        session?.role !== 'patient' &&
+        (!push.data?.enabled || !pushBuildConfigured()) && (
+          <Copy muted>
+            {w(
+              'Remote alerts are not configured for this installation.',
+              'التنبيهات عن بُعد غير مُعدّة للنسخة دي. تخطيط السجل يظل متاحًا.',
+            )}
           </Copy>
-          {application.data.reviewReason && <Copy muted>{application.data.reviewReason}</Copy>}
-          <Button secondary title={t('refresh')} onPress={application.reload} />
-        </Card>
-      )}
-      {(session?.role === 'patient' ||
-        session?.role === 'caregiver' ||
-        session?.role === 'doctor_pending') && (
-        <Card>
-          <Copy>{t('doctorApplication')}</Copy>
-          <Copy muted>{t('doctorBody')}</Copy>
-          <Field label={t('license')} value={license} onChangeText={setLicense} maxLength={255} />
-          <Field
-            label={t('specialty')}
-            value={specialty}
-            onChangeText={setSpecialty}
-            maxLength={255}
-          />
-          <Field
-            label={t('hospital')}
-            value={hospital}
-            onChangeText={setHospital}
-            maxLength={255}
-          />
-          <Field
-            label={t('professionalBio')}
-            value={bio}
-            onChangeText={setBio}
-            multiline
-            maxLength={10000}
-          />
-          <Button secondary title={t('submit')} onPress={apply} disabled={busy} />
-        </Card>
-      )}
-      {process.env.EXPO_PUBLIC_PRIVACY_URL && (
+        )}
+      {section === 'security' && process.env.EXPO_PUBLIC_PRIVACY_URL && (
         <Button
           secondary
           title={t('privacyPolicy')}
           onPress={() => run(() => Linking.openURL(process.env.EXPO_PUBLIC_PRIVACY_URL!))}
         />
       )}
-      <Button
-        secondary
-        title={t('deleteAccount')}
-        onPress={() =>
-          run(async () => {
-            const origin =
-              process.env.EXPO_PUBLIC_ACCOUNT_ORIGIN ??
-              process.env.EXPO_PUBLIC_API_URL ??
-              'http://10.0.2.2:8080';
-            await Linking.openURL(
-              origin.replace(/\/+$/, '') + '/account/delete-account.html#lang=' + language,
-            );
-          })
-        }
-      />
-      <Button
-        secondary
-        title={language === 'en' ? t('arabic') : t('english')}
-        onPress={() => run(() => setLanguage(language === 'en' ? 'ar' : 'en'))}
-      />
-      <Button
-        title={t('signOut')}
-        disabled={busy}
-        onPress={() =>
-          run(async () => {
-            try {
-              await clearReminders();
-            } finally {
-              await api.logout();
-            }
-          })
-        }
-      />
+      {section === 'security' && (
+        <Button
+          secondary
+          title={t('deleteAccount')}
+          onPress={() =>
+            run(async () => {
+              const origin =
+                process.env.EXPO_PUBLIC_ACCOUNT_ORIGIN ??
+                process.env.EXPO_PUBLIC_API_URL ??
+                'http://10.0.2.2:8080';
+              await Linking.openURL(
+                origin.replace(/\/+$/, '') + '/account/delete-account.html#lang=' + language,
+              );
+            })
+          }
+        />
+      )}
+      {section === 'main' && (
+        <Button
+          title={t('signOut')}
+          disabled={busy}
+          onPress={() =>
+            run(async () => {
+              try {
+                await clearReminders();
+              } finally {
+                await api.logout();
+              }
+            })
+          }
+        />
+      )}
     </Page>
   );
 }

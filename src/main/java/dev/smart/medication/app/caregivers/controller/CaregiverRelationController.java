@@ -1,5 +1,6 @@
 package dev.smart.medication.app.caregivers.controller;
 
+import dev.smart.medication.app.auth.security.CurrentUser;
 import dev.smart.medication.app.caregivers.dto.CaregiverRelationResponse;
 import dev.smart.medication.app.caregivers.dto.CreateCaregiverRelationRequest;
 import dev.smart.medication.app.caregivers.entity.CaregiverRelation;
@@ -27,8 +28,12 @@ public class CaregiverRelationController {
 
     private final CaregiverRelationService caregiverRelationService;
 
-    public CaregiverRelationController(CaregiverRelationService caregiverRelationService) {
+    private final CurrentUser current;
+
+    public CaregiverRelationController(
+            CaregiverRelationService caregiverRelationService, CurrentUser current) {
         this.caregiverRelationService = caregiverRelationService;
+        this.current = current;
     }
 
     @PostMapping
@@ -79,7 +84,10 @@ public class CaregiverRelationController {
         CaregiverRelationResponse response = new CaregiverRelationResponse();
         response.setId(relation.getId());
         response.setCaregiverName(relation.getCaregiverName());
-        response.setPatientName(relation.getPatientName());
+        boolean mayReadPatient = current.id().equals(relation.getPatientUserId())
+                || ("accepted".equals(relation.getStatus()) && current.hasRole("caregiver")
+                        && current.get().emailVerified());
+        response.setPatientName(mayReadPatient ? relation.getPatientName() : "");
         response.setCaregiverUserId(relation.getCaregiverUserId());
         response.setPatientUserId(relation.getPatientUserId());
         response.setRelationType(relation.getRelationType());

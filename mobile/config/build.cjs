@@ -94,12 +94,12 @@ function resolveBuild(env) {
     cleartext: ['development', 'local-preview'].includes(channel),
     production,
     name: production
-      ? 'Smart Medication'
+      ? 'دواك'
       : channel === 'local-preview'
-        ? 'Smart Medication Local'
+        ? 'دواك · Local'
         : channel === 'preview'
-          ? 'Smart Medication Preview'
-          : 'Smart Medication Dev',
+          ? 'دواك · Preview'
+          : 'دواك · Dev',
   };
 }
 module.exports = { resolveBuild };

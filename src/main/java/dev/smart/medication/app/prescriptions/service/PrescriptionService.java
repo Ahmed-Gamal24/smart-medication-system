@@ -76,6 +76,7 @@ public class PrescriptionService {
     public void deletePrescription(UUID id) {
         Prescription existing = getPrescriptionById(id);
         access.requirePrescriptionWrite(existing);
-        prescriptionRepository.delete(existing);
+        existing.setStatus("cancelled");
+        prescriptionRepository.save(existing);
     }
 }

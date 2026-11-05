@@ -1,0 +1,12 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'dev.smart.medication'
+version = '1.0.0'
+android {
+  namespace 'dev.smart.medication.reminders'
+  defaultConfig { versionCode 1; versionName '1.0.0' }
+  compileOptions { coreLibraryDesugaringEnabled true }
+}
+dependencies { coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5' }

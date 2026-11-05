@@ -57,6 +57,7 @@ public class MedicationScheduleService {
     public void deleteMedicationSchedule(UUID id) {
         MedicationSchedule existing = getMedicationScheduleById(id);
         access.requireMedicationWrite(existing.getMedicationId());
-        medicationScheduleRepository.delete(existing);
+        existing.setActive(false);
+        medicationScheduleRepository.save(existing);
     }
 }

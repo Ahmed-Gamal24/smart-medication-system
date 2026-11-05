@@ -23,6 +23,7 @@ const verificationBuilderSha256 = createHash('sha256')
   .update(await readFile(fileURLToPath(import.meta.url)))
   .digest('hex');
 const { resolveBuild } = createRequire(import.meta.url)('../config/build.cjs');
+const { isPreviewInput: included } = createRequire(import.meta.url)('../config/preview-files.cjs');
 let local = false,
   resumePath;
 const args = process.argv.slice(2);
@@ -70,36 +71,36 @@ function run(command, args, options = {}) {
 const java = spawnSync(join(env.JAVA_HOME, 'bin', 'java'), ['-version'], { encoding: 'utf8' });
 if (java.status !== 0 || !/(?:openjdk|java) version "21[.]/.test(java.stderr + java.stdout))
   throw new Error('The preview build requires Java 21.');
-const space = await import('node:fs/promises').then((fs) => fs.statfs(root));
-const minimumFreeBytes = resumePath ? 512 * 1024 ** 2 : 2 * 1024 ** 3;
-if (Number(space.bavail) * Number(space.bsize) < minimumFreeBytes)
+const fs = await import('node:fs/promises');
+const workspaceParent = await realpath(resumePath || env.ANDROID_PREVIEW_TEMP_DIR || tmpdir());
+const [projectSpace, nativeSpace, projectInfo, nativeInfo] = await Promise.all([
+  fs.statfs(root),
+  fs.statfs(workspaceParent),
+  stat(root),
+  stat(workspaceParent),
+]);
+const minimumNativeBytes = resumePath ? 512 * 1024 ** 2 : 2 * 1024 ** 3;
+const availableBytes = (space) => Number(space.bavail) * Number(space.bsize);
+if (availableBytes(nativeSpace) < minimumNativeBytes)
   throw new Error(
-    `${resumePath ? 'At least 512 MiB' : 'At least 2 GiB'} of free project disk space is required; a first SDK/Gradle install needs more.`,
+    `${resumePath ? 'At least 512 MiB' : 'At least 2 GiB'} of free space is required on the native workspace filesystem; initial SDK/dependency installs need more.`,
   );
+const minimumProjectBytes =
+  projectInfo.dev === nativeInfo.dev ? minimumNativeBytes : 128 * 1024 ** 2;
+if (availableBytes(projectSpace) < minimumProjectBytes)
+  throw new Error(
+    'The project filesystem needs space for the final APK (at least 128 MiB with a separate native workspace filesystem).',
+  );
+const heapMb = env.ANDROID_PREVIEW_HEAP_MB || '3072';
+if (!/^\d+$/.test(heapMb) || Number(heapMb) < 1024 || Number(heapMb) > 6144)
+  throw new Error('ANDROID_PREVIEW_HEAP_MB must be an integer from 1024 to 6144.');
 const workspace = resumePath
-  ? await realpath(resumePath)
-  : await mkdtemp(
-      join(env.ANDROID_PREVIEW_TEMP_DIR || tmpdir(), 'smart-medication-android-preview-'),
-    );
+  ? workspaceParent
+  : await mkdtemp(join(workspaceParent, 'smart-medication-android-preview-'));
 if (workspace === root || workspace.startsWith(root + '/'))
   throw new Error('Native workspaces must be outside the mobile source directory.');
 const artifacts = join(root, 'artifacts');
 const marker = '.smart-medication-preview.json';
-const included = (path) => {
-  const part = path.split(/[\\/]/)[0];
-  return (
-    ![
-      'node_modules',
-      'android',
-      'ios',
-      'artifacts',
-      'dist-preview',
-      '.expo',
-      '.preview-signing',
-      marker,
-    ].includes(part) && !part.startsWith('.env')
-  );
-};
 async function fingerprint(directory) {
   const all = createHash('sha256'),
     app = createHash('sha256');
@@ -243,7 +244,7 @@ try {
       '--build-cache',
       '--max-workers=1',
       '-Pkotlin.compiler.execution.strategy=in-process',
-      '-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=768m',
+      `-Dorg.gradle.jvmargs=-Xmx${heapMb}m -XX:MaxMetaspaceSize=768m`,
     ],
     { cwd: join(workspace, 'android') },
   );

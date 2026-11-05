@@ -1,6 +1,21 @@
-# Smart Medication — complete mobile UI/UX design brief
+# دواك — Dawak · complete mobile UI/UX design brief
 
 Prepared against the current project on 19 October 2026.
+
+Brand update, 5 November 2026: the public name is **دواك / Dawak**, with the tagline
+**أدويتك ومتابعتك في مكان واحد.** The approved icon is
+`mobile/assets/dawak-icon.png`. Use the identity and exact image documented in
+`docs/dawak_brand.md` for subsequent design and implementation work.
+
+Current visual direction, 20 October 2026: `product-design/HANDOFF.md` and the
+independent mobile prototype in `product-design/`. The project owner requested a
+fresh design rather than further adapting the earlier `design/` reference. See
+section 26; earlier visual proposals remain historical, while business rules apply.
+
+Scope update: sections 24 and 25 record the subsequently accepted personal-reminder,
+longitudinal-record and simpler interaction requirements. They take precedence over earlier release-scope
+restrictions where explicitly stated; it does not relabel proposed capabilities
+as implemented backend behavior.
 
 Give this entire document to the design LLM. It is a self-contained design prompt;
 repository access is optional. The product rules below describe the current code,
@@ -14,7 +29,7 @@ explore and validate. A generated design still needs usability testing with peop
 Act as a senior mobile product designer with experience in accessible healthcare
 interfaces, Arabic/English products, and React Native applications.
 
-Design a complete, exceptionally simple mobile experience for **Smart Medication**.
+Design a complete, exceptionally simple mobile experience for **Dawak / دواك**.
 Patients and doctors must understand the app even if they have limited experience
 with smartphones or health applications. Include the caregiver experience without
 making the patient experience more complicated.
@@ -43,7 +58,7 @@ Explicitly flag unresolved clinical or product decisions instead of inventing ru
 
 ## 2. What the application does
 
-Smart Medication helps patients follow treatments prescribed by approved doctors.
+Dawak helps patients follow treatments prescribed by approved doctors.
 It brings together medication instructions, scheduled doses, patient confirmations,
 dose history, and optional sharing with doctors and caregivers. It can also connect
 to a physical smart medication box.
@@ -105,12 +120,12 @@ attractive new interaction is already supported by the API.
 
 Use these labels in your handoff:
 
-| Label | Meaning |
-| --- | --- |
-| Existing capability | Supported by the current app/backend, even if its UI needs redesign. |
-| UI work | Can be built using existing data and operations, with frontend changes. |
-| Integration gap | Requires an API, platform, provider, or cross-screen integration change. |
-| Future idea | Optional expansion outside the release being designed. |
+| Label               | Meaning                                                                  |
+| ------------------- | ------------------------------------------------------------------------ |
+| Existing capability | Supported by the current app/backend, even if its UI needs redesign.     |
+| UI work             | Can be built using existing data and operations, with frontend changes.  |
+| Integration gap     | Requires an API, platform, provider, or cross-screen integration change. |
+| Future idea         | Optional expansion outside the release being designed.                   |
 
 Produce a feature-to-screen matrix using these labels. Never present a future idea
 as an existing working capability.
@@ -184,19 +199,19 @@ signs into the consumer app, show an appropriate restricted account experience.
 Design around these actual concepts. Show human-readable names rather than
 database IDs in ordinary use.
 
-| Object | Relevant information |
-| --- | --- |
-| Account | Full name, email, optional phone, role, email verification, English/Arabic preference. |
-| Patient profile | Treatment timezone; optional birth date, sex field, blood type, medical history, emergency-contact name and phone. |
-| Doctor application/profile | License number, specialty, optional hospital and bio; application status and review reason when supplied. |
-| Treatment/prescription | Patient, prescribing doctor, optional diagnosis/notes, start date, optional end date, active/completed/cancelled status. |
-| Medication | Prescribed name, dosage text, optional instructions, optional duration, active state, schedules. |
-| Schedule | Time and daily/specific-weekdays/as-needed frequency; selected weekdays when relevant. |
-| Scheduled dose | Medication and instructions, scheduled date/time and timezone, status, taken time when available. |
-| Sharing relationship | People involved, pending/accepted/rejected/revoked state; caregiver alert permission. |
-| Notification | Title, message, type, timestamp, read/unread state. |
-| Smart box | Optional name, serial, paired state, online state, last-seen time when available, verified physical slot count and assignments. |
-| Session | Creation/expiry information and revoke action; current data does not include reliable device names or locations. |
+| Object                     | Relevant information                                                                                                            |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Account                    | Full name, email, optional phone, role, email verification, English/Arabic preference.                                          |
+| Patient profile            | Treatment timezone; optional birth date, sex field, blood type, medical history, emergency-contact name and phone.              |
+| Doctor application/profile | License number, specialty, optional hospital and bio; application status and review reason when supplied.                       |
+| Treatment/prescription     | Patient, prescribing doctor, optional diagnosis/notes, start date, optional end date, active/completed/cancelled status.        |
+| Medication                 | Prescribed name, dosage text, optional instructions, optional duration, active state, schedules.                                |
+| Schedule                   | Time and daily/specific-weekdays/as-needed frequency; selected weekdays when relevant.                                          |
+| Scheduled dose             | Medication and instructions, scheduled date/time and timezone, status, taken time when available.                               |
+| Sharing relationship       | People involved, pending/accepted/rejected/revoked state; caregiver alert permission.                                           |
+| Notification               | Title, message, type, timestamp, read/unread state.                                                                             |
+| Smart box                  | Optional name, serial, paired state, online state, last-seen time when available, verified physical slot count and assignments. |
+| Session                    | Creation/expiry information and revoke action; current data does not include reliable device names or locations.                |
 
 Do not invent structured allergy, vital-sign, pill-inventory, medication-photo,
 interaction-checking, or pharmacy-catalog data. Medical history is currently free
@@ -255,7 +270,7 @@ Specify these screens and all connecting transitions:
 - Language choice or an immediately visible English/Arabic switch.
 - Welcome/sign in: email, password, show/hide password, sign in, forgot password,
   and a clear create-account entry. Password managers and paste must work.
-- Account creation: full name, email, password, patient/caregiver choice, language.
+- Account creation: full name, email, password, patient/doctor/caregiver choice, language.
   Keep optional profile information out of this form. Explain actual password rules:
   at least eight characters, maximum 72 UTF-8 bytes; avoid invented complexity rules.
 - Professional entry: a clearly named path for doctors, with dedicated-account and
@@ -278,7 +293,8 @@ Specify these screens and all connecting transitions:
 - Optional reminders and optional box setup: offer at the relevant moment rather
   than blocking the user's first useful screen.
 
-Public registration currently accepts patient/caregiver roles. A verified dedicated
+Public registration accepts patient/caregiver roles and doctor intent (stored as
+`doctor_pending`). A verified dedicated
 account submits a professional application and becomes doctor_pending; the role
 transition invalidates its sessions. Approval also requires signing in again. You
 may design one smooth professional onboarding journey around these operations, but
@@ -324,14 +340,14 @@ not an established product capability. Do not invent one in the release flow.
 
 ### Actual dose states
 
-| Server state | Meaning the interface must preserve |
-| --- | --- |
-| pending | A scheduled occurrence without a completed confirmation; it may be upcoming or currently due. |
-| taken | A taken confirmation classified within the server's configured timing window. |
-| late | A taken confirmation classified after that window. |
-| missed | The confirmation window passed without a confirmation; the patient may still be eligible to record it. |
-| skipped | The patient explicitly recorded the dose as skipped. |
-| cancelled | The occurrence is cancelled and cannot be confirmed. |
+| Server state | Meaning the interface must preserve                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------ |
+| pending      | A scheduled occurrence without a completed confirmation; it may be upcoming or currently due.          |
+| taken        | A taken confirmation classified within the server's configured timing window.                          |
+| late         | A taken confirmation classified after that window.                                                     |
+| missed       | The confirmation window passed without a confirmation; the patient may still be eligible to record it. |
+| skipped      | The patient explicitly recorded the dose as skipped.                                                   |
+| cancelled    | The occurrence is cancelled and cannot be confirmed.                                                   |
 
 Use plain-language labels without changing these meanings. "Not confirmed" may be
 more accurate patient-facing wording for missed than an accusation that the person
@@ -694,20 +710,20 @@ professional terms can be used when they improve precision.
 Provide real English and Arabic copy for the core screens and reusable messages.
 Arabic below is a starting draft for review by Arabic-speaking users:
 
-| Purpose | English | Arabic draft |
-| --- | --- | --- |
-| Patient home | Today | اليوم |
-| Medicines | My medicines | أدويتي |
-| Secondary navigation | More | المزيد |
-| Doctor home | My patients | مرضاي |
-| Care team | Care team | فريق الرعاية |
-| Taken action | I took this dose | تناولت هذه الجرعة |
-| Skip action | Record as skipped | تسجيل عدم تناول الجرعة |
-| Pending queue | Waiting to sync | بانتظار المزامنة |
-| Not confirmed | Intake not confirmed | لم يُؤكَّد تناول الجرعة |
-| History | Dose history | سجل الجرعات |
-| Permission | Allow access | السماح بالوصول |
-| Revoke permission | Stop sharing | إيقاف المشاركة |
+| Purpose              | English              | Arabic draft            |
+| -------------------- | -------------------- | ----------------------- |
+| Patient home         | Today                | اليوم                   |
+| Medicines            | My medicines         | أدويتي                  |
+| Secondary navigation | More                 | المزيد                  |
+| Doctor home          | My patients          | مرضاي                   |
+| Care team            | Care team            | فريق الرعاية            |
+| Taken action         | I took this dose     | تناولت هذه الجرعة       |
+| Skip action          | Record as skipped    | تسجيل عدم تناول الجرعة  |
+| Pending queue        | Waiting to sync      | بانتظار المزامنة        |
+| Not confirmed        | Intake not confirmed | لم يُؤكَّد تناول الجرعة |
+| History              | Dose history         | سجل الجرعات             |
+| Permission           | Allow access         | السماح بالوصول          |
+| Revoke permission    | Stop sharing         | إيقاف المشاركة          |
 
 Mirror navigation structure and directional icons appropriately. Keep emails,
 identifiers, phone numbers, and Latin drug names readable with correct bidirectional
@@ -727,21 +743,21 @@ patients for missed confirmations or reward them with misleading clinical claims
 
 Create a numbered screen inventory and link it to user flows. At minimum cover:
 
-| Group | Screens/flows |
-| --- | --- |
-| Shared entry | Language/welcome, sign in, registration, verification, forgot/reset password, expired links. |
-| Patient setup | Timezone, optional patient details, first-treatment/connection guidance, reminder invitation. |
-| Patient daily use | Today, dose details, taken result, skip confirmation/result, next/all-recorded/no-schedule variants. |
-| Patient record | Medicines, treatment details, weekly/day history, summary, filters. |
-| Sharing | Care team, patient-ID sharing, incoming request details, accept/reject, revoke, caregiver alert permission. |
-| Doctor access | Professional application/status, accepted patients, pending access requests, patient overview. |
-| Doctor prescribing | Guided creation steps, review/edit-before-save, save progress, success, ambiguous/error outcome. |
-| Doctor extension | Existing-treatment edit/complete/cancel concepts annotated with integration requirements. |
-| Caregiver | Accepted patients, selected-patient daily overview, treatment details, alerts, leave relationship. |
-| Hardware | Box entry/list, physical-pairing guidance, QR/manual entry, permission denial, pairing result, compartments, assignment, unpair. |
-| Messaging | Notification list, read/unread, contextual navigation or safe fallback. |
-| Account | Profile, patient details, language, reminders, security, sessions, privacy/deletion handoff, sign out. |
-| Recovery | Offline queue, retry/review, session expiry, blocked access, revoked consent/approval. |
+| Group              | Screens/flows                                                                                                                    |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Shared entry       | Language/welcome, sign in, registration, verification, forgot/reset password, expired links.                                     |
+| Patient setup      | Timezone, optional patient details, first-treatment/connection guidance, reminder invitation.                                    |
+| Patient daily use  | Today, dose details, taken result, skip confirmation/result, next/all-recorded/no-schedule variants.                             |
+| Patient record     | Medicines, treatment details, weekly/day history, summary, filters.                                                              |
+| Sharing            | Care team, patient-ID sharing, incoming request details, accept/reject, revoke, caregiver alert permission.                      |
+| Doctor access      | Professional application/status, accepted patients, pending access requests, patient overview.                                   |
+| Doctor prescribing | Guided creation steps, review/edit-before-save, save progress, success, ambiguous/error outcome.                                 |
+| Doctor extension   | Existing-treatment edit/complete/cancel concepts annotated with integration requirements.                                        |
+| Caregiver          | Accepted patients, selected-patient daily overview, treatment details, alerts, leave relationship.                               |
+| Hardware           | Box entry/list, physical-pairing guidance, QR/manual entry, permission denial, pairing result, compartments, assignment, unpair. |
+| Messaging          | Notification list, read/unread, contextual navigation or safe fallback.                                                          |
+| Account            | Profile, patient details, language, reminders, security, sessions, privacy/deletion handoff, sign out.                           |
+| Recovery           | Offline queue, retry/review, session expiry, blocked access, revoked consent/approval.                                           |
 
 For each applicable screen, specify loading, empty, populated, error/retry, disabled,
 submitting, success, and permission/access states. Use reusable component variants
@@ -885,3 +901,184 @@ Any proposed change to them must be explicitly recorded and reviewed.
 
 Do not assume the project has already completed production deployment, store
 submission, formal usability research, or accessibility certification.
+
+## 24. Accepted extension: independent reminders and a clinician patient workspace
+
+The owner has accepted all of the following additions, including the dashboard
+redesign. Read `docs/patient_medication_record_requirements.md` for the detailed
+requirements and `product-design/HANDOFF.md` for the current visual reference.
+
+1. A verified patient can record existing medicines for personal reminders without
+   connecting to a doctor. Preserve patient-entered provenance. This is not granting
+   patients authority to write doctor-authored prescriptions or receive automatic
+   prescribing advice. A name copied from a paper prescription is not a verified
+   in-app prescriber identity.
+2. Add a longitudinal treatment record across years, with doctor, diagnosis when
+   entered, medicine/dose/instructions, planned period and source for every recorded
+   prescription. Keep patient-entered information visibly distinct.
+3. Preserve complete immutable prescription versions, author/actor, recorded and
+   effective dates, change reasons and prior details. Do not mistake a mutable
+   current row or operational audit event for a complete version history.
+4. Complete/archive/stop normal treatment without erasing its historical record.
+   Preserve completed dose snapshots. Planned duration and actual confirmations are
+   separate facts. Account deletion and retention remain separate policy processes.
+5. Add visit documentation with its own visit date, source/verification status,
+   optional doctor/place/reason and prescription links. This is not appointment
+   booking; prescription entry time does not prove a physical visit occurred.
+6. Redesign the clinician patient view as an organized workspace: persistent patient
+   identity/timezone, profile/consent/freshness, current medicines, source-aware
+   recent events, record-quality prompts and a canonical period-labeled dose summary.
+   Provide Overview, Current medicines, Prescriptions & visits and Patient details.
+7. Keep search obvious and advanced filters optional. Support date, doctor, source,
+   record type and lifecycle filters. Use a readable phone layout and two columns
+   where screen width permits. No invented health-risk scores or normal-value
+   assumptions for missing clinical data.
+8. Accepted clinicians can read earlier prescriptions from other doctors. Editing
+   remains restricted to the original authorized prescriber. Sharing revocation,
+   patient isolation and verified professional access apply to all new resources.
+
+These require backend/schema, authorization, command, historical-read and mobile
+implementation work. The current bounded dose-history browser is not a year-long
+medical-record API. The design prototype illustrates the new behavior with fictional
+data and must not be presented as an already implemented production feature.
+
+## 25. Simplicity revision after reviewing the first dashboard
+
+The project owner found the initial design too complex for patients and doctors,
+especially older adults. This section supersedes the four-tab dashboard and
+default KPI-card presentation, while preserving every business/authorization rule.
+See `docs/simple_ux_direction.md` for the Arabic rationale and usability tasks.
+
+- Patient Today: a clearly identified current medicine, prescribed dose, full readable
+  instructions and one primary confirmation action. Put the next dose afterwards.
+  No statistics, setup checklist or competing primary tasks above that action.
+- Patient navigation stays Today / My medicines / More. More has five familiar
+  destinations; less-frequent account/hardware controls live inside Settings.
+  Dose history, sharing management and existing capabilities remain reachable.
+- Independent reminders use three short steps. Extra source/instruction fields
+  and optional date adjustments use labeled disclosures. Preserve all entered text.
+- Clinician patient view: fixed identity, current medicines with prescriber/source,
+  one New prescription action, then the last prescription and full historical record.
+  No four-section subnavigation or row of dashboard counts before the medicines.
+  Profile and dose-summary details open on request. Unknown allergies stay visible.
+- Prescription history shows prescriptions first. Visits and changes have their
+  own expandable section; active search/filtering reveals those records as well.
+- Use a consistent quiet visual system, readable type, generous touch targets and
+  words beside icons. Do not identify real medicines by a decorative pill icon.
+  Never simplify by omitting clinical instructions, patient identity, provenance,
+  consent consequences or important error states.
+- The current local review starts at `product-design/index.html`. Preview controls
+  and developer notes are not app UI. The previous `design/` export was deleted.
+
+This is an updated design direction, not an implemented React Native redesign or
+proof of production usability. Validate representative tasks with older patients
+and clinicians, plus device, large-text and screen-reader checks, before release.
+
+## 26. Independent mobile design from scratch
+
+The owner rejected continuing the earlier visual direction. Use the independent
+`product-design/` prototype and `product-design/HANDOFF.md` for the current review.
+No screen HTML, styling or generator is imported from the previous `design/` folder.
+The earlier folder has since been removed. Native implementation and related Java/
+schema additions are tracked in `docs/mobile_first_version.md`.
+
+The new direction uses bundled Arabic/Latin type, a neutral/cobalt visual system,
+and phone-first task flows for patients, doctors and caregivers. Patient roots are
+Today / My medicines / My space. Doctor roots are Patients / My prescriptions /
+My space. Details and forms use clear Back navigation instead of keeping global
+tabs beside every task. A selected patient has Overview and Treatment record,
+with a fixed contextual prescribing action. All prescribed instructions, sources,
+prior doctors and authorized historical reads remain available.
+
+The prototype connects dose/queue handling, personal reminders, longitudinal
+prescription/visit/version reading, multi-medicine prescribing and sharing decisions
+with fictional local data. It illustrates the accepted new capabilities without
+claiming they exist in the current API. Native implementation must retain the
+existing backend permissions, timing, queue, idempotency and timezone rules.
+
+This is a reviewable design proposal. Production acceptance still requires native
+implementation, real provider behavior, accessibility and user task validation.
+
+### Prescribing-flow revision — 20 October 2026
+
+The owner selected this visual direction for the first app version and requested
+that dose scheduling be entered with each medicine's details. Use three steps:
+patient/dates/diagnosis; medicine details plus its frequency/weekdays/times (repeat
+for additional medicines); then full prescription review and save. Do not collect
+all medicine names first and postpone their schedules to a separate step. Validate
+each medicine's schedule before advancing; editing one medicine from review must
+preserve the other medicines and their schedules. This change currently lives in
+the interactive prototype, pending the native implementation.
+
+### Caregiver requests and readable dose reports — 20 October 2026
+
+The owner requested a visible way for a caregiver to add a patient, and a readable,
+detailed report shared by clinicians and caregivers. Keep the current visual direction.
+
+- Caregiver Patients has one visible Add a patient action. Enter the patient's shared
+  ID and relationship (family/nurse/other), then send a pending request. Explain where
+  the patient finds that ID. Keep pending requests separate from accepted patients;
+  no name, clinical links or access for a new patient before consent. Preserve the
+  entered ID on failed/offline submission, prevent duplicate pending requests, and
+  leave alert permission off. Sharing remains read-only; the patient records doses.
+- Patient ID sharing instructions explicitly include doctors and caregivers.
+- Dose follow-up opens for the selected patient, with a labeled date range and
+  timezone. Start with “8 of 10 recorded as taken”, a percentage of confirmations,
+  and four named counts: on time, late, unconfirmed after the recording deadline,
+  and explicitly recorded as not taken. Distinguish the last two; absence of a
+  confirmation does not establish that the patient skipped the dose.
+- Exclude pending and cancelled occurrences from the denominator, show their counts,
+  and show no percentage when there are no evaluated doses. Queued local intents
+  do not count before server acceptance. Never claim that these records prove
+  ingestion, effectiveness or a clinical risk level.
+- Follow the summary with medicine cards separated by prescription course and
+  prescriber, then a day-by-day list. Open a medicine/day for individual scheduled
+  times, accepted taken times when available, status explanations, and a source
+  prescription link. A detail-status filter does not change that scope's totals.
+- Include loading, unavailable, empty, pending-only, partial-detail and lost-consent
+  states. A failed read never becomes a zero score. A complete canonical summary
+  can coexist with partial details, but partial lists must not generate medicine
+  or daily aggregate claims.
+- The reference offers today and four seven-day windows within the latest 28 dates.
+  Dose browsing is distinct from the longitudinal prescription record. As-needed
+  plans have no expected timed doses; missing occurrence data is not a poor score.
+
+This revision is implemented in `product-design/` with internally reconciled fictional
+occurrences. The caregiver request API already exists; native wiring uses pending
+`/caregivers` requests and patient-owned approval. Native History currently targets
+only the signed-in patient: it must gain authorized patient selection for clinicians
+and caregivers. Production totals come from `/api/adherence-summary`. Per-course/day
+aggregations require complete bounded reads or server aggregation; the capped dose
+list is not a replacement for a canonical summary. See `product-design/HANDOFF.md`.
+
+### Continuing medication reminders — 20 October 2026
+
+The owner requires daily/weekday reminders to continue for the saved treatment
+without reopening the app every day. A rolling 24-hour list is insufficient.
+The user opts in once, grants the required OS permissions, and can explicitly
+stop reminders. Respect the actual treatment/medicine end, start dates, patient
+timezone, as-needed exclusion, and the difference between a reminder and a recorded
+confirmation. Confirming one dose must preserve later reminders.
+
+The React Native implementation now uses a persisted native Android recurrence
+scheduler, including restart/update restoration and account isolation. Preserve the
+existing Android 7 minimum through Java-time desugaring and guarded channel APIs.
+iOS uses started open-ended calendar repeats or the full finite course within its
+local request budget; larger/future-start indefinite courses require configured
+remote delivery. Never label a partial or unsupported schedule as fully enabled.
+
+Changed prescriptions made elsewhere still require online synchronization; the
+saved schedule's continued delivery does not imply that it received a remote change.
+Show permission, activation and synchronization failures clearly. New native builds
+and physical notification/boot/DST testing are required. See
+`docs/medication_reminders.md` for the implemented contract and remaining acceptance.
+The browser design reference does not send real notifications.
+
+## 29. First native implementation checkpoint — 4 November 2026
+
+The visual direction is now implemented in the React Native app in `mobile/`,
+including role navigation, personal plans, clinical patient context, prescribing
+with per-medicine schedules, visits, preserved versions and readable dose reports.
+`product-design/` remains the separate fictional reference. The old `design/` export
+was removed. See [the implementation matrix](mobile_first_version.md) for actual
+API support, automated evidence, known limits and physical-device acceptance.

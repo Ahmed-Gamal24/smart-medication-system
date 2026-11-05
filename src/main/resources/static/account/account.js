@@ -42,7 +42,9 @@
       };
   const mode = document.body.dataset.action;
   document.querySelector("h1").textContent = text[mode];
-  document.title = text[mode] + " — Smart Medication";
+  const brand = arabic ? "دواك" : "Dawak";
+  document.querySelector(".brand").textContent = brand;
+  document.title = text[mode] + " — " + brand;
   document.getElementById("instructions").textContent = text.instructions;
   const form = document.getElementById("action-form"),
     status = document.getElementById("status"),

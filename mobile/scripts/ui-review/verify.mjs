@@ -1,0 +1,311 @@
+// Browser evidence for actual RN views; fictional API/storage, no native-delivery claims.
+import { writeFile, mkdir, readFile, cp, rm } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const output = path.join(root, '.local-build/mobile-v1-ui');
+await mkdir(output, { recursive: true });
+const { directory } = JSON.parse(
+  await readFile(path.join(root, '.local-build/mobile-v1-ui-workspace.json'), 'utf8'),
+);
+if (!directory.startsWith('/tmp/smart-medication-native-ui-'))
+  throw new Error('Unexpected visual-review workspace');
+await cp(path.join(root, 'mobile/App.tsx'), path.join(directory, 'App.tsx'));
+await cp(path.join(root, 'mobile/src'), path.join(directory, 'src'), {
+  recursive: true,
+  filter: (source) => source !== path.join(root, 'mobile/src/platform/storage.ts'),
+});
+await cp(
+  path.join(root, 'mobile/scripts/ui-review/fixture.ts'),
+  path.join(directory, 'scripts/ui-review/fixture.ts'),
+);
+await rm(path.join(output, 'failure.json'), { force: true });
+await rm(path.join(output, 'failure.png'), { force: true });
+
+const target = await (
+  await fetch('http://127.0.0.1:9240/json/new?about:blank', { method: 'PUT' })
+).json();
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((resolve, reject) => {
+  ws.addEventListener('open', resolve, { once: true });
+  ws.addEventListener('error', reject, { once: true });
+});
+let sequence = 0;
+const pending = new Map(),
+  errors = [];
+ws.addEventListener('message', ({ data }) => {
+  const message = JSON.parse(data);
+  if (message.id) {
+    const request = pending.get(message.id);
+    if (request) {
+      clearTimeout(request.timer);
+      pending.delete(message.id);
+      message.error
+        ? request.reject(new Error(JSON.stringify(message.error)))
+        : request.resolve(message.result);
+    }
+  }
+  if (message.method === 'Runtime.exceptionThrown')
+    errors.push(
+      message.params.exceptionDetails.exception?.description ||
+        message.params.exceptionDetails.text,
+    );
+});
+const send = (method, params = {}) =>
+  new Promise((resolve, reject) => {
+    const id = ++sequence;
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error('CDP timeout: ' + method));
+    }, 60000);
+    pending.set(id, { resolve, reject, timer });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+const evaluate = async (expression) => {
+  const result = await send('Runtime.evaluate', {
+    expression,
+    returnByValue: true,
+    awaitPromise: true,
+  });
+  if (result.exceptionDetails)
+    throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+  return result.result?.value;
+};
+const waitFor = async (expression) => {
+  const end = Date.now() + 45000;
+  while (Date.now() < end) {
+    if (await evaluate(expression)) return;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  throw new Error(
+    'UI wait failed: ' + expression + '\n' + (await evaluate('document.body.innerText')),
+  );
+};
+const visibleText = () => evaluate('document.body.innerText');
+const click = async (label) => {
+  await waitFor(
+    `Array.from(document.querySelectorAll('[role="button"],[role="tab"],[role="radio"]')).some(el=>el.getAttribute('aria-label')===${JSON.stringify(label)}||el.innerText===${JSON.stringify(label)})`,
+  );
+  await evaluate(
+    `(()=>{const el=Array.from(document.querySelectorAll('[role="button"],[role="tab"],[role="radio"]')).find(el=>el.getAttribute('aria-label')===${JSON.stringify(label)}||el.innerText===${JSON.stringify(label)});el.scrollIntoView({block:'center'});el.click();})()`,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 250));
+};
+const fill = async (label, text) => {
+  await waitFor(
+    `!!document.querySelector('input[aria-label="'+${JSON.stringify(label)}+'"],textarea[aria-label="'+${JSON.stringify(label)}+'"]')`,
+  );
+  await evaluate(
+    `(()=>{const el=Array.from(document.querySelectorAll('input,textarea')).find(el=>el.getAttribute('aria-label')===${JSON.stringify(label)});el.scrollIntoView({block:'center'});el.focus();el.select();})()`,
+  );
+  await send('Input.insertText', { text });
+};
+const magnify = async () =>
+  evaluate(
+    `(()=>{const entries=Array.from(document.querySelectorAll('div,span,input,textarea')).filter(el=>el.tagName==='INPUT'||el.tagName==='TEXTAREA'||Array.from(el.childNodes).some(child=>child.nodeType===3&&child.textContent.trim())).map(el=>({el,size:parseFloat(getComputedStyle(el).fontSize)}));for(const {el,size} of entries){el.style.setProperty('font-size',(size*2)+'px','important');el.style.setProperty('line-height','1.5','important');}})()`,
+  );
+let snapshots = 0;
+const snapshot = async (name) => {
+  snapshots++;
+  await evaluate('document.fonts.ready');
+  const data = await send('Page.captureScreenshot', {
+    format: 'png',
+    captureBeyondViewport: false,
+  });
+  await writeFile(path.join(output, name + '.png'), Buffer.from(data.data, 'base64'));
+  const overflow = await evaluate('document.documentElement.scrollWidth>window.innerWidth+2');
+  assert.equal(overflow, false, name + ': page width overflow');
+};
+await send('Page.enable');
+await send('Runtime.enable');
+await send('Emulation.setDeviceMetricsOverride', {
+  width: 390,
+  height: 844,
+  deviceScaleFactor: 1,
+  mobile: true,
+});
+const navigate = async (role, lang = 'ar', width = 390, scale = 1) => {
+  await send('Emulation.setDeviceMetricsOverride', {
+    width,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+  await send('Page.navigate', { url: `http://127.0.0.1:8767/?role=${role}&lang=${lang}` });
+  await waitFor(
+    'document.body.innerText.includes("Sample medicine")||document.body.innerText.includes("المرضى")||document.body.innerText.includes("Patients")||document.body.innerText.includes("Welcome")||document.body.innerText.includes("حساب الطبيب")||document.body.innerText.includes("Doctor account")',
+  );
+  if (scale !== 1) await magnify();
+};
+try {
+  await navigate('patient');
+  await waitFor(
+    `Array.from(document.images).some(img=>img.src.includes('dawak-icon')&&img.complete&&img.naturalWidth>0)`,
+  );
+  assert.ok((await visibleText()).includes('دواك'), 'Arabic home must show the Dawak identity');
+  await snapshot('patient-today-ar');
+  if (process.argv.includes('--home-only')) {
+    console.log(JSON.stringify({ output, errors }));
+    ws.close();
+    process.exit(0);
+  }
+  await click('أدويتي');
+  await waitFor('document.body.innerText.includes("Sample medicine B")');
+  await snapshot('patient-medicines-ar');
+  await click('إضافة دواء');
+  await click('متابعة');
+  await waitFor('document.body.innerText.includes("مواعيد جرعات الدواء")');
+  await snapshot('patient-add-medicine-ar');
+  await fill('اسم الدواء', 'UI sample medicine');
+  await fill('الجرعة حسب التعليمات', '1 tablet');
+  await fill('ميعاد الجرعة', '٨:٣٠');
+  await click('مساءً');
+  assert.equal(
+    await evaluate(
+      `document.querySelector('[role="radio"][aria-label="مساءً"]').getAttribute('aria-checked')`,
+    ),
+    'true',
+  );
+  await click('متابعة');
+  await waitFor('document.body.innerText.includes("راجع قبل الحفظ")');
+  assert.ok(
+    (await visibleText()).includes('8:30 مساءً'),
+    'review must explicitly show the selected evening dose',
+  );
+  await snapshot('patient-personal-review-ar');
+  await click('حفظ التذكير');
+  await waitFor('document.body.innerText.includes("تم الحفظ بنجاح")');
+  await click('عرض السجل المحفوظ');
+  await waitFor('document.body.innerText.includes("UI sample medicine")');
+  assert.ok(
+    (await visibleText()).includes('8:30 مساءً'),
+    'saved medicine must retain the selected evening dose',
+  );
+  await snapshot('patient-personal-saved-ar');
+  await navigate('doctor');
+  await click('ليلى أحمد');
+  await waitFor('document.body.innerText.includes("الأدوية الحالية")');
+  await snapshot('doctor-patient-ar');
+  await click('كتابة روشتة');
+  await click('متابعة');
+  await waitFor('document.body.innerText.includes("مواعيد جرعات الدواء")');
+  await snapshot('doctor-medicine-and-times-ar');
+  await fill('اسم الدواء', 'UI prescribed medicine');
+  await fill('الجرعة حسب التعليمات', '1 tablet');
+  await click('متابعة');
+  await waitFor('document.body.innerText.includes("راجع قبل الحفظ")');
+  await snapshot('doctor-prescription-review-ar');
+  await click('حفظ الروشتة');
+  await waitFor('document.body.innerText.includes("تم الحفظ بنجاح")');
+  await click('عرض السجل المحفوظ');
+  await waitFor('document.body.innerText.includes("UI prescribed medicine")');
+  await snapshot('doctor-prescription-saved-ar');
+  await navigate('doctor');
+  await click('ليلى أحمد');
+  await click('تقرير الجرعات');
+  await waitFor('document.body.innerText.includes("80%")');
+  await snapshot('doctor-report-ar');
+  await click('عرض جرعات الدواء حسب اليوم');
+  await waitFor('document.body.innerText.includes("العودة لملخص التقرير")');
+  await snapshot('doctor-dose-details-ar');
+  await navigate('caregiver');
+  await snapshot('caregiver-patients-ar');
+  await click('إضافة مريض');
+  await snapshot('caregiver-request-ar');
+  await fill('معرّف المريض المُشارك', '44444444-4444-4444-8444-444444444444');
+  await click('إرسال طلب المشاركة');
+  await waitFor('document.body.innerText.includes("تم إرسال الطلب")');
+  await snapshot('caregiver-request-sent-ar');
+  await navigate('patient');
+  await click('حسابي');
+  await click('سجلي العلاجي');
+  await click('تسجيل زيارة');
+  await waitFor(
+    `document.querySelector('input[aria-label="تاريخ الزيارة"]')?.value === new Date().toISOString().slice(0,10)`,
+  );
+  await fill('اسم الطبيب', 'UI reported doctor');
+  await click('حفظ الزيارة');
+  await waitFor('document.body.innerText.includes("تم تسجيل الزيارة")');
+  await snapshot('patient-visit-saved-ar');
+  await navigate('doctor');
+  await click('ليلى أحمد');
+  await waitFor('document.body.innerText.includes("Sample medicine")');
+  await evaluate('window.__uiRevoke()');
+  await waitFor('document.body.innerText.includes("المشاركة لم تعد متاحة")');
+  assert.equal(
+    (await visibleText()).includes('Sample medicine'),
+    false,
+    'Consent loss must hide the record',
+  );
+  await snapshot('doctor-consent-ended-ar');
+  await navigate('patient', 'en', 320);
+  await snapshot('patient-today-en-small');
+  await navigate('doctor', 'en', 320);
+  await click('ليلى أحمد');
+  await waitFor('document.body.innerText.includes("Current medicines")');
+  await snapshot('doctor-patient-en-small');
+  await navigate('patient', 'ar', 320, 2);
+  await snapshot('patient-today-ar-magnified');
+  await navigate('doctor', 'ar', 320);
+  await click('ليلى أحمد');
+  await waitFor('document.body.innerText.includes("الأدوية الحالية")');
+  await magnify();
+  await snapshot('doctor-patient-ar-magnified');
+  await navigate('auth', 'en', 320);
+  await click('New to Dawak?');
+  await click('Doctor');
+  await snapshot('doctor-registration-en-small');
+  await fill('Full name', 'Fictional doctor');
+  await fill('Email address', 'fictional-doctor@example.invalid');
+  await fill('Password', 'FictionalPassword123');
+  await click('Create an account');
+  await waitFor('document.body.innerText.includes("1. Verify your email")');
+  assert.equal((await visibleText()).includes('My medicines'), false);
+  await snapshot('doctor-email-verification-en-small');
+  await evaluate('window.__uiVerifyEmail()');
+  await click('I verified my email');
+  await waitFor('document.body.innerText.includes("2. Your professional details")');
+  await snapshot('doctor-professional-details-en-small');
+  await fill('Professional licence number', 'FICTIONAL-123');
+  await fill('Specialty', 'Fictional specialty');
+  await click('Send for review');
+  await waitFor('document.body.innerText.includes("Application received")');
+  assert.equal((await visibleText()).includes('Welcome back'), false);
+  await snapshot('doctor-awaiting-review-en-small');
+  await navigate('doctor_pending', 'ar', 320);
+  await waitFor('document.body.innerText.includes("٢. بياناتك المهنية")');
+  await snapshot('doctor-professional-details-ar-small');
+  assert.deepEqual(errors, [], 'Runtime exceptions');
+  await writeFile(
+    path.join(output, 'report.json'),
+    JSON.stringify(
+      {
+        passed: true,
+        snapshots,
+        errors,
+        magnification:
+          'Browser text size doubled for visual checks; native OS font scaling requires device validation.',
+        scope:
+          'Actual React Native screens in react-native-web. Fictional API/storage; not native-device, permission or delivery verification.',
+      },
+      null,
+      2,
+    ),
+  );
+  console.log(JSON.stringify({ passed: true, output }));
+} catch (error) {
+  await snapshot('failure').catch(() => {});
+  await writeFile(
+    path.join(output, 'failure.json'),
+    JSON.stringify(
+      { error: String(error), errors, text: await visibleText().catch(() => null) },
+      null,
+      2,
+    ),
+  );
+  throw error;
+} finally {
+  await send('Page.close').catch(() => {});
+  ws.close();
+}

@@ -1,6 +1,6 @@
 {$PUBLIC_HOST} {
     encode zstd gzip
-    @operator_only path /api/admin/* /actuator/metrics* /actuator/info /v3/api-docs* /swagger-ui* /swagger-ui.html
+    @operator_only path /admin /admin/* /auth/admin-login /api/admin/* /actuator/metrics* /actuator/info /v3/api-docs* /swagger-ui* /swagger-ui.html
     respond @operator_only 404
     header {
         Strict-Transport-Security "max-age=31536000"

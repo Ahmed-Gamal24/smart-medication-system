@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { useApp } from '../AppContext';
 import { patientProfileBody, profileDraft } from '../core/profile';
 import type { PatientProfile } from '../core/types';
+import { CalendarField } from './CalendarField';
 import { Button, Busy, Card, Choices, Copy, Field, useAction } from './ui';
 
 export function PatientProfileEditor({
@@ -16,7 +17,7 @@ export function PatientProfileEditor({
   ready: boolean;
   reload: () => void;
 }) {
-  const { api, session, user, t } = useApp();
+  const { api, session, user, t, refreshReminders } = useApp();
   const verified = user?.emailVerified ?? session?.emailVerified ?? false;
   const { busy, run } = useAction();
   const [draft, setDraft] = useState(() => profileDraft(profile));
@@ -35,6 +36,7 @@ export function PatientProfileEditor({
         body,
       );
       reload();
+      await refreshReminders();
       Alert.alert(t('done'), t('profileSaved'));
     });
   return (
@@ -62,13 +64,11 @@ export function PatientProfileEditor({
               field('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo')
             }
           />
-          <Field
+          <CalendarField
             label={t('dateOfBirth')}
             value={draft.dateOfBirth}
-            onChangeText={(value) => field('dateOfBirth', value)}
-            placeholder="YYYY-MM-DD"
-            maxLength={10}
-            editable={!busy}
+            onChange={(value) => field('dateOfBirth', value)}
+            disabled={busy}
           />
           <Copy>{t('gender')}</Copy>
           <Choices

@@ -23,6 +23,9 @@ public class TreatmentController {
         return reader.list(patientId, status);
     }
 
+    @GetMapping("/{id}")
+    public TreatmentReadModel.Treatment one(@PathVariable java.util.UUID id) { return reader.one(id); }
+
     @PostMapping
     public ResponseEntity<TreatmentCommands.Created> create(
             @Valid @RequestBody TreatmentCommands.Create request) {

@@ -26,6 +26,22 @@ export type DraftMedication = {
   totalDays: string;
   schedules: DraftSchedule[];
 };
+export function legacyAsNeededTime(schedules: DraftSchedule[], index: number): string {
+  const used = new Set(schedules.filter((_, i) => i !== index).map((slot) => slot.time));
+  const current = schedules[index].time;
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(current) && !used.has(current)) return current;
+  for (let minute = 0; minute < 1440; minute++) {
+    const time =
+      String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
+    if (!used.has(time)) return time;
+  }
+  throw new TreatmentValidationError('scheduleCount');
+}
+export function normalizeDigits(value: string): string {
+  return value
+    .replace(/[٠-٩]/g, (char) => String(char.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (char) => String(char.charCodeAt(0) - 0x6f0));
+}
 export function treatmentBody(
   patientId: string,
   diagnosis: string,
@@ -52,7 +68,7 @@ export function treatmentBody(
     medications: drugs.map((drug) => {
       if (!drug.drugName.trim() || !drug.dosage.trim())
         throw new TreatmentValidationError('drugRequired');
-      const total = drug.totalDays.trim() ? Number(drug.totalDays) : null;
+      const total = drug.totalDays.trim() ? Number(normalizeDigits(drug.totalDays)) : null;
       if (total !== null && (!Number.isInteger(total) || total < 1 || total > 3650))
         throw new TreatmentValidationError('drugDuration');
       const times = new Set<string>();

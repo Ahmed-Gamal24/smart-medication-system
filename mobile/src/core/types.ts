@@ -71,7 +71,7 @@ export type CaregiverRelation = {
 };
 export type Prescription = {
   id: string;
-  doctorId: string;
+  doctorId: string | null;
   patientId: string;
   diagnosis?: string;
   notes?: string;
@@ -104,6 +104,7 @@ export type Adherence = {
   skipped: number;
   pending: number;
   confirmedPercentage: number | null;
+  cancelled: number;
 };
 export interface PrivateStorage {
   get(key: string): Promise<string | null>;
@@ -112,9 +113,13 @@ export interface PrivateStorage {
 }
 export type Treatment = Prescription & {
   patientName: string;
-  doctorName: string;
+  doctorName: string | null;
+  source: 'doctor' | 'personal';
+  reportedPrescriber?: string | null;
+  replacesId?: string | null;
   medications: (Medication & {
     assignable: boolean;
+    totalDays?: number | null;
     schedules: {
       id: string;
       time: string;
@@ -146,4 +151,34 @@ export type Compartment = {
   medicationId: string | null;
   compartmentNumber: number;
   locked: boolean;
+};
+
+export type Visit = {
+  id: string;
+  patientId: string;
+  visitedOn: string;
+  reportedDoctor: string;
+  place?: string;
+  notes?: string;
+  prescriptionId?: string;
+  createdAt: string;
+};
+export type DoseCounts = Pick<
+  Adherence,
+  'taken' | 'late' | 'missed' | 'skipped' | 'pending' | 'cancelled'
+>;
+export type DoseReport = {
+  summary: Adherence;
+  courses: {
+    prescriptionId: string;
+    medicationId: string;
+    drugName: string;
+    dosage: string;
+    source: 'doctor' | 'personal';
+    doctorName: string | null;
+    startDate: string;
+    endDate?: string;
+    counts: DoseCounts;
+  }[];
+  days: { date: string; counts: DoseCounts }[];
 };

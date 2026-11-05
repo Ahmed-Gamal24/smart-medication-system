@@ -32,6 +32,9 @@
         error:
           "Unable to complete this action. Request a new link or try again later.",
       };
+  const brand = arabic ? "دواك" : "Dawak";
+  document.querySelector(".brand").textContent = brand;
+  document.title = text.title + " — " + brand;
   for (const id of ["title", "description", "warning"])
     document.getElementById(id).textContent = text[id];
   document.getElementById("email-label").textContent = text.email;

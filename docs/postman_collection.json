@@ -3,7 +3,7 @@
     "_postman_id": "c1a2b3d4-e5f6-7890-abcd-ef0123456789",
     "name": "Smart Medication API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Current authentication, clinical, push and hardware contracts. Start with a fresh development account, verify email via Mailpit, and use role-appropriate tokens. Never export live tokens or credentials. Administrative requests use a private tunnel in production. See auth_frontend_guide.md and hardware_protocol.md. Generic legacy CRUD endpoints remain available under their existing paths; prefer atomic treatments and canonical dose confirmations."
+    "description": "Current authentication, clinical, push and hardware contracts. Start with a fresh development account, verify email via Mailpit, and use role-appropriate tokens. Never export live tokens or credentials. Administrative requests use a private tunnel in production. See auth_frontend_guide.md and hardware_protocol.md. Generic legacy CRUD endpoints remain available under their existing paths; prefer atomic treatments and canonical dose confirmations. Version 0.2.0 adds personal medicines, visits, saved treatment versions, full recurrence plans and canonical dose reports; see mobile_first_version.md. Version 0.2.1 adds direct doctor intent registration as doctor_pending; see auth_frontend_guide.md."
   },
   "variable": [
     {
@@ -125,6 +125,21 @@
       "key": "eventId",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "prescriptionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "visitId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "doctorEmail",
+      "value": "doctor@example.com",
+      "type": "string"
     }
   ],
   "item": [
@@ -143,13 +158,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/register",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "register"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
             },
             "auth": {
               "type": "noauth"
@@ -183,6 +193,53 @@
           ]
         },
         {
+          "name": "Register pending doctor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Development doctor\",\n  \"email\": \"{{doctorEmail}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"doctor\",\n  \"preferredLanguage\": \"en\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Creates a dedicated doctor_pending account with no clinical privileges. Verify email, then submit professional credentials and await operator review. Patient consent remains required after approval."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const result = pm.response.json();",
+                  "  for (const key of [\"accessToken\", \"refreshToken\", \"userId\"]) {",
+                  "    if (result[key]) pm.collectionVariables.set(key === \"accessToken\" ? \"authToken\" : key, result[key]);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Login",
           "request": {
             "method": "POST",
@@ -194,13 +251,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "login"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
             },
             "auth": {
               "type": "noauth"
@@ -245,13 +297,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/refresh",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "refresh"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "refresh"]
             },
             "auth": {
               "type": "noauth"
@@ -291,13 +338,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/auth/logout",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "logout"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "logout"]
             },
             "auth": {
               "type": "bearer",
@@ -319,13 +361,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/auth/logout-all",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "logout-all"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "logout-all"]
             },
             "auth": {
               "type": "bearer",
@@ -347,13 +384,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/auth/sessions",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "sessions"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "sessions"]
             },
             "auth": {
               "type": "bearer",
@@ -375,14 +407,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/auth/sessions/{{sessionId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "sessions",
-                "{{sessionId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "sessions", "{{sessionId}}"]
             },
             "auth": {
               "type": "bearer",
@@ -414,13 +440,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/request-verification",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "request-verification"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "request-verification"]
             },
             "auth": {
               "type": "noauth"
@@ -449,13 +470,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/forgot-password",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "forgot-password"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "forgot-password"]
             },
             "auth": {
               "type": "noauth"
@@ -484,13 +500,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/request-account-deletion",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "request-account-deletion"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "request-account-deletion"]
             },
             "auth": {
               "type": "noauth"
@@ -519,13 +530,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/verify-email",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "verify-email"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "verify-email"]
             },
             "auth": {
               "type": "noauth"
@@ -554,13 +560,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/confirm-email-change",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "confirm-email-change"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "confirm-email-change"]
             },
             "auth": {
               "type": "noauth"
@@ -589,13 +590,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/confirm-account-deletion",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "confirm-account-deletion"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "confirm-account-deletion"]
             },
             "auth": {
               "type": "noauth"
@@ -624,13 +620,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/reset-password",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "reset-password"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "reset-password"]
             },
             "auth": {
               "type": "noauth"
@@ -659,13 +650,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/change-email",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "change-email"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "change-email"]
             },
             "auth": {
               "type": "bearer",
@@ -701,13 +687,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/users/{{userId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{userId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "{{userId}}"]
             },
             "auth": {
               "type": "bearer",
@@ -729,14 +710,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/patients/by-user/{{patientId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "patients",
-                "by-user",
-                "{{patientId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["patients", "by-user", "{{patientId}}"]
             },
             "auth": {
               "type": "bearer",
@@ -763,14 +738,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/users/{{userId}}/password",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{userId}}",
-                "password"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "{{userId}}", "password"]
             },
             "auth": {
               "type": "bearer",
@@ -811,13 +780,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/doctor-applications",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "doctor-applications"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "doctor-applications"]
             },
             "auth": {
               "type": "bearer",
@@ -848,14 +812,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/doctor-applications/me",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "doctor-applications",
-                "me"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "doctor-applications", "me"]
             },
             "auth": {
               "type": "bearer",
@@ -882,14 +840,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/admin/doctor-applications?limit=20&offset=0",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "admin",
-                "doctor-applications"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "doctor-applications"]
             },
             "auth": {
               "type": "bearer",
@@ -916,9 +868,7 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/doctor-applications/{{applicationId}}/review",
-              "host": [
-                "{{baseUrl}}"
-              ],
+              "host": ["{{baseUrl}}"],
               "path": [
                 "api",
                 "admin",
@@ -961,16 +911,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/doctors/{{userId}}/revoke",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "admin",
-                "doctors",
-                "{{userId}}",
-                "revoke"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "doctors", "{{userId}}", "revoke"]
             },
             "auth": {
               "type": "bearer",
@@ -1001,14 +943,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/admin/audit-events?limit=20&offset=0",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "admin",
-                "audit-events"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "audit-events"]
             },
             "auth": {
               "type": "bearer",
@@ -1035,14 +971,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/hardware-assets",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "admin",
-                "hardware-assets"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "hardware-assets"]
             },
             "auth": {
               "type": "bearer",
@@ -1078,9 +1008,7 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/hardware-assets/{{assetId}}/rotate",
-              "host": [
-                "{{baseUrl}}"
-              ],
+              "host": ["{{baseUrl}}"],
               "path": [
                 "api",
                 "admin",
@@ -1123,9 +1051,7 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/hardware-assets/{{assetId}}/revoke",
-              "host": [
-                "{{baseUrl}}"
-              ],
+              "host": ["{{baseUrl}}"],
               "path": [
                 "api",
                 "admin",
@@ -1168,9 +1094,7 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/hardware-assets/{{assetId}}/manifest",
-              "host": [
-                "{{baseUrl}}"
-              ],
+              "host": ["{{baseUrl}}"],
               "path": [
                 "api",
                 "admin",
@@ -1218,13 +1142,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/doctor-patient-relations",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "doctor-patient-relations"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "doctor-patient-relations"]
             },
             "auth": {
               "type": "bearer",
@@ -1255,13 +1174,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/doctor-patient-relations?limit=20&offset=0",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "doctor-patient-relations"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "doctor-patient-relations"]
             },
             "auth": {
               "type": "bearer",
@@ -1288,14 +1202,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/doctor-patient-relations/{{relationId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "doctor-patient-relations",
-                "{{relationId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "doctor-patient-relations", "{{relationId}}"]
             },
             "auth": {
               "type": "bearer",
@@ -1331,14 +1239,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/doctor-patient-relations/{{relationId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "doctor-patient-relations",
-                "{{relationId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "doctor-patient-relations", "{{relationId}}"]
             },
             "auth": {
               "type": "bearer",
@@ -1374,12 +1276,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/caregivers",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "caregivers"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["caregivers"]
             },
             "auth": {
               "type": "bearer",
@@ -1399,7 +1297,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": " Relationship types: family, friend, caregiver, nurse or other. Patient names are blank in requester responses until patient acceptance, and become blank again after revocation. Alert consent starts disabled."
           },
           "response": []
         },
@@ -1410,12 +1309,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/caregivers?limit=20&offset=0",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "caregivers"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["caregivers"]
             },
             "auth": {
               "type": "bearer",
@@ -1442,13 +1337,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/caregivers/{{relationId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "caregivers",
-                "{{relationId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["caregivers", "{{relationId}}"]
             },
             "auth": {
               "type": "bearer",
@@ -1484,13 +1374,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/treatments?patientId={{patientId}}&limit=20&offset=0",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "treatments"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "treatments"]
             },
             "auth": {
               "type": "bearer",
@@ -1517,13 +1402,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/treatments",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "treatments"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "treatments"]
             },
             "auth": {
               "type": "bearer",
@@ -1554,13 +1434,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/dose-occurrences?patientId={{patientId}}&from={{from}}&to={{to}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "dose-occurrences"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "dose-occurrences"]
             },
             "auth": {
               "type": "bearer",
@@ -1587,15 +1462,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/dose-occurrences/{{occurrenceId}}/confirm",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "dose-occurrences",
-                "{{occurrenceId}}",
-                "confirm"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "dose-occurrences", "{{occurrenceId}}", "confirm"]
             },
             "auth": {
               "type": "bearer",
@@ -1609,13 +1477,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"status\": \"taken\",\n  \"takenAt\": \"2026-10-18T09:01:00Z\"\n}",
+              "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"status\": \"taken\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Omitting takenAt records server receipt time for an online confirmation. Offline delivery must preserve its original takenAt and exact eventId; do not generate a new event for a retry."
           },
           "response": []
         },
@@ -1626,13 +1495,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/adherence-summary?patientId={{patientId}}&from={{from}}&to={{to}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "adherence-summary"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "adherence-summary"]
             },
             "auth": {
               "type": "bearer",
@@ -1644,6 +1508,100 @@
                 }
               ]
             }
+          },
+          "response": []
+        },
+        {
+          "name": "Full authorized treatment",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/treatments/{{prescriptionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "treatments", "{{prescriptionId}}"]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Preserved treatment versions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/treatments/{{prescriptionId}}/versions?limit=20&offset=0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "treatments", "{{prescriptionId}}", "versions"]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Complete weekly dose report",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/dose-report?patientId={{patientId}}&from={{from}}&to={{to}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "dose-report"]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Choose at most eight dates within the supported recent-history window. Aggregates are complete even if a daily occurrence detail list reaches 500 rows."
+          },
+          "response": []
+        },
+        {
+          "name": "Own complete recurrence plan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reminder-plan",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reminder-plan"]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Verified patient token. Returns the signed-in patient only; rules, date dismissals and iOS capacity projection. No other patient selector is accepted."
           },
           "response": []
         }
@@ -1659,13 +1617,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/notifications?limit=20&offset=0",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "notifications"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notifications"]
             },
             "auth": {
               "type": "bearer",
@@ -1692,14 +1645,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/notifications/{{notificationId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "notifications",
-                "{{notificationId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notifications", "{{notificationId}}"]
             },
             "auth": {
               "type": "bearer",
@@ -1730,14 +1677,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/push-devices/capabilities",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "push-devices",
-                "capabilities"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "push-devices", "capabilities"]
             },
             "auth": {
               "type": "bearer",
@@ -1764,13 +1705,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/push-devices",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "push-devices"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "push-devices"]
             },
             "auth": {
               "type": "bearer",
@@ -1801,13 +1737,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/push-devices",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "push-devices"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "push-devices"]
             },
             "auth": {
               "type": "bearer",
@@ -1829,13 +1760,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/push-devices",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "push-devices"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "push-devices"]
             },
             "auth": {
               "type": "bearer",
@@ -1862,14 +1788,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/hardware/pairing-ticket",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "hardware",
-                "pairing-ticket"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "hardware", "pairing-ticket"]
             },
             "auth": {
               "type": "bearer",
@@ -1896,14 +1816,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/hardware/heartbeat",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "hardware",
-                "heartbeat"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "hardware", "heartbeat"]
             },
             "auth": {
               "type": "bearer",
@@ -1934,14 +1848,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/hardware/config",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "hardware",
-                "config"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "hardware", "config"]
             },
             "auth": {
               "type": "bearer",
@@ -1968,14 +1876,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/hardware/events",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "hardware",
-                "events"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "hardware", "events"]
             },
             "auth": {
               "type": "bearer",
@@ -2011,14 +1913,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/hardware/confirm-dose",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "hardware",
-                "confirm-dose"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "hardware", "confirm-dose"]
             },
             "auth": {
               "type": "bearer",
@@ -2059,14 +1955,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/device-pairing/claim",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "device-pairing",
-                "claim"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "device-pairing", "claim"]
             },
             "auth": {
               "type": "bearer",
@@ -2097,13 +1987,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/smart-boxes?limit=20&offset=0",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "smart-boxes"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "smart-boxes"]
             },
             "auth": {
               "type": "bearer",
@@ -2125,14 +2010,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/device-pairing/{{boxId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "device-pairing",
-                "{{boxId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "device-pairing", "{{boxId}}"]
             },
             "auth": {
               "type": "bearer",
@@ -2154,13 +2033,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/box-compartments?boxId={{boxId}}&limit=100",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "box-compartments"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "box-compartments"]
             },
             "auth": {
               "type": "bearer",
@@ -2187,13 +2061,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/box-compartments",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "box-compartments"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "box-compartments"]
             },
             "auth": {
               "type": "bearer",
@@ -2224,14 +2093,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/device-pairing/{{boxId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "device-pairing",
-                "{{boxId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "device-pairing", "{{boxId}}"]
             },
             "auth": {
               "type": "bearer",
@@ -2243,6 +2106,200 @@
                 }
               ]
             }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Patient-owned plans and visits",
+      "item": [
+        {
+          "name": "Create own personal medicine",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/personal-plans",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "personal-plans"]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"startDate\": \"{{from}}\",\n  \"endDate\": null,\n  \"reportedPrescriber\": null,\n  \"medication\": {\n    \"drugName\": \"Example only\",\n    \"dosage\": \"Copy existing instructions\",\n    \"instructions\": null,\n    \"totalDays\": 7,\n    \"schedules\": [\n      {\n        \"time\": \"09:00:00\",\n        \"frequency\": \"daily\",\n        \"days\": []\n      }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Verified owning patient. Set from to today or a future date in the patient timezone. Use a fresh UUID eventId for each new logical command; preserve it and the exact payload for retries. Typed prescriber names remain patient-reported."
+          },
+          "response": []
+        },
+        {
+          "name": "Revise active own personal plan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/personal-plans/{{prescriptionId}}/revisions",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "personal-plans",
+                "{{prescriptionId}}",
+                "revisions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"startDate\": \"{{from}}\",\n  \"endDate\": null,\n  \"reportedPrescriber\": null,\n  \"medication\": {\n    \"drugName\": \"Example only\",\n    \"dosage\": \"Copy existing instructions\",\n    \"instructions\": null,\n    \"totalDays\": 7,\n    \"schedules\": [\n      {\n        \"time\": \"09:00:00\",\n        \"frequency\": \"daily\",\n        \"days\": []\n      }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Creates a linked new plan and completes the previous one atomically. Use a new eventId for this new command, keep an existing finite remaining end, and never edit another patient or a doctor-authored prescription."
+          },
+          "response": []
+        },
+        {
+          "name": "Archive own personal plan",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/personal-plans/{{prescriptionId}}/archive",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "personal-plans", "{{prescriptionId}}", "archive"]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Stops future planning while retaining previous records. Repeating archive is safe."
+          },
+          "response": []
+        },
+        {
+          "name": "Patient visit page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patient-visits?patientId={{patientId}}&limit=20&offset=0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patient-visits"]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Patient visit detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patient-visits/{{visitId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patient-visits", "{{visitId}}"]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Record an already completed visit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patient-visits",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "patient-visits"]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"visitedOn\": \"{{from}}\",\n  \"reportedDoctor\": \"Reported example doctor\",\n  \"place\": null,\n  \"notes\": null,\n  \"prescriptionId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Verified owning patient. Visit date cannot be in the future in the patient timezone. A linked prescription must belong to the same patient. Preserve exact eventId and payload on retry. This is patient-reported attendance, not a verified clinical signature."
           },
           "response": []
         }

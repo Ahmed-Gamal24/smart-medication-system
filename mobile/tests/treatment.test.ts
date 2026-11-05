@@ -37,3 +37,17 @@ test('invalid dates, reversed courses, duplicate times and unspecified weekdays 
   fraction.totalDays = '1.5';
   assert.throws(() => treatmentBody('p', '', '2026-10-18', '', [fraction]));
 });
+
+test('as-needed legacy times stay hidden yet remain distinct, and Arabic duration digits are accepted', async () => {
+  const { legacyAsNeededTime } = await import('../src/core/treatment.ts');
+  const schedules = [
+    { time: '00:00', frequency: 'daily' as const, days: [] },
+    { time: '', frequency: 'as_needed' as const, days: [] },
+  ];
+  assert.equal(legacyAsNeededTime(schedules, 1), '00:01');
+  schedules[1].time = '13:00';
+  assert.equal(legacyAsNeededTime(schedules, 1), '13:00');
+  const arabic = drug();
+  arabic.totalDays = '٧';
+  assert.equal(treatmentBody('p', '', '2026-10-20', '', [arabic]).medications[0].totalDays, 7);
+});

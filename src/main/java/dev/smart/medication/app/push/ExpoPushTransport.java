@@ -45,7 +45,7 @@ public class ExpoPushTransport {
                                 "to",
                                 token,
                                 "title",
-                                arabic ? "الدواء الذكي" : "Smart Medication",
+                                arabic ? "دواك" : "Dawak",
                                 "body",
                                 arabic
                                         ? "لديك تحديث عن الرعاية. افتح التطبيق للاطلاع على"

@@ -58,6 +58,17 @@ public class SecurityConfig {
                         headers ->
                                 headers.addHeaderWriter(
                                         (request, response) -> {
+                                            String path = request.getRequestURI();
+                                            if (path.equals("/admin") || path.startsWith("/admin/")) {
+                                                response.setHeader("Content-Security-Policy",
+                                                        "default-src 'none'; script-src 'self'; connect-src 'self';"
+                                                        + " style-src 'self'; img-src 'self'; font-src 'self';"
+                                                        + " base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+                                                response.setHeader("Referrer-Policy", "no-referrer");
+                                                response.setHeader("Cache-Control", "no-store");
+                                            }
+                                            if (path.startsWith("/api/admin/") || path.startsWith("/auth/"))
+                                                response.setHeader("Cache-Control", "no-store");
                                             if (request.getRequestURI().startsWith("/account/")) {
                                                 response.setHeader(
                                                         "Content-Security-Policy",
@@ -81,6 +92,7 @@ public class SecurityConfig {
                                                 HttpMethod.POST,
                                                 "/auth/register",
                                                 "/auth/login",
+                                                "/auth/admin-login",
                                                 "/auth/refresh",
                                                 "/auth/request-verification",
                                                 "/auth/forgot-password",
@@ -93,6 +105,8 @@ public class SecurityConfig {
                                         .requestMatchers(
                                                 HttpMethod.GET,
                                                 "/account/**",
+                                                "/admin",
+                                                "/admin/**",
                                                 "/actuator/health",
                                                 "/actuator/health/**",
                                                 "/livez",

@@ -4,11 +4,11 @@ module.exports = {
   expo: {
     name: build.name,
     slug: 'smart-medication',
-    version: '0.1.0',
+    version: '0.2.3',
     orientation: 'portrait',
     scheme: 'smartmedication',
     userInterfaceStyle: 'light',
-    icon: './assets/icon.png',
+    icon: './assets/dawak-icon.png',
     ios: {
       supportsTablet: false,
       infoPlist: { NSAppTransportSecurity: { NSAllowsArbitraryLoads: build.cleartext } },
@@ -24,16 +24,17 @@ module.exports = {
         ...(build.channel === 'development' ? [] : ['android.permission.SYSTEM_ALERT_WINDOW']),
       ],
       package: build.applicationId,
-      adaptiveIcon: { foregroundImage: './assets/icon.png', backgroundColor: '#187363' },
+      adaptiveIcon: { foregroundImage: './assets/dawak-icon.png', backgroundColor: '#225bd1' },
     },
     plugins: [
       ['expo-secure-store', { configureAndroidBackup: true }],
       'expo-notifications',
       './plugins/withNetworkPolicy.cjs',
+      './plugins/withMedicationReminders.cjs',
       [
         'expo-camera',
         {
-          cameraPermission: 'Allow Smart Medication to scan a physical smart-box pairing code.',
+          cameraPermission: 'Allow Dawak to scan a physical smart-box pairing code.',
           recordAudioAndroid: false,
           microphonePermission: false,
         },

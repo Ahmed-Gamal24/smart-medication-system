@@ -1,17 +1,18 @@
 import { UserFacingError } from '../core/client';
 import React, { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { useApp } from '../AppContext';
 import { Button, Card, Copy, Field, Page, styles, useAction } from '../components/ui';
 
 export function AuthScreen() {
   const { api, t, language, setLanguage } = useApp();
   const { busy, run } = useAction();
+  const [showPassword, setShowPassword] = useState(false);
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login'),
     [email, setEmail] = useState(''),
     [password, setPassword] = useState(''),
     [name, setName] = useState(''),
-    [role, setRole] = useState<'patient' | 'caregiver'>('patient');
+    [role, setRole] = useState<'patient' | 'doctor' | 'caregiver'>('patient');
   const submit = () =>
     run(async () => {
       if (
@@ -41,8 +42,6 @@ export function AuthScreen() {
     });
   return (
     <Page>
-      <View style={{ height: 25 }} />
-      <Copy muted>{t('brand')}</Copy>
       <Copy heading>
         {mode === 'register' ? t('createAccount') : mode === 'forgot' ? t('forgot') : t('welcome')}
       </Copy>
@@ -59,16 +58,16 @@ export function AuthScreen() {
             />
             <Copy>{t('chooseRole')}</Copy>
             <View style={styles.row}>
-              {(['patient', 'caregiver'] as const).map((value) => (
+              {(['patient', 'doctor', 'caregiver'] as const).map((value) => (
                 <Button
                   key={value}
-                  title={t(value)}
+                  title={value === 'doctor' ? (language === 'ar' ? 'طبيب' : 'Doctor') : t(value)}
                   secondary={role !== value}
                   onPress={() => setRole(value)}
                 />
               ))}
             </View>
-            <Copy muted>{t('doctorRegisterHint')}</Copy>
+            {role === 'doctor' && <Copy muted>{t('doctorRegisterHint')}</Copy>}
           </>
         )}
         <Field
@@ -84,10 +83,32 @@ export function AuthScreen() {
             label={t('password')}
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
+            secureTextEntry={!showPassword}
             autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
             maxLength={72}
           />
+        )}
+        {mode !== 'forgot' && (
+          <Button
+            quiet
+            title={
+              language === 'ar'
+                ? showPassword
+                  ? 'إخفاء كلمة المرور'
+                  : 'إظهار كلمة المرور'
+                : showPassword
+                  ? 'Hide password'
+                  : 'Show password'
+            }
+            onPress={() => setShowPassword((value) => !value)}
+          />
+        )}
+        {mode === 'register' && (
+          <Copy muted>
+            {language === 'ar'
+              ? 'كلمة المرور ٨ أحرف على الأقل. الأحرف العربية قد تصل للحد الأقصى أسرع.'
+              : 'Use at least 8 characters, up to 72 UTF-8 bytes.'}
+          </Copy>
         )}
         <Button
           title={

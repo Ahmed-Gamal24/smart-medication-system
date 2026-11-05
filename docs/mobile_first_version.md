@@ -1,0 +1,170 @@
+# First mobile version — 0.2.1
+
+Implementation checkpoint, 4 November 2026 (Cairo). The live mobile application is
+React Native/Expo in `mobile/`. Its screens implement the visual direction in
+`product-design/`; that directory remains a separate browser prototype with fictional
+data. The earlier `design/` export was removed at the owner's request.
+
+This is an internal test version. Public launch still requires the device and
+operational acceptance in [release validation](release_validation.md).
+
+## Direct doctor registration (0.2.1)
+
+Choose **Doctor** directly alongside Patient and Caregiver during registration. The
+API returns `doctor_pending`; the app opens Doctor account instead of patient screens.
+Verify email, send the professional licence/specialty and follow review status there.
+Submitting or updating a pending application keeps the session. A rejected request
+shows its review reason and can be corrected. Approval/revocation still invalidate
+sessions; sign in again after review. Clinical features require operator approval
+and patient consent. This increment does not add public/admin self-approval.
+
+## Implemented journeys
+
+| Role            | Main navigation                     | Working journeys                                                                                                                                                                                                                                                                       |
+| --------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Patient         | Today / My medicines / My space     | Read due/upcoming doses; record intake or a distinct skip; retain pending offline confirmations; add an existing medicine without a doctor; edit/archive a personal reminder; view instructions, treatment record, visits and saved versions; share own ID and approve/revoke access.  |
+| Approved doctor | Patients / Prescriptions / My space | Request access; open an accepted patient's workspace; read current medicines with sources, health information and earlier prescriptions; read visits and dose reports; create a complete prescription in three steps. Each medicine's instructions and dose times are edited together. |
+| Caregiver       | Patients / Alerts / My space        | Request a patient by shared ID and relationship; await approval; read accepted records and reports; receive separately permitted alerts when the delivery provider is configured. Treatment and dose confirmations stay read-only.                                                     |
+
+The UI uses bundled Arabic/Latin fonts, the reference cobalt palette, labeled actions,
+large touch targets and three root destinations per role. Detail screens have Back
+navigation. The selected patient's identity remains visible in clinical tasks. The
+prescribing action stays at the bottom of the doctor's patient workspace. Small
+screens and large native text sizes stack the workspace actions.
+
+My space links to health information, the treatment record, doctors/family and Settings.
+Reminders live under **My space → Settings → Reminders and alerts**. The optional
+physical box lives in Settings. Authentication, recovery, account/session management,
+professional applications and inbox pagination remain connected to the Java API.
+
+## Data and API changes
+
+Flyway applies these additions when the updated Java app starts:
+
+- **V12:** explicit `doctor`/`personal` treatment provenance, nullable clinician only
+  for a personal plan, an optional patient-reported prescriber name, linked personal
+  revisions, retry-safe patient commands and patient-reported visits.
+- **V13:** committed treatment snapshots, including medicines and schedules, captured
+  after aggregate/legacy child changes. Existing records receive a labeled baseline;
+  changes before that migration cannot be reconstructed. Versions preserve source,
+  diagnosis, instructions, dates, timezone, actor when supplied and recording time.
+- **V14:** caregiver relationships accept `family`, `friend` and `caregiver` from the
+  mobile request form while preserving the older `nurse` and `other` values.
+
+The immutable original SQL baseline is unchanged. Existing doctor authorization is
+retained. Personal-plan writes require the verified owning patient; typing a doctor
+name never grants verified clinical authorship. Accepted doctor/caregiver reads use
+existing consent checks. Relationship responses hide the patient name from requesters
+before acceptance and after revocation; patients can still see their own identity
+and the requester's name when reviewing consent. Profile and visit defaults use the
+patient's timezone.
+
+| Endpoint                                  | Purpose                                                                           |
+| ----------------------------------------- | --------------------------------------------------------------------------------- |
+| `GET /api/treatments/{id}`                | Authorized full treatment details without searching a page.                       |
+| `POST /api/personal-plans`                | Add one patient-owned medicine and its schedules atomically.                      |
+| `POST /api/personal-plans/{id}/revisions` | Create a linked replacement of an active own plan; preserve the previous record.  |
+| `POST /api/personal-plans/{id}/archive`   | Stop future planning/reminders while retaining history.                           |
+| `GET/POST /api/patient-visits`            | Paginated patient-scoped reads / retry-safe patient-reported visit creation.      |
+| `GET /api/patient-visits/{id}`            | Authorized visit details and optional same-patient prescription link.             |
+| `GET /api/treatments/{id}/versions`       | Paginated preserved snapshots, read-only through the API.                         |
+| `GET /api/dose-report`                    | Canonical weekly summary plus complete server counts by medicine/course and date. |
+| `GET /api/reminder-plan`                  | Full recurrence snapshot for the signed-in patient.                               |
+
+Treatment and visit saves retain their original request/event ID in account-scoped
+SecureStore chunks before sending. An interrupted save can be retried after restarting.
+A durable resolution marker makes cleanup failures safe after the server commits.
+A recovered prescription identifies its original patient; it cannot be quietly sent
+under another patient's label. Changing the selected patient clears the draft.
+
+Legacy prescription/medicine/schedule DELETE operations now cancel/deactivate rather
+than delete clinical history. Account erasure remains a separate privacy operation;
+retained clinician attribution in version snapshots is pseudonymized with the account.
+
+Dose-report totals come from SQL aggregates, including periods exceeding the browser's
+500-row detail limit. Daily detail lists explicitly warn about that limit. Pending and
+cancelled doses are excluded from the confirmation percentage. Queued records are not
+counted as accepted. The report is not proof of ingestion or treatment effectiveness.
+
+## Run and install
+
+From the repository root, with Docker/Compose installed:
+
+```bash
+cp .env.example .env # only for a fresh clone; retain an existing private .env
+# Keep the existing database volume when upgrading.
+docker compose up --build -d
+```
+
+Flyway upgrades the Compose database on app startup. Do not separately import the old
+schema SQL, reset the volume, or point this test setup at an unrelated local database.
+Read captured verification emails at `http://localhost:8025` by default. If a private
+`.env` overrides `MAIL_UI_PORT`, use that port (this workspace uses 18025).
+
+For the generated **local** Android preview APK, use one ARM64 phone or x86_64 emulator:
+
+```bash
+adb reverse tcp:8080 tcp:8080
+adb install -r mobile/artifacts/smart-medication-local-preview.apk
+```
+
+It embeds `http://127.0.0.1:8080`, includes JavaScript, and runs without Metro. Keep reverse
+forwarding active for API access; a physical phone also needs its USB connection. The APK is a local ignored artifact, not a file
+committed to GitHub. A fresh clone can rebuild it using
+[the preview instructions](mobile_preview.md). This checkpoint includes both ARM64 and
+x86_64 native libraries; use `adb -e` to select an emulator when a phone is also attached.
+
+The verified APK produced for this checkpoint is **58,115,918 bytes** (55.4 MiB),
+version **0.2.1**, ARM64/x86_64, built on 4 November 2026. SHA-256:
+
+```text
+10648a5231bb4e06ac1a0be3ce53d80a4ce7f388b8e429743d9552280a4e87dc
+```
+
+Its certificate matches the previous local preview, so `adb install -r` can update
+that installation. Build verification checked the current mobile source fingerprint,
+embedded JavaScript, all four bundled UI fonts, permission/transport policy, disabled
+backup/debugging, 16 KB ZIP and all 44 native libraries' ELF LOAD/RELRO checks. The
+Android 7 Java-time backport and private reminder receiver/restoration actions are
+present. These checks do not establish delivery or behavior on a physical device.
+Metadata and checksum files sit beside the APK. Native source maps and the R8 mapping
+were retained privately under `.local-build/doctor-registration-debug/`.
+
+Register separate test accounts. Verify email through Mailpit. A doctor needs operator
+approval and accepted patient consent; there are no default administrator credentials.
+Use [the authentication guide](auth_frontend_guide.md) for that workflow.
+
+## Verification and limits
+
+Current automated evidence: TypeScript passed; **45 mobile tests**, **140 Java tests**
+and both Android/iOS Hermes exports passed. Prior native recurrence verification
+passed **743 assertions**; recurrence code is unchanged in this increment.
+The Java suite ran on a disposable native PostgreSQL 14 cluster. The tested source
+matched all 204 current API source/build files. Native source-map checks excluded
+review fixtures, browser rendering packages and the documented build-tool advisory
+packages.
+The browser review renders the actual React Native components using isolated fictional
+API/storage adapters; it does not replace a native or real-server end-to-end test.
+The actual APK build source map was also checked: all 885 entries exclude browser
+review adapters and the documented build-tool advisory packages.
+The browser snapshots cover saves, caregiver requests, visits, consent loss, Arabic/English,
+320px widths and doubled browser text. Native OS font scaling still needs device QA.
+
+The 0.2.1 universal APK was installed in place on the existing emulator. The live local
+API smoke check passed pending registration, Mailpit email proof, submission without
+logout and authorization guards, then erased its own synthetic account. See
+`ops/smoke_doctor_onboarding.mjs` and the [authentication guide](auth_frontend_guide.md).
+This does not establish all authenticated native journeys or real notification delivery.
+
+Android scheduling survives normal app closure using the local native module.
+[Reminder behavior](medication_reminders.md) explains permission, reboot, force-stop,
+offline treatment changes and iOS notification-capacity limits. The optional box still
+requires firmware testing. No physical device delivery or iPhone installation is claimed.
+
+Remaining release work includes physical Android/iOS and screen-reader tests, actual
+provider setup, a representative patient/doctor pilot, production hosting/operations,
+review of documented dependency findings, publisher accounts and signed store builds.
+Doctor aggregate editing with optimistic concurrency and automatic dose-to-version
+attribution are outside this first UI version. Earlier mutable changes cannot be
+recreated; per-page record search is labeled accordingly. The record covers data
+entered into this service, not an automatically complete external medical chart.

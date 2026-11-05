@@ -28,6 +28,7 @@ public class AuthService {
     private final dev.smart.medication.app.auth.security.RateLimits limits;
     private final boolean rateLimitEnabled;
     private final String dummyHash;
+    private final dev.smart.medication.app.common.AuditService audit;
 
     public AuthService(
             UserService userService,
@@ -36,6 +37,7 @@ public class AuthService {
             SessionService sessions,
             AccountActions actions,
             dev.smart.medication.app.auth.security.RateLimits limits,
+            dev.smart.medication.app.common.AuditService audit,
             @org.springframework.beans.factory.annotation.Value(
                             "${app.security.rate-limit.enabled:true}")
                     boolean rateLimitEnabled) {
@@ -45,6 +47,7 @@ public class AuthService {
         this.sessions = sessions;
         this.actions = actions;
         this.limits = limits;
+        this.audit = audit;
         this.rateLimitEnabled = rateLimitEnabled;
         this.dummyHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
     }
@@ -79,5 +82,13 @@ public class AuthService {
             throw new BadCredentialsException("Invalid email or password");
         if (rateLimitEnabled) limits.clear("login-email", email);
         return sessions.start(user);
+    }
+
+    public AuthResponse loginAdministrator(LoginRequest request) {
+        AuthResponse response = login(request);
+        if (!"admin".equals(response.getRole()) || !response.isEmailVerified())
+            throw new BadCredentialsException("Invalid email or password");
+        audit.record("ADMINISTRATOR_SIGNED_IN", response.getUserId(), response.getUserId(), java.util.Map.of());
+        return response;
     }
 }

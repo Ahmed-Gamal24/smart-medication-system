@@ -60,6 +60,7 @@ public class MedicationService {
     public void deleteMedication(UUID id) {
         Medication existing = getMedicationById(id);
         access.requirePrescriptionWrite(existing.getPrescriptionId());
-        medicationRepository.delete(existing);
+        existing.setActive(false);
+        medicationRepository.save(existing);
     }
 }

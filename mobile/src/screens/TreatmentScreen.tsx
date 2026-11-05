@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, View } from 'react-native';
-import * as Crypto from 'expo-crypto';
+import { View } from 'react-native';
 import { useApp } from '../AppContext';
 import {
   Button,
@@ -8,260 +7,250 @@ import {
   Card,
   Choices,
   Copy,
+  Empty,
   Field,
+  MenuRow,
   Page,
-  styles,
-  useAction,
+  StatusBadge,
+  useWords,
 } from '../components/ui';
-import { TreatmentCard } from '../components/TreatmentCard';
-import type { Navigate } from '../core/navigation';
 import { usePage } from '../components/usePage';
+import { useResource } from '../components/useResource';
 import { Paging } from '../components/Paging';
-import { localDate } from '../core/dates';
-import { treatmentBody, type DraftMedication } from '../core/treatment';
-import type { ClinicalRelation, Treatment } from '../core/types';
-const freshDrug = (): DraftMedication => ({
-  key: Crypto.randomUUID(),
-  drugName: '',
-  dosage: '',
-  instructions: '',
-  totalDays: '',
-  schedules: [{ time: '09:00', frequency: 'daily', days: [] }],
-});
-export function TreatmentScreen({ navigate }: { navigate: Navigate }) {
-  const { api, session, t, language } = useApp(),
-    { busy, run } = useAction();
-  const [editing, setEditing] = useState(false),
-    [patient, setPatient] = useState(''),
-    [diagnosis, setDiagnosis] = useState(''),
-    [start, setStart] = useState(localDate(new Date(), 'Africa/Cairo')),
-    [end, setEnd] = useState(''),
-    [drugs, setDrugs] = useState<DraftMedication[]>(() => [freshDrug()]);
-  const [command, setCommand] = useState<{ eventId: string; payload: string } | null>(null);
-  const [status, setStatus] = useState<'all' | 'active' | 'completed' | 'cancelled'>('all');
+import { displayDate, localDate } from '../core/dates';
+import { displayTime } from '../core/time';
+import { currentMedicines } from '../core/product';
+import type { Navigate, RouteParams } from '../core/navigation';
+import type { PatientProfile, Treatment, Visit } from '../core/types';
+export function TreatmentScreen({
+  navigate,
+  record = false,
+  patientId,
+  patientName,
+}: RouteParams & { navigate: Navigate; record?: boolean }) {
+  const { session, t, language } = useApp(),
+    w = useWords();
+  const [status, setStatus] = useState<'all' | 'active' | 'completed' | 'cancelled'>(
+    record ? 'all' : 'active',
+  );
+  const [query, setQuery] = useState('');
+  const target = patientId || (session?.role === 'patient' ? session.userId : undefined);
+  const profile = useResource<PatientProfile>(target ? '/patients/by-user/' + target : null);
   const treatments = usePage<Treatment>(
-    '/api/treatments' + (status === 'all' ? '' : '?status=' + status),
+    '/api/treatments?' +
+      (target ? 'patientId=' + target + '&' : '') +
+      (status === 'all' ? '' : 'status=' + status),
+    10,
   );
-  const relations = usePage<ClinicalRelation>(
-    session?.role === 'doctor' ? '/api/doctor-patient-relations' : null,
+  const visits = usePage<Visit>(
+    record && target ? '/api/patient-visits?patientId=' + target : null,
+    10,
   );
-  const update = (index: number, change: Partial<DraftMedication>) =>
-    setDrugs((items) => items.map((item, n) => (n === index ? { ...item, ...change } : item)));
-  const create = () =>
-    run(async () => {
-      const body = treatmentBody(patient, diagnosis, start, end, drugs),
-        payload = JSON.stringify(body);
-      const eventId = command?.payload === payload ? command.eventId : Crypto.randomUUID();
-      setCommand({ eventId, payload });
-      await api.request('/api/treatments', 'POST', { eventId, ...body });
-      setCommand(null);
-      setEditing(false);
-      setDrugs([freshDrug()]);
-      setDiagnosis('');
-      treatments.reload();
-      Alert.alert(t('done'));
-    });
-  const weekdays =
-    language === 'ar'
-      ? ['الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']
-      : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const today = localDate(new Date(), profile.data?.timezone || 'Africa/Cairo');
+  const context = { patientId: target, patientName };
+  const own = session?.role === 'patient' && target === session.userId;
+  const filtered =
+    treatments.data?.filter((rx) =>
+      [rx.diagnosis, rx.doctorName, rx.reportedPrescriber, ...rx.medications.map((d) => d.drugName)]
+        .join(' ')
+        .toLocaleLowerCase()
+        .includes(query.trim().toLocaleLowerCase()),
+    ) || [];
+  const medicines = currentMedicines(filtered, today);
+  const future = filtered.flatMap((rx) =>
+    rx.startDate > today && rx.status === 'active'
+      ? rx.medications.filter((drug) => drug.active).map((drug) => ({ rx, drug }))
+      : [],
+  );
+  const medicineList = own && !record;
   return (
     <Page>
-      <Copy heading>{t('treatment')}</Copy>
-      <Choices
-        options={['all', 'active', 'completed', 'cancelled'] as const}
-        value={status}
-        onChange={setStatus}
-        label={(value) => t(value)}
-      />
-      <View style={styles.row}>
-        <Button secondary title={t('refresh')} onPress={treatments.reload} />
-        {session?.role === 'doctor' && (
-          <Button
-            title={editing ? t('cancel') : t('newTreatment')}
-            onPress={() => setEditing(!editing)}
-          />
-        )}
-      </View>
-      {editing && (
-        <Card>
-          <Copy>{t('selectPatient')}</Copy>
-          {patient && (
-            <Copy muted>
-              {t('patientId')}: {patient}
-            </Copy>
+      <Copy heading>
+        {record
+          ? w('Treatment record', 'السجل العلاجي')
+          : medicineList
+            ? w('My medicines', 'أدويتي')
+            : w('Prescriptions', 'الروشتات')}
+      </Copy>
+      <Copy muted>
+        {medicineList
+          ? w('Your current medicines and their instructions', 'أدويتك الحالية وتعليماتها')
+          : w(
+              'Author, diagnosis and medicines for every recorded course.',
+              'الطبيب والتشخيص والأدوية لكل روشتة مسجّلة.',
+            )}
+      </Copy>
+      {record && (
+        <Choices
+          options={['all', 'active', 'completed', 'cancelled'] as const}
+          value={status}
+          onChange={setStatus}
+          label={(value) => t(value)}
+        />
+      )}
+      {!medicineList && (
+        <Field
+          label={w(
+            'Search this page by doctor, diagnosis or medicine',
+            'ابحث في الصفحة بالطبيب أو التشخيص أو الدواء',
           )}
-          {relations.loading && <Busy />}
-          {!!relations.error && (
-            <Button secondary title={t('tryAgain')} onPress={relations.reload} />
-          )}
-          {relations.data
-            ?.filter((r) => r.status === 'accepted')
-            .map((r) => (
-              <Button
-                key={r.id}
-                secondary={patient !== r.patientId}
-                title={r.patientName}
-                onPress={() => setPatient(r.patientId)}
-              />
-            ))}
-          <Paging page={relations} />
-          <Field
-            label={t('diagnosis')}
-            value={diagnosis}
-            onChangeText={setDiagnosis}
-            maxLength={255}
-          />
-          <Field label={t('startDate')} value={start} onChangeText={setStart} maxLength={10} />
-          <Field label={t('endDate')} value={end} onChangeText={setEnd} maxLength={10} />
-          {drugs.map((drug, index) => (
-            <Card key={drug.key}>
-              <Copy>
-                {t('treatment')} · {index + 1}
-              </Copy>
-              <Field
-                label={t('drugName')}
-                value={drug.drugName}
-                onChangeText={(drugName) => update(index, { drugName })}
-                maxLength={255}
-              />
-              <Field
-                label={t('dosage')}
-                value={drug.dosage}
-                onChangeText={(dosage) => update(index, { dosage })}
-                maxLength={255}
-              />
-              <Field
-                label={t('instructions')}
-                value={drug.instructions}
-                onChangeText={(instructions) => update(index, { instructions })}
-                multiline
-                maxLength={4000}
-              />
-              <Field
-                label={t('totalDays')}
-                value={drug.totalDays}
-                onChangeText={(totalDays) => update(index, { totalDays })}
-                keyboardType="number-pad"
-                maxLength={4}
-              />
-              {drug.schedules.map((slot, n) => {
-                const patch = (value: Partial<typeof slot>) =>
-                  update(index, {
-                    schedules: drug.schedules.map((s, i) => (i === n ? { ...s, ...value } : s)),
-                  });
-                return (
-                  <View key={n} style={{ gap: 10 }}>
-                    <Field
-                      label={t('scheduleTime')}
-                      value={slot.time}
-                      onChangeText={(time) => patch({ time })}
-                      maxLength={5}
-                    />
-                    <View style={styles.row}>
-                      {(['daily', 'specific_days', 'as_needed'] as const).map((f) => (
-                        <Button
-                          key={f}
-                          secondary={slot.frequency !== f}
-                          title={t(f)}
-                          onPress={() => patch({ frequency: f, days: [] })}
-                        />
-                      ))}
-                    </View>
-                    {slot.frequency === 'specific_days' && (
-                      <View style={styles.row}>
-                        {weekdays.map((day, i) => (
-                          <Button
-                            key={i}
-                            title={day}
-                            secondary={!slot.days.includes(i + 1)}
-                            onPress={() =>
-                              patch({
-                                days: slot.days.includes(i + 1)
-                                  ? slot.days.filter((d) => d !== i + 1)
-                                  : [...slot.days, i + 1],
-                              })
-                            }
-                          />
-                        ))}
-                      </View>
-                    )}
-                    {slot.frequency === 'as_needed' && <Copy muted>{t('asNeededBody')}</Copy>}
-                    {drug.schedules.length > 1 && (
-                      <Button
-                        secondary
-                        title={t('removeSchedule')}
-                        onPress={() =>
-                          update(index, { schedules: drug.schedules.filter((_, i) => i !== n) })
-                        }
-                      />
-                    )}
-                  </View>
-                );
-              })}
-              {drug.schedules.length < 6 && (
-                <Button
-                  secondary
-                  title={t('addSchedule')}
-                  onPress={() =>
-                    update(index, {
-                      schedules: [
-                        ...drug.schedules,
-                        { time: '18:00', frequency: 'daily', days: [] },
-                      ],
-                    })
-                  }
-                />
-              )}
-              {drugs.length > 1 && (
-                <Button
-                  secondary
-                  title={t('removeMedication')}
-                  onPress={() => setDrugs((items) => items.filter((_, i) => i !== index))}
-                />
-              )}
-            </Card>
-          ))}
-          {drugs.length < 10 && (
-            <Button
-              secondary
-              title={t('addMedication')}
-              onPress={() => setDrugs((items) => [...items, freshDrug()])}
-            />
-          )}
-          <Button title={t('save')} onPress={create} disabled={busy || !patient} />
-        </Card>
+          value={query}
+          onChangeText={setQuery}
+        />
+      )}
+      {medicineList && (
+        <Button
+          icon="plus"
+          title={w('Add a medicine', 'إضافة دواء')}
+          onPress={() => navigate('personal')}
+        />
+      )}
+      {!record && session?.role === 'doctor' && (
+        <Button
+          icon="plus"
+          title={w('Write a prescription', 'كتابة روشتة')}
+          onPress={() => navigate('compose', context)}
+        />
       )}
       {treatments.loading && <Busy />}
       {!!treatments.error && (
-        <Card>
-          <Copy>{t('connection')}</Copy>
-          <Button title={t('tryAgain')} onPress={treatments.reload} />
-        </Card>
+        <Empty title={t('connection')} action={t('tryAgain')} onPress={treatments.reload} />
       )}
-      {treatments.data?.length === 0 && (
-        <Card>
-          <Copy muted>{t('noTreatment')}</Copy>
-          {treatments.offset === 0 && (
-            <>
-              <Copy muted>
-                {t(
-                  session?.role === 'doctor'
-                    ? 'noTreatmentDoctor'
-                    : session?.role === 'caregiver'
-                      ? 'noTreatmentCaregiver'
-                      : 'treatmentBody',
-                )}
+      {treatments.data &&
+        (!filtered.length || (medicineList && !medicines.length && !future.length)) && (
+          <Empty
+            title={w('No medicines or prescriptions here yet', 'لا توجد أدوية أو روشتات هنا بعد')}
+            body={
+              own
+                ? w(
+                    'Add your existing medicine as a personal reminder, or share your patient ID with your doctor.',
+                    'أضف دواءك الحالي كتذكير شخصي، أو شارك معرّفك مع طبيبك.',
+                  )
+                : w(
+                    'Only records shared through this service appear here.',
+                    'تظهر هنا السجلات المشاركة من خلال التطبيق فقط.',
+                  )
+            }
+          />
+        )}
+      {medicineList
+        ? medicines.map(({ rx, drug }) => (
+            <Card key={drug.id}>
+              <Copy heading>{drug.drugName}</Copy>
+              <Copy bold>{drug.dosage}</Copy>
+              <Copy>
+                {drug.schedules
+                  .map((slot) =>
+                    slot.frequency === 'as_needed'
+                      ? t('as_needed')
+                      : displayTime(slot.time, language),
+                  )
+                  .join(' · ')}
               </Copy>
-              <Button secondary title={t('openTeam')} onPress={() => navigate('team')} />
-            </>
-          )}
-        </Card>
+              <Copy muted>
+                {rx.source === 'personal' ? w('Added by me', 'أضفته بنفسي') : rx.doctorName}
+              </Copy>
+              <Button
+                quiet
+                title={w('Medicine details', 'تفاصيل الدواء')}
+                onPress={() =>
+                  navigate('medicine', { ...context, prescriptionId: rx.id, medicationId: drug.id })
+                }
+              />
+            </Card>
+          ))
+        : filtered.map((rx) => (
+            <Card key={rx.id}>
+              <Copy muted>{displayDate(rx.startDate, language)}</Copy>
+              <StatusBadge status={rx.status} />
+              <Copy bold>
+                {rx.source === 'personal'
+                  ? w('Personal reminder · patient reported', 'تذكير شخصي · أضافه المريض')
+                  : rx.doctorName}
+              </Copy>
+              <Copy>{rx.diagnosis || w('No diagnosis recorded', 'لا يوجد تشخيص مسجّل')}</Copy>
+              <Copy muted>
+                {rx.medications.map((drug) => drug.drugName + ' · ' + drug.dosage).join('\n')}
+              </Copy>
+              <Button
+                quiet
+                title={w('Open full record', 'فتح السجل كاملًا')}
+                onPress={() => navigate('prescription', { ...context, prescriptionId: rx.id })}
+              />
+            </Card>
+          ))}
+      {medicineList && future.length > 0 && (
+        <>
+          <Copy bold>{w('Starts later', 'علاج يبدأ لاحقًا')}</Copy>
+          {future.map(({ rx, drug }) => (
+            <Card key={drug.id}>
+              <Copy bold>
+                {drug.drugName} · {drug.dosage}
+              </Copy>
+              <Copy muted>
+                {w('Starts', 'البداية')}: {displayDate(rx.startDate, language)}
+              </Copy>
+              <Button
+                quiet
+                title={w('View instructions', 'عرض التعليمات')}
+                onPress={() =>
+                  navigate('medicine', { ...context, prescriptionId: rx.id, medicationId: drug.id })
+                }
+              />
+            </Card>
+          ))}
+        </>
       )}
-      {treatments.data?.map((rx) => (
-        <TreatmentCard key={rx.id} treatment={rx} />
-      ))}
       <Paging page={treatments} />
+      {medicineList && (
+        <MenuRow
+          icon="file"
+          title={w('Past prescriptions and treatment', 'الروشتات والعلاجات السابقة')}
+          onPress={() => navigate('record')}
+        />
+      )}
+      {record && (
+        <>
+          <Copy bold>{w('Reported visits', 'الزيارات المسجّلة')}</Copy>
+          {own && (
+            <Button
+              secondary
+              icon="plus"
+              title={w('Record a visit', 'تسجيل زيارة')}
+              onPress={() => navigate('visit')}
+            />
+          )}
+          {visits.loading && <Busy />}
+          {!!visits.error && (
+            <Empty title={t('connection')} action={t('tryAgain')} onPress={visits.reload} />
+          )}
+          {visits.data?.length === 0 && (
+            <Copy muted>{w('No visits recorded.', 'لا توجد زيارات مسجّلة.')}</Copy>
+          )}
+          {visits.data?.map((visit) => (
+            <MenuRow
+              key={visit.id}
+              icon="file"
+              title={visit.reportedDoctor}
+              detail={
+                displayDate(visit.visitedOn, language) +
+                ' · ' +
+                w('Reported by patient', 'سجّلها المريض')
+              }
+              onPress={() => navigate('visit-detail', { ...context, visitId: visit.id })}
+            />
+          ))}
+          <Paging page={visits} />
+        </>
+      )}
+      <Button
+        quiet
+        title={t('refresh')}
+        onPress={() => {
+          treatments.reload();
+          visits.reload();
+        }}
+      />
     </Page>
   );
 }

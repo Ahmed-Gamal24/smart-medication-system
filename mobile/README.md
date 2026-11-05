@@ -1,15 +1,39 @@
-# Smart Medication mobile
+# دواك — Dawak mobile · 0.2.3
 
-React Native / Expo SDK 58 with TypeScript. The app includes patient daily doses,
-secure offline confirmations, treatments, patient-controlled caregiver/doctor sharing,
-notifications, local reminders, professional applications and account/session security.
-Patients have a getting-started checklist, editable patient and emergency-contact details,
-and four weeks of dose history with daily status filters and server-calculated weekly
-summaries. Treatment cards support status filters and expandable medication instructions.
-Doctors can create complete treatments with multiple medications/times, selected weekdays
-or as-needed schedules atomically after patient consent. Patients pair a provisioned
-physical box by QR or manual temporary code and assign active medications to its
-verified physical compartments. Inbox/treatment/care-team/box lists expose pagination.
+The launcher, app header, loading view and account communication use the Dawak
+identity. The bundled icon is [dawak-icon.png](assets/dawak-icon.png); generation
+details and the exact prompt are in [the brand notes](../docs/dawak_brand.md).
+
+Dose times use a 12-hour editor with AM/PM (صباحًا/مساءً), including explicit labels
+in the prescription review and medicine details. API schedules and reminder plans
+retain their existing 24-hour values in the patient's treatment timezone.
+
+React Native / Expo SDK 58 with TypeScript. The actual app now implements the
+`product-design/` visual direction with three main destinations per approved care role, Arabic/English,
+bundled fonts, large controls and patient-scoped clinical tasks. The old `design/` export
+has been removed. See [first-version scope, APIs and installation](../docs/mobile_first_version.md).
+
+Patients can record existing medicines without an in-app doctor, manage their own
+reminders, record doses offline, share access and read prescriptions/visits/history.
+Doctors can read a selected patient's organized record and create a complete prescription
+in three steps, editing each medicine and its times together. Caregivers can request
+access and read accepted patient records/reports. Account, inbox, optional hardware and
+native reminder/security handling remain connected to the Java API.
+
+## Doctor registration
+
+Registration offers **Patient / Doctor / Caregiver**. Selecting Doctor creates a
+restricted `doctor_pending` account and opens **Doctor account** directly. Verify
+email, send the professional licence/specialty, then follow review status in that
+screen. The pending account has Doctor account and My space destinations; it never
+opens patient medicines or health-profile setup. Submitting pending-account details
+keeps the current session. Approval or revocation still invalidates sessions, and
+patient consent is required before clinical access. An administrator reviews through
+the protected API; mobile registration never grants approval.
+
+Existing dedicated patient/caregiver accounts can still apply from **My space →
+Settings → Professional account**. Converting those accounts requires signing in
+again and is refused if patient/caregiver records already exist.
 
 ## Development
 
@@ -36,39 +60,31 @@ build with the required platform notification configuration; Expo Go has limitat
 
 ## Patient experience
 
-On **Today**, the setup checklist links to email verification, patient timezone setup,
-and clinician consent. Treatment is created by an approved clinician after the patient
-accepts their request. **Care team → Share my patient ID** opens the native share sheet
-with the patient's ID and consent instructions. It grants no access by itself; the
-recipient submits a request and the patient accepts or rejects it. Invitation links/QR
-codes are a future improvement. Reminders and the physical box are optional.
+- **Today** puts doses and one intake action first. Future doses are read-only. Intake
+  and explicit non-intake remain distinct, including when queued offline.
+- **My medicines** opens complete instructions and sources. **Add a medicine** creates
+  a patient-owned reminder from existing instructions. Editing preserves the previous
+  plan and remaining finite end; archiving stops future reminders and retains history.
+- **My space** opens health information, the treatment record, doctors/family, Settings
+  and Help. The patient shares their own ID through a native share sheet and decides
+  each access request. Caregiver alerts are a separate opt-in.
+- **Settings → Reminders and alerts** enables/disables reminders. The physical box is
+  optional and lives in Settings.
+- The treatment record contains paginated prescriptions, visits and preserved versions.
+  Dose reports offer four weekly periods, labeled status counts and server aggregates;
+  daily details explicitly warn at their 500-row limit. Empty denominators have no score.
 
-**Account** edits timezone, birth date, sex, blood type, medical history and emergency
-contact details. Only timezone is required. Saving requires verified email; blank optional
-fields clear the stored value. The emergency contact is informational, not an automatic
-calling or emergency-dispatch feature. A timezone change affects future doses while
-preserving completed history.
-
-**Today → View dose history** opens four seven-day pages ending today, using the patient's
-timezone. Each day has separate status filters and a read-only list of synchronized
-records. The weekly summary comes from the API after that week's doses are materialized;
-pending and cancelled doses do not contribute to its percentage. An empty denominator
-displays no percentage. Locally queued confirmations appear only after server acceptance.
-Daily lists warn when the API's 500-record limit may omit records. The Android Back button
-returns from history to Today. Caregiver history remains the existing daily view.
-
-**Treatment** filters all/active/completed/cancelled courses. Expand a card to see the
-complete medication instructions, selected weekdays, as-needed guidance and treatment
-notes. Dates are calendar dates and do not shift with the device timezone.
-
-These changes are source-level improvements. The previously generated preview APK does
-not update automatically; rebuild and install it before testing the new screens.
+Only treatment timezone is required in the optional health profile. Verified email is
+required for writes. Profile changes retain the other fields and affect future doses;
+completed history remains unchanged. Patient-reported visits and personal medicine
+sources never become verified clinician records by entering a doctor's name.
 
 ## Verification
 
 ```bash
 npm run typecheck
 npm test
+npm run test:reminders:native # JDK 17+; CI uses Java 21
 EXPO_PUBLIC_API_URL=https://api.your-domain.example npm run bundle
 ```
 
@@ -76,7 +92,7 @@ Tests exercise refresh concurrency, sign-out/account-switch races, user-scoped o
 retries and complete treatment payload validation. The actual client was also exercised
 through verification, clinician approval, consent, prescribing, queued confirmation/replay
 and account deletion against the production-profile Java 21 image with isolated data.
-The Android export validates JavaScript/Hermes bundling; it is not a signed installable
+The Android and iOS exports validate JavaScript/Hermes bundling; it is not a signed installable
 APK/AAB and does not replace physical device tests. API authorization and clinical
 flows are tested by the Java integration suite against a disposable PostgreSQL server.
 
@@ -98,11 +114,38 @@ ID or claim it was synchronized. Offline confirmations must sync within seven da
 On an ambiguous refresh network failure the app asks for sign-in again rather than
 replaying a possibly consumed refresh token. The queue stays scoped to its account.
 
-Local notification content is generic. Reminders are scheduled for the next 24 hours
-when enabled, refreshed when the app returns to the foreground, and cancelled on confirmed doses/sign-out; they do not provide a reliable
-server push channel or automatically update while the app is closed. Remote push uses an opt-in, session-bound Expo registration only when both the server
-and EAS build are configured; local and remote modes are kept separate. Provider
-receipts are checked by the server. Physical hardware integration must still be tested
+Local notification content is generic. Android uses the local Expo module in
+`modules/medication-reminders`: it saves the complete recurrence snapshot from
+`GET /api/reminder-plan`, schedules one next exact alarm, and re-arms natively after
+each delivery without JavaScript, internet or daily reopening. Start/end dates,
+medicine duration, selected weekdays and the patient timezone are preserved. Boot,
+app updates and clock/timezone broadcasts restore the next alarm after unlock.
+A completed dose dismisses that date only; tomorrow's reminders remain scheduled.
+
+Enable reminders once in My space → Settings → Reminders and alerts and allow notification and Alarms & reminders
+access. The native module and prebuild plugin enable Java-time desugaring and guard channel
+APIs to preserve the app's existing Android 7 minimum. The updated native Android build is required; Expo Go/older APKs cannot
+provide the module. The same screen offers explicit disabling; local reminders can
+be turned off offline. Logout clears the saved native plan and pending alerts.
+Foreground notifications are presented only while signed in.
+
+The iOS adapter uses calendar repeats for already-started, open-ended daily/weekly
+courses, and explicit dated notifications for the **entire** remaining finite
+course. A conservative 60-request budget includes both kinds. Future-start indefinite
+courses or larger finite courses require configured remote push; the app never
+silently truncates them or repeats a finite course beyond its end. Remote push is
+opt-in and session-bound, requires the server provider and EAS platform credentials,
+and remains subject to connectivity, provider delivery and session lifetime. iOS
+native behavior, including DST transitions, still requires physical device QA.
+
+Opening online refreshes a changed treatment/profile snapshot; profile saves and
+patient refreshes also reconcile it. An offline phone cannot discover a remotely
+changed/stopped prescription. Android force-stop, disabled permissions/channels,
+powered-off devices, OEM battery policies and OS notification delays remain platform
+limits. No notification proves ingestion or promises emergency delivery. See
+[reminder implementation and testing](../docs/medication_reminders.md).
+
+Physical hardware integration must still be tested
 on real firmware using the protocol in `docs/hardware_protocol.md`.
 
 ## Release preparation

@@ -94,6 +94,7 @@ public class AccountErasure {
                         + " from prescriptions where patient_id=?)",
                 id,
                 id);
+        jdbc.update("delete from patient_visits where patient_id=?", id);
         jdbc.update("delete from prescriptions where patient_id=?", id);
         jdbc.update("delete from smart_boxes where patient_id=?", id);
         for (String table :
@@ -123,6 +124,7 @@ public class AccountErasure {
                                 Boolean.class,
                                 id));
         if (retained) {
+            jdbc.update("update treatment_versions set snapshot=jsonb_set(snapshot,'{doctorName}',to_jsonb('Deleted clinician'::text)) where snapshot->>'doctorId'=?", id.toString());
             // Other patients retain their treatment. Remove the former clinician's account/profile
             // identity.
             jdbc.update(

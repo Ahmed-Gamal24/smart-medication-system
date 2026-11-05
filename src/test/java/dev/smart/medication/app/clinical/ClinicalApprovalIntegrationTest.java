@@ -67,6 +67,43 @@ class ClinicalApprovalIntegrationTest {
     }
 
     @Test
+    void doctorRegistrationStartsRestrictedAndRequiresEmailVerification() throws Exception {
+        JsonNode pending = registerAs("doctor", false);
+        assertThat(pending.get("role").asText()).isEqualTo("doctor_pending");
+        assertThat(pending.get("emailVerified").asBoolean()).isFalse();
+        assertThat(login(email(pending)).get("role").asText()).isEqualTo("doctor_pending");
+        for (String table : List.of("doctor_profiles", "patient_profiles")) {
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from " + table + " where user_id = ?",
+                    Integer.class, id(pending))).isZero();
+        }
+        call("GET", "/api/doctor-applications/me", null, pending, 404);
+        call("POST", "/api/doctor-applications",
+                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Test"), pending, 403);
+        call("POST", "/api/doctor-patient-relations", Map.of("patientId", id(patient)), pending, 403);
+        call("POST", "/patients", Map.of("userId", id(pending)), pending, 403);
+        call("POST", "/prescriptions", prescription(pending), pending, 403);
+    }
+
+    @Test
+    void registeredDoctorCanSubmitWithoutLogoutButApprovalStillRevokesSessions() throws Exception {
+        JsonNode pending = registerAs("doctor", true);
+        JsonNode application = call("POST", "/api/doctor-applications",
+                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Test"), pending, 201).body();
+        call("GET", "/api/doctor-applications/me", null, pending, 200);
+        call("GET", "/users", null, pending, 200);
+        call("POST", "/prescriptions", prescription(pending), pending, 403);
+        call("POST", "/api/admin/doctor-applications/" + application.get("id").asText() + "/review",
+                review(application, "approved"), pending, 403);
+        call("POST", "/api/admin/doctor-applications/" + application.get("id").asText() + "/review",
+                review(application, "approved"), admin, 200);
+        call("GET", "/users", null, pending, 401);
+        JsonNode doctor = login(email(pending));
+        assertThat(doctor.get("role").asText()).isEqualTo("doctor");
+        call("POST", "/prescriptions", prescription(doctor), doctor, 403);
+    }
+
+    @Test
     void applicantCannotSelfApproveOrAccessTreatmentBeforeOperatorReview() throws Exception {
         JsonNode application = apply();
         call("GET", "/users", null, applicant, 401);
@@ -161,6 +198,18 @@ class ClinicalApprovalIntegrationTest {
                         "DOCTOR_APPROVAL_REVOKED");
         call("GET", "/api/admin/audit-events", null, patient, 403);
         call("GET", "/api/admin/audit-events?limit=10", null, admin, 200);
+    }
+
+    @Test
+    void patientReportedVisitsAlsoPreventConversionToProfessionalAccount() throws Exception {
+        call("POST", "/api/patient-visits",
+                Map.of("eventId", UUID.randomUUID(), "visitedOn",
+                        java.time.LocalDate.now(java.time.ZoneId.of("Africa/Cairo")).toString(),
+                        "reportedDoctor", "Synthetic reported doctor"), applicant, 200);
+        call("POST", "/api/doctor-applications",
+                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Test"), applicant, 409);
+        assertThat(jdbc.queryForObject("select role from users where id = ?", String.class, id(applicant)))
+                .isEqualTo("patient");
     }
 
     @Test
@@ -263,6 +312,10 @@ class ClinicalApprovalIntegrationTest {
     }
 
     private JsonNode register() throws Exception {
+        return registerAs("patient", true);
+    }
+
+    private JsonNode registerAs(String role, boolean verify) throws Exception {
         JsonNode auth =
                 call(
                                 "POST",
@@ -275,14 +328,14 @@ class ClinicalApprovalIntegrationTest {
                                         "password",
                                         PASSWORD,
                                         "role",
-                                        "patient",
+                                        role,
                                         "preferredLanguage",
                                         "en"),
                                 null,
                                 201)
                         .body();
         accounts.add(id(auth));
-        jdbc.update("update users set email_verified = true where id = ?", id(auth));
+        if (verify) jdbc.update("update users set email_verified = true where id = ?", id(auth));
         return auth;
     }
 

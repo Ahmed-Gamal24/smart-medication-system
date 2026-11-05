@@ -122,6 +122,9 @@ build-time metadata beside it.
 Artifacts, signing files and generated native code are ignored by Git. Set
 KEEP_ANDROID_WORKSPACE=true to retain successful build files for investigation; failed
 builds retain their isolated workspace and print its path. The source tree is preserved.
+Generated `build`, `.gradle` and `.cxx` directories inside local Android modules are
+excluded from source snapshots and fingerprints. IDE or Gradle cache changes therefore
+do not invalidate a resumable build; actual module sources and build configuration remain checked.
 
 For a long local build, set ANDROID_PREVIEW_TEMP_DIR to an existing persistent directory
 outside `mobile/`. Temporary system directories can be cleared by a reboot. The repository

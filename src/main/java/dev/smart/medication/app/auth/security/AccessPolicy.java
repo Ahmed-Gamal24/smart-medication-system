@@ -27,6 +27,7 @@ import java.util.UUID;
 /** Authorization follows database ownership, never a client-provided role or owner ID. */
 @Component
 public class AccessPolicy {
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final CurrentUser current;
     private final DoctorPatientRelations clinicalRelations;
     private final UserRepository users;
@@ -39,6 +40,7 @@ public class AccessPolicy {
 
     public AccessPolicy(
             CurrentUser current,
+            org.springframework.jdbc.core.JdbcTemplate jdbc,
             UserRepository users,
             CaregiverRelationRepository relations,
             PrescriptionRepository prescriptions,
@@ -48,6 +50,7 @@ public class AccessPolicy {
             BoxCompartmentRepository compartments,
             DoctorPatientRelations clinicalRelations) {
         this.current = current;
+        this.jdbc = jdbc;
         this.clinicalRelations = clinicalRelations;
         this.users = users;
         this.relations = relations;
@@ -94,6 +97,11 @@ public class AccessPolicy {
         current.requireVerifiedEmail();
         current.requireRole("patient");
         current.requireSelf(patientId);
+        recordActor();
+    }
+
+    private void recordActor() {
+        jdbc.queryForObject("select set_config('app.clinical_actor',?,true)", String.class, current.id().toString());
     }
 
     public void requireUserRole(UUID userId, String role) {
@@ -158,6 +166,7 @@ public class AccessPolicy {
         current.requireRole("doctor");
         current.requireSelf(prescription.getDoctorId());
         CurrentUser.require(clinicalRelations.accepted(current.id(), prescription.getPatientId()));
+        recordActor();
     }
 
     public Medication medication(UUID id) {

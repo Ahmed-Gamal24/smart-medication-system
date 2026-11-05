@@ -96,7 +96,7 @@ public class CaregiverRelationService {
     }
 
     private void validateRelationType(String type) {
-        if (type != null && !Set.of("family", "nurse", "other").contains(type)) {
+        if (type != null && !Set.of("family", "friend", "caregiver", "nurse", "other").contains(type)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Invalid caregiver relation type");
         }

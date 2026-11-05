@@ -117,13 +117,17 @@ class ApiSecurityIntegrationTest {
     @Test
     void publicRegistrationCannotGrantDoctorAuthorityOrUseUsersCreationRoute() throws Exception {
         Map<String, Object> request = registration("doctor");
-        expect("POST", "/auth/register", request, null, 403);
+        Result pending = expect("POST", "/auth/register", request, null, 201);
+        UUID pendingId = UUID.fromString(pending.body().get("userId").asText());
+        accounts.add(pendingId);
+        assertThat(pending.body().get("role").asText()).isEqualTo("doctor_pending");
         assertThat(
                         jdbc.queryForObject(
-                                "select count(*) from users where email = ?",
-                                Integer.class,
-                                request.get("email")))
-                .isZero();
+                                "select role from users where id = ?", String.class, pendingId))
+                .isEqualTo("doctor_pending");
+        for (String forbidden : List.of("admin", "doctor_pending")) {
+            expect("POST", "/auth/register", registration(forbidden), null, 400);
+        }
         expect("POST", "/users", registration("patient"), patientA, 403);
         for (String role : List.of("patient", "caregiver")) {
             Result registered = expect("POST", "/auth/register", registration(role), null, 201);

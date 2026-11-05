@@ -100,7 +100,18 @@ public class DoctorPatientRelations {
                 current.id(),
                 current.id(),
                 page.getPageSize(),
-                page.getOffset());
+                page.getOffset()).stream().map(this::visible).toList();
+    }
+
+    private Relation visible(Relation relation) {
+        if (current.id().equals(relation.patientId())
+                || ("accepted".equals(relation.status()) && current.hasRole("doctor")
+                        && current.get().emailVerified())) {
+            return relation;
+        }
+        return new Relation(
+                relation.id(), relation.doctorId(), relation.patientId(), relation.doctorName(),
+                "", relation.status(), relation.requestedAt(), relation.respondedAt());
     }
 
     @Transactional
@@ -144,7 +155,7 @@ public class DoctorPatientRelations {
                 current.id(),
                 request.patientId(),
                 Map.of("relationId", id));
-        return jdbc.query(SELECT + " where r.id = ?", ROW, id).getFirst();
+        return visible(jdbc.query(SELECT + " where r.id = ?", ROW, id).getFirst());
     }
 
     @Transactional
@@ -186,6 +197,6 @@ public class DoctorPatientRelations {
                 current.id(),
                 current.id(),
                 Map.of("relationId", id, "doctorId", relation.doctorId()));
-        return jdbc.query(SELECT + " where r.id = ?", ROW, id).getFirst();
+        return visible(jdbc.query(SELECT + " where r.id = ?", ROW, id).getFirst());
     }
 }

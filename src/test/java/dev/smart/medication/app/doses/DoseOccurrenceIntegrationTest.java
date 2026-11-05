@@ -498,6 +498,83 @@ class DoseOccurrenceIntegrationTest {
                 .isZero();
     }
 
+    @Test
+    void reminderPlanIsCompletePatientOwnedAndDoesNotMaterializeAnOccurrenceWindow() throws Exception {
+        JsonNode plan = call("GET", "/api/reminder-plan", null, patient, 200);
+        assertThat(plan.get("patientId").asText()).isEqualTo(id(patient).toString());
+        assertThat(plan.get("timezone").asText()).isEqualTo("UTC");
+        assertThat(plan.get("rules").size()).isEqualTo(1);
+        assertThat(plan.get("rules").get(0).get("scheduleId").asText()).isEqualTo(schedule.toString());
+        assertThat(plan.get("iosRepeats").size()).isEqualTo(1);
+        assertThat(plan.get("iosRequiresPush").asBoolean()).isFalse();
+        assertThat(count()).isZero();
+        JsonNode own = call("GET", "/api/reminder-plan?patientId=" + id(patient), null, other, 200);
+        assertThat(own.get("patientId").asText()).isEqualTo(id(other).toString());
+        assertThat(own.get("rules").size()).isZero();
+        call("GET", "/api/reminder-plan", null, null, 401);
+        call("GET", "/api/reminder-plan", null, register("caregiver"), 403);
+        jdbc.update("update users set email_verified=false where id=?", id(patient));
+        call("GET", "/api/reminder-plan", null, patient, 403);
+    }
+
+    @Test
+    void reminderPlanUsesTheEarlierMedicineDurationAndPrescriptionEnd() throws Exception {
+        jdbc.update("update prescriptions set start_date=?,end_date=? where id=?", today, today.plusDays(20), prescription);
+        jdbc.update("update medications set total_days=3 where id=?", medication);
+        JsonNode plan = call("GET", "/api/reminder-plan", null, patient, 200);
+        assertThat(plan.get("rules").get(0).get("endDate").asText()).isEqualTo(today.plusDays(2).toString());
+        assertThat(plan.get("iosRepeats").size()).isZero();
+        assertThat(plan.get("iosRequiresPush").asBoolean()).isFalse();
+        assertThat(plan.get("iosNotifications").size()).isBetween(2, 3);
+        jdbc.update("update prescriptions set end_date=? where id=?", today.plusDays(1), prescription);
+        plan = call("GET", "/api/reminder-plan", null, patient, 200);
+        assertThat(plan.get("rules").get(0).get("endDate").asText()).isEqualTo(today.plusDays(1).toString());
+        jdbc.update("update medications set is_active=false where id=?", medication);
+        assertThat(call("GET", "/api/reminder-plan", null, patient, 200).get("rules").size()).isZero();
+    }
+
+    @Test
+    void reminderPlanDoesNotTurnLongOrFutureStartedIosCoursesIntoPartialOrPrematureAlarms() throws Exception {
+        jdbc.update("update prescriptions set end_date=? where id=?", today.plusDays(180), prescription);
+        JsonNode plan = call("GET", "/api/reminder-plan", null, patient, 200);
+        assertThat(plan.get("iosRequiresPush").asBoolean()).isTrue();
+        assertThat(plan.get("iosNotifications").size()).isZero();
+        assertThat(plan.get("iosRepeats").size()).isZero();
+        assertThat(plan.get("rules").size()).isEqualTo(1); // Android still receives the complete rule.
+        jdbc.update("update prescriptions set start_date=?,end_date=null where id=?", today.plusDays(5), prescription);
+        assertThat(call("GET", "/api/reminder-plan", null, patient, 200).get("iosRequiresPush").asBoolean()).isTrue();
+    }
+
+    @Test
+    void reminderPlanRespectsWeekdaysPlanningCutoverAndAsNeededExclusion() throws Exception {
+        jdbc.update("update prescriptions set start_date=?,end_date=? where id=?", today, today.plusDays(1), prescription);
+        jdbc.update("update medication_schedules set frequency='specific_days' where id=?", schedule);
+        int tomorrow = today.plusDays(1).getDayOfWeek().getValue();
+        jdbc.update("insert into schedule_days(schedule_id,day_of_week) values (?,?)", schedule, tomorrow);
+        OffsetDateTime cutover = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        jdbc.update("update patient_profiles set timezone_changed_at=? where user_id=?", cutover, id(patient));
+        JsonNode plan = call("GET", "/api/reminder-plan", null, patient, 200);
+        assertThat(plan.get("rules").get(0).get("days").get(0).asInt()).isEqualTo(tomorrow);
+        assertThat(Instant.parse(plan.get("rules").get(0).get("notBefore").asText())).isEqualTo(cutover.toInstant().truncatedTo(java.time.temporal.ChronoUnit.MICROS));
+        assertThat(plan.get("iosNotifications").size()).isEqualTo(1);
+        assertThat(plan.get("iosNotifications").get(0).get("localDate").asText()).isEqualTo(today.plusDays(1).toString());
+        jdbc.update("delete from schedule_days where schedule_id=?", schedule);
+        assertThat(call("GET", "/api/reminder-plan", null, patient, 200).get("rules").size()).isZero();
+        jdbc.update("update medication_schedules set frequency='as_needed' where id=?", schedule);
+        assertThat(call("GET", "/api/reminder-plan", null, patient, 200).get("rules").size()).isZero();
+    }
+
+    @Test
+    void reminderPlanCarriesConfirmedDateDismissalsWithoutCancellingLaterRepeats() throws Exception {
+        UUID occurrence = due(10);
+        call("POST", "/api/dose-occurrences/" + occurrence + "/confirm", Map.of("eventId", UUID.randomUUID(), "status", "skipped"), patient, 200);
+        JsonNode plan = call("GET", "/api/reminder-plan", null, patient, 200);
+        assertThat(plan.get("dismissals").size()).isEqualTo(1);
+        assertThat(plan.get("dismissals").get(0).get("scheduleId").asText()).isEqualTo(schedule.toString());
+        assertThat(plan.get("rules").size()).isEqualTo(1);
+        assertThat(plan.get("iosRepeats").size()).isEqualTo(1);
+    }
+
     private int count() {
         return jdbc.queryForObject(
                 "select count(*) from dose_occurrences where schedule_id = ?",

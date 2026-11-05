@@ -17,8 +17,13 @@ public class Prescription {
 
     @Id @UuidGenerator private UUID id;
 
-    @Column(name = "doctor_id", nullable = false)
+    @Column(name = "doctor_id")
     private UUID doctorId;
+
+    @Column(name = "source", nullable = false)
+    private String source = "doctor";
+
+    public String getSource() { return source; }
 
     @Column(name = "patient_id", nullable = false)
     private UUID patientId;

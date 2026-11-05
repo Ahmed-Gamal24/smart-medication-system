@@ -1,7 +1,15 @@
-# Smart Medication
+# دواك — Dawak
+
+<img src="mobile/assets/dawak-icon.png" width="96" alt="دواك — Dawak" />
+
+أدويتك ومتابعتك في مكان واحد. Your medicines and care, in one place.
 
 Spring Boot / Java 21 API, PostgreSQL schema migrations, and a React Native / Expo
 mobile app for patients, caregivers and approved clinicians.
+
+Owner dashboard: open `/admin/` on the API server. It includes doctor approvals,
+account administration, device credentials, audit history and operating indicators.
+See [administrator setup and private deployment](docs/administration_dashboard.md).
 
 ## Run locally
 
@@ -16,15 +24,15 @@ Compose starts separate application, PostgreSQL 14.24 and Mailpit containers. Th
 uses Flyway to create the verified baseline schema and apply upgrades before Hibernate
 validates the Java mappings. New databases start without application records.
 
-| Service | Local address |
-| --- | --- |
-| API | http://localhost:8080 |
-| Swagger | http://localhost:8080/swagger-ui/index.html |
-| Captured development emails | http://localhost:8025 |
-| Database | 127.0.0.1:5433 |
-| Readiness / liveness | http://localhost:8080/readyz and /livez |
+| Service                     | Local address                               |
+| --------------------------- | ------------------------------------------- |
+| API                         | http://localhost:8080                       |
+| Swagger                     | http://localhost:8080/swagger-ui/index.html |
+| Captured development emails | http://localhost:8025                       |
+| Database                    | 127.0.0.1:5433                              |
+| Readiness / liveness        | http://localhost:8080/readyz and /livez     |
 
-Register a patient/caregiver, then open the verification email in Mailpit. No real
+Register a patient, caregiver or pending doctor, then open the verification email in Mailpit. No real
 email provider is used by local Compose. Clinicians use dedicated verified accounts
 and an operator-reviewed application; clinical access also requires patient consent.
 See [authentication](docs/auth_frontend_guide.md) and [access rules](docs/security_access.md).
@@ -41,6 +49,9 @@ docker compose down
 
 The named database volume survives `down`. For an intentionally disposable local
 installation only, `docker compose down --volumes` deletes its database permanently.
+
+The redesigned first mobile version is implemented in `mobile/`; `product-design/` is
+the separate interactive reference. See [version 0.2.1 and installation](docs/mobile_first_version.md).
 
 ## Mobile development
 

@@ -2,6 +2,29 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const { resolveBuild } = createRequire(import.meta.url)('../config/build.cjs');
+const { isPreviewInput } = createRequire(import.meta.url)('../config/preview-files.cjs');
+
+test('native build snapshots ignore generated local-module caches but retain actual reminder sources', () => {
+  for (const path of [
+    'modules/medication-reminders/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock',
+    'modules/medication-reminders/android/build/intermediates/merged_manifest/release/AndroidManifest.xml',
+    'modules/medication-reminders/android/.cxx/Release/build.ninja',
+    'modules\\medication-reminders\\android\\.gradle\\cache.properties',
+    '.env.local',
+    '.preview-signing/debug.keystore',
+    'android/app/build.gradle',
+  ])
+    assert.equal(isPreviewInput(path), false, path);
+  for (const path of [
+    'modules/medication-reminders/android/build.gradle',
+    'modules/medication-reminders/android/src/main/AndroidManifest.xml',
+    'modules/medication-reminders/android/src/main/java/dev/smart/medication/reminders/ReminderEngine.java',
+    'src/core/time.ts',
+    'app.config.js',
+    'config/preview-files.cjs',
+  ])
+    assert.equal(isPreviewInput(path), true, path);
+});
 const production = {
   APP_VARIANT: 'production',
   EXPO_PUBLIC_API_URL: 'https://api.example.com',
@@ -53,4 +76,16 @@ test('staging previews retain HTTPS and cannot replace the production package', 
   assert.throws(() =>
     resolveBuild({ APP_VARIANT: 'preview', EXPO_PUBLIC_API_URL: 'http://10.0.0.1:8080' }),
   );
+});
+
+const { withReminderDesugaring } = createRequire(import.meta.url)(
+  '../plugins/withMedicationReminders.cjs',
+);
+test('native reminder builds retain Android 7 support and regenerate desugaring exactly once', () => {
+  const original = 'android { defaultConfig { minSdkVersion 24 } }';
+  const configured = withReminderDesugaring(original);
+  assert.ok(configured.includes('minSdkVersion 24'));
+  assert.ok(configured.includes('coreLibraryDesugaringEnabled true'));
+  assert.ok(configured.includes('com.android.tools:desugar_jdk_libs:2.1.5'));
+  assert.equal(withReminderDesugaring(configured), configured);
 });

@@ -158,7 +158,7 @@ public class AccountActions {
                 user.getId(),
                 "security_notice",
                 oldEmail,
-                "Your Smart Medication email changed",
+                "Your Dawak email changed",
                 "Your account email changed and all sessions were signed out. If you did not make"
                         + " this change, contact support immediately.");
     }
@@ -184,7 +184,7 @@ public class AccountActions {
                 user.getId(),
                 "security_notice",
                 user.getEmail(),
-                "Your Smart Medication password changed",
+                "Your Dawak password changed",
                 "Your password was reset and all sessions were signed out. If you did not make this"
                         + " change, contact support immediately.");
     }
@@ -259,12 +259,12 @@ public class AccountActions {
                         + user.getPreferredLanguage();
         String subject =
                 deletion
-                        ? "Confirm deletion of your Smart Medication account"
+                        ? "Confirm deletion of your Dawak account"
                         : verify
-                                ? "Verify your Smart Medication email"
+                                ? "Verify your Dawak email"
                                 : changeEmail
-                                        ? "Confirm your Smart Medication email change"
-                                        : "Reset your Smart Medication password";
+                                        ? "Confirm your Dawak email change"
+                                        : "Reset your Dawak password";
         String body =
                 deletion
                         ? "You requested account deletion. Review the removal details and confirm"
