@@ -1,6 +1,6 @@
 # Continuing medication reminders
 
-Implementation revision: 20 October 2026. This changes the API-connected React Native
+Implementation revision: 6 November 2026. This changes the API-connected React Native
 application; `product-design/` remains a separate visual reference.
 
 The previous implementation scheduled individual pending occurrences within 24 hours
@@ -16,7 +16,7 @@ and caregivers cannot install another patient's local reminder plan.
 The response contains:
 
 - `patientId`, patient IANA `timezone`, and `generatedAt`.
-- The complete active timed `rules`: schedule ID, time, frequency, ISO weekdays,
+- The complete patient-selected active timed `rules`: schedule ID, time, frequency, ISO weekdays,
   start date, inclusive effective end date, and the earliest permitted instant.
 - `dismissals` for recently accepted taken/late/skipped dates, preserving later repeats.
 - An iOS projection: `iosNotifications`, `iosRepeats`, and `iosRequiresPush`.
@@ -27,7 +27,7 @@ plans do not become expected reminders. Planning-adoption and timezone-change
 cutovers match the canonical dose planner. No historical occurrences are generated
 by reading this endpoint. A snapshot over 512 timed rules fails explicitly instead
 of returning an incomplete page. The read uses one repeatable-read transaction.
-No schema migration is required.
+Flyway V15 stores patient selection and its start instant on each prescription. Doctor-created prescriptions start unselected; personal plans are explicitly selected by their patient creator. See [patient prescription choices](patient_sharing_and_prescriptions.md).
 
 ## Android
 
@@ -40,10 +40,10 @@ After opt-in, notification permission and Alarms & reminders access:
 
 1. Save the minimal rule snapshot atomically in app-private, non-backed-up storage.
    It contains no medicine names, diagnoses, authentication tokens or API credentials.
-2. Compute the next eligible instant for every rule and arm **one** exact idle-capable
-   alarm for the earliest instant. This avoids scheduling hundreds of future alarms.
+2. Compute the next eligible instant for every rule and arm **one** exact
+   alarm-clock event for the earliest instant. This avoids scheduling hundreds of future alarms.
 3. At delivery, the native receiver marks the local date handled, schedules the next
-   alarm and posts generic private notification content. It needs no JavaScript
+   alarm and starts a foreground alarm-audio service. It needs no JavaScript
    process, daily reopening or network connection to continue the saved plan.
 4. Restore the next alarm on boot after unlock, package replacement, clock/timezone
    changes, and granting exact-alarm access. The patient's saved timezone remains
@@ -54,6 +54,17 @@ After opt-in, notification permission and Alarms & reminders access:
 6. A dose dismissal suppresses its schedule/date only. It never removes tomorrow's
    repeat. Replacing a changed plan invalidates old alarm generations. Logout,
    disabling or binding another account removes the saved plan and notifications.
+
+Version 0.4.0 loops the phone's alarm sound with vibration for up to two minutes.
+Full-screen private Stop / Snooze / Open Dawak controls are used when allowed by the
+OS. Android 14+ has a separate full-screen access setting; activation opens it when
+needed and Settings reports its status. Without that access, notification controls
+remain available while audio rings. Five-minute snoozes persist separately, never
+change the canonical schedule and expire beyond one hour from the original dose.
+Clearing reminders also cancels the snooze and stops active playback. A ten-second
+Settings test uses no clinical dose and cannot replace an already ringing/snoozed alarm.
+Neither stopping nor snoozing confirms ingestion. Sound level and Do Not Disturb
+remain controlled by the phone; no overlay permission or forced volume change is used.
 
 A late alarm more than 60 minutes old is not presented as a current reminder. This
 is notification staleness handling, not guidance on when a medicine may be taken.
@@ -101,8 +112,8 @@ cannot discover a remote stop, account deletion or changed prescription. Notific
 therefore remain generic and open the current authenticated treatment view.
 
 Android force-stop, a powered-off device, revoked permissions/channels, OS/OEM battery
-policies and notification delays remain platform constraints. These notifications are
-not a looping alarm clock, emergency service or substitute for prescribed instructions.
+policies and notification delays remain platform constraints. Android now uses bounded ringing alarms; iPhone still uses notifications. Neither
+path is an emergency service or substitute for prescribed instructions.
 
 ## Verification and remaining acceptance
 
@@ -130,7 +141,7 @@ docker compose -f compose.test.yaml up -d --wait
 ./mvnw -Dtest=DoseOccurrenceIntegrationTest test
 ```
 
-The verified local Android ARM64 test package is
+The current universal Android test package (arm64-v8a and x86_64) is
 `mobile/artifacts/smart-medication-local-preview.apk`. It embeds the current mobile
 source and uses the existing preview signing certificate. Its API origin is
 `http://127.0.0.1:8080` for explicit USB-forwarded development testing, not a public
@@ -144,8 +155,9 @@ adb install -r mobile/artifacts/smart-medication-local-preview.apk
 
 Open My space → Settings → Reminders and alerts → Enable reminders, allow notifications and (Android 12+) Alarms &
 reminders access. No daily reopening is required for the saved Android schedule.
-Build a separate x86_64 preview for an x86_64 emulator. The APK is a test build,
-not a signed store release. See `docs/mobile_preview.md` for other API/build modes.
+The same APK supports a matching ARM64 phone or x86_64 emulator. The APK is a test
+build, not a signed store release. See `docs/mobile_preview.md` for other API/build
+modes and [0.4.0 verification](doctor_workspace_and_alarms.md) for its exact hash.
 
 Before release, record the exact APK/hash and test: notification and exact-alarm
 permission denial/grant/revocation; multiple days without opening; normal process

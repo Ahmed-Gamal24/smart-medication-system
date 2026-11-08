@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
-import React, { useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Alert, AppState, Linking, Platform, View } from 'react-native';
 import { ApiError, UserFacingError } from '../core/client';
 import { useApp } from '../AppContext';
 import {
@@ -17,7 +17,12 @@ import {
 import { useResource } from '../components/useResource';
 import { enablePush, pushBuildConfigured } from '../platform/push';
 import { privateStorage } from '../platform/storage';
-import { clearReminders } from '../platform/reminders';
+import {
+  clearReminders,
+  medicationAlarmStatus,
+  openMedicationAlarmSettings,
+  testMedicationAlarm,
+} from '../platform/reminders';
 import type { Navigate } from '../core/navigation';
 import type { PatientProfile } from '../core/types';
 
@@ -25,6 +30,7 @@ type ActiveSession = { id: string; createdAt: string; expiresAt: string };
 export function AccountScreen({ navigate }: { navigate: Navigate }) {
   const w = useWords();
   const [section, setSection] = useState<'main' | 'reminders' | 'security' | 'sessions'>('main');
+  const [alarm, setAlarm] = useState<Awaited<ReturnType<typeof medicationAlarmStatus>>>(null);
   const {
       api,
       session,
@@ -38,6 +44,27 @@ export function AccountScreen({ navigate }: { navigate: Navigate }) {
       reminderProblem,
     } = useApp(),
     { busy, run } = useAction();
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      if (section !== 'reminders' || session?.role !== 'patient') return;
+      medicationAlarmStatus()
+        .then((status) => {
+          if (active) setAlarm(status);
+        })
+        .catch(() => {
+          if (active) setAlarm(null);
+        });
+    };
+    refresh();
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    return () => {
+      active = false;
+      listener.remove();
+    };
+  }, [section, session?.userId, reminderStatus]);
   const [password, setPassword] = useState(''),
     [nextPassword, setNextPassword] = useState(''),
     [repeat, setRepeat] = useState(''),
@@ -133,6 +160,17 @@ export function AccountScreen({ navigate }: { navigate: Navigate }) {
           <Card>
             <Copy>{t('reminders')}</Copy>
             <Copy muted>{t('remindersAutomatic')}</Copy>
+            <Copy muted>
+              {Platform.OS === 'android'
+                ? w(
+                    'Medication alarms ring repeatedly for up to 2 minutes, with Stop and a 5-minute Snooze. Alarm volume and Do Not Disturb follow your phone settings. Stopping an alarm does not record a dose.',
+                    'منبّه الدواء بيرن بشكل متكرر لمدة تصل لدقيقتين، مع إيقاف وغفوة ٥ دقائق. مستوى صوت المنبّه وعدم الإزعاج حسب إعدادات هاتفك. إيقافه لا يسجّل تناول الجرعة.',
+                  )
+                : w(
+                    'On iPhone this version uses notification reminders, not a ringing alarm screen.',
+                    'على iPhone النسخة دي تستخدم إشعارات تذكير، وليست شاشة منبّه برنين متكرر.',
+                  )}
+            </Copy>
             {reminderStatus && (
               <Copy>
                 {t(
@@ -147,17 +185,49 @@ export function AccountScreen({ navigate }: { navigate: Navigate }) {
               </Copy>
             )}
             {reminderProblem && <Copy>{t(reminderProblem)}</Copy>}
+            {Platform.OS === 'android' && alarm?.alarm && (
+              <>
+                <Copy muted>
+                  {alarm.fullScreen
+                    ? w('Lock-screen alarm access is allowed.', 'عرض المنبّه على شاشة القفل مسموح.')
+                    : w(
+                        'Allow full-screen alarms to show alarm controls when the phone is locked. Without this access, use the notification controls while the alarm rings.',
+                        'اسمح بعرض المنبّه على شاشة القفل. بدون الإذن، تحكّم في الرنين من الإشعار.',
+                      )}
+                </Copy>
+                <Button
+                  secondary
+                  title={w('Alarm display settings', 'إعدادات ظهور المنبّه')}
+                  onPress={() => run(openMedicationAlarmSettings)}
+                  disabled={busy}
+                />
+                <Button
+                  secondary
+                  title={w('Test alarm · 10 seconds', 'تجربة المنبّه · ١٠ ثوانٍ')}
+                  onPress={() => run(testMedicationAlarm)}
+                  disabled={busy || reminderStatus !== 'local'}
+                />
+              </>
+            )}
             <Button
               secondary
               title={t('enableReminders')}
-              onPress={() => run(() => setReminders(true))}
+              onPress={() =>
+                run(async () => {
+                  await setReminders(true);
+                })
+              }
               disabled={busy || !profileReady || !(user?.emailVerified ?? session.emailVerified)}
             />
             {reminderStatus !== 'off' && (
               <Button
                 secondary
                 title={t('disableReminders')}
-                onPress={() => run(() => setReminders(false))}
+                onPress={() =>
+                  run(async () => {
+                    await setReminders(false);
+                  })
+                }
                 disabled={busy}
               />
             )}

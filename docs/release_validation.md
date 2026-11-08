@@ -53,3 +53,11 @@ Every failure needs a reproducible issue, expected/actual result and a regressio
 where practical. Keep clinical details, session tokens, pairing secrets and signing keys
 out of screenshots, issues and logs. An unresolved acceptance failure or documented
 dependency finding must be assessed before public launch.
+
+Android alarm acceptance (0.4.0): verify alarm-stream looping audio/vibration, stop and
+five-minute snooze, locked/unlocked screen behavior with full-screen access allowed
+and denied, high-importance channel denial, two-minute timeout, ten-second test,
+normal process death, reboot restoration, concurrent due medicines, rule removal,
+confirmed-dose suppression, disable/logout/account switch, stale action tokens,
+no accidental dose confirmation, no clinical lock-screen text, and user volume/DND.
+iPhone must continue to label its notification-only capability accurately.

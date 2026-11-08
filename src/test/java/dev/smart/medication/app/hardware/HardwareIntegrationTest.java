@@ -280,7 +280,7 @@ class HardwareIntegrationTest {
                 occurrence = UUID.randomUUID();
         OffsetDateTime due = OffsetDateTime.now(java.time.ZoneOffset.UTC).minusMinutes(10);
         jdbc.update(
-                "insert into prescriptions(id,doctor_id,patient_id,start_date) values(?,?,?,?)",
+                "insert into prescriptions(id,doctor_id,patient_id,start_date,reminders_enabled) values(?,?,?,?,true)",
                 prescription,
                 doctor,
                 id(patient),

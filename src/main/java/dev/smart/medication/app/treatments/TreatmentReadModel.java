@@ -34,6 +34,7 @@ public class TreatmentReadModel {
             String patientName,
             UUID doctorId,
             String doctorName,
+            String doctorSpecialty,
             String diagnosis,
             String notes,
             LocalDate startDate,
@@ -42,6 +43,7 @@ public class TreatmentReadModel {
             String source,
             String reportedPrescriber,
             UUID replacesId,
+            boolean remindersEnabled,
             List<Drug> medications) {}
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -88,9 +90,10 @@ public class TreatmentReadModel {
         if (selectedId != null) { where += " and p.id=:id"; args.put("id", selectedId); args.put("offset", 0); }
         var parents =
                 jdbc.queryForList(
-                        "select p.*,u.full_name patient_name,d.full_name doctor_name from"
+                        "select p.*,u.full_name patient_name,d.full_name doctor_name,dp.specialty doctor_specialty from"
                             + " prescriptions p join users u on u.id=p.patient_id left join users d on"
-                            + " d.id=p.doctor_id where p.patient_id in(:patients)"
+                            + " d.id=p.doctor_id left join doctor_profiles dp on dp.user_id=p.doctor_id"
+                            + " where p.patient_id in(:patients)"
                                 + where
                                 + " order by p.created_at desc,p.id limit :limit offset :offset",
                         args);
@@ -196,6 +199,7 @@ public class TreatmentReadModel {
                             (String) parent.get("patient_name"),
                             (UUID) parent.get("doctor_id"),
                             (String) parent.get("doctor_name"),
+                            (String) parent.get("doctor_specialty"),
                             (String) parent.get("diagnosis"),
                             (String) parent.get("notes"),
                             start,
@@ -204,6 +208,7 @@ public class TreatmentReadModel {
                             (String) parent.get("source"),
                             (String) parent.get("reported_prescriber"),
                             (UUID) parent.get("replaces_id"),
+                            Boolean.TRUE.equals(parent.get("reminders_enabled")),
                             children));
         }
         return result;

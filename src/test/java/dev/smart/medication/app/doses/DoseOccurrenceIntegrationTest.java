@@ -50,7 +50,7 @@ class DoseOccurrenceIntegrationTest {
         medication = UUID.randomUUID();
         schedule = UUID.randomUUID();
         jdbc.update(
-                "insert into prescriptions(id,doctor_id,patient_id,start_date) values (?,?,?,?)",
+                "insert into prescriptions(id,doctor_id,patient_id,start_date,reminders_enabled) values (?,?,?,?,true)",
                 prescription,
                 doctor,
                 id(patient),
@@ -580,6 +580,68 @@ class DoseOccurrenceIntegrationTest {
                 "select count(*) from dose_occurrences where schedule_id = ?",
                 Integer.class,
                 schedule);
+    }
+
+    @Test
+    void patientMustChooseDoctorPrescriptionBeforeAnyRemindersArePlanned() throws Exception {
+        jdbc.update("update prescriptions set reminders_enabled=default where id=?", prescription);
+        planner.plan(id(patient), today.minusDays(3), today.plusDays(3));
+        assertThat(count()).isZero();
+        assertThat(call("GET", "/api/reminder-plan", null, patient, 200).get("rules")).isEmpty();
+        assertThat(call("GET", "/api/treatments/" + prescription, null, patient, 200)
+                .get("remindersEnabled").asBoolean()).isFalse();
+        String path = "/api/treatments/" + prescription + "/reminders";
+        JsonNode selected = call("PUT", path, Map.of("enabled", true), patient, 200);
+        assertThat(selected.get("enabled").asBoolean()).isTrue();
+        int firstCount = count();
+        assertThat(firstCount).isPositive();
+        assertThat(jdbc.queryForObject("select count(*) from dose_occurrences where prescription_id=? and scheduled_at < (select reminders_enabled_at from prescriptions where id=?)", Integer.class, prescription, prescription)).isZero();
+        JsonNode repeated = call("PUT", path, Map.of("enabled", true), patient, 200);
+        assertThat(repeated.get("enabledAt")).isEqualTo(selected.get("enabledAt"));
+        assertThat(count()).isEqualTo(firstCount);
+        assertThat(call("GET", "/api/reminder-plan", null, patient, 200).get("rules")).hasSize(1);
+        assertThat(jdbc.queryForObject("select count(*) from prescriptions where patient_id=?", Integer.class, id(patient))).isEqualTo(1);
+    }
+
+    @Test
+    void onlyVerifiedOwnerCanChooseRemindersAndInvalidCoursesAreRejected() throws Exception {
+        jdbc.update("update prescriptions set reminders_enabled=false where id=?", prescription);
+        String path = "/api/treatments/" + prescription + "/reminders";
+        call("PUT", path, Map.of("enabled", true), null, 401);
+        call("PUT", path, Map.of("enabled", true), other, 404);
+        call("PUT", path, Map.of("enabled", true), register("caregiver"), 403);
+        call("PUT", path, Map.of("enabled", true), register("doctor"), 403);
+        call("PUT", path, Map.of(), patient, 400);
+        jdbc.update("update users set email_verified=false where id=?", id(patient));
+        call("PUT", path, Map.of("enabled", true), patient, 403);
+        jdbc.update("update users set email_verified=true where id=?", id(patient));
+        jdbc.update("update prescriptions set end_date=? where id=?", today.minusDays(1), prescription);
+        call("PUT", path, Map.of("enabled", true), patient, 409);
+        jdbc.update("update prescriptions set end_date=null where id=?", prescription);
+        jdbc.update("update medication_schedules set frequency='as_needed' where id=?", schedule);
+        call("PUT", path, Map.of("enabled", true), patient, 409);
+        jdbc.update("update medication_schedules set frequency='daily' where id=?", schedule);
+        jdbc.update("update medications set is_active=false where id=?", medication);
+        call("PUT", path, Map.of("enabled", true), patient, 409);
+    }
+
+    @Test
+    void stoppingPrescriptionRemindersCancelsPendingWorkAndKeepsClinicalHistory() throws Exception {
+        UUID past = due(10);
+        lifecycle.processPatient(id(patient));
+        planner.plan(id(patient), today.plusDays(1), today.plusDays(3));
+        String path = "/api/treatments/" + prescription + "/reminders";
+        call("PUT", path, Map.of("enabled", false), patient, 200);
+        call("PUT", path, Map.of("enabled", false), patient, 200);
+        assertThat(jdbc.queryForObject("select status from dose_occurrences where id=?", String.class, past)).isEqualTo("cancelled");
+        assertThat(jdbc.queryForObject("select count(*) from dose_occurrences where prescription_id=? and status='pending'", Integer.class, prescription)).isZero();
+        lifecycle.processPatient(id(patient));
+        assertThat(jdbc.queryForObject("select count(*) from dose_records where patient_id=?", Integer.class, id(patient))).isZero();
+        assertThat(call("GET", "/api/reminder-plan", null, patient, 200).get("rules")).isEmpty();
+        call("GET", "/api/treatments/" + prescription, null, patient, 200);
+        call("PUT", path, Map.of("enabled", true), patient, 200);
+        assertThat(jdbc.queryForObject("select status from dose_occurrences where id=?", String.class, past)).isEqualTo("cancelled");
+        assertThat(jdbc.queryForObject("select count(*) from medications where prescription_id=?", Integer.class, prescription)).isEqualTo(1);
     }
 
     private UUID due(int minutes) {

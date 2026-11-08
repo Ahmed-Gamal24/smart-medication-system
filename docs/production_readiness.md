@@ -4,6 +4,96 @@ This document tracks the implementation toward a tested backend, React Native ap
 and distributable release. Work continues through the stages below. A successful
 build alone does not mean that a live service or app-store submission is ready.
 
+## Patient-focused doctor workspace and Android medication alarms — 2026-11-08 (Cairo)
+
+Mobile 0.4.0 removes the doctor's global Prescriptions tab. Prescriptions remain in
+an accepted patient's Treatment record and the doctor can prescribe from that fixed
+patient context. Patient My medicines / My prescriptions navigation is unchanged.
+Treatment cards and full records read `doctorSpecialty` from the prescribing doctor's
+current profile; missing specialties are labeled, never inferred from a diagnosis.
+This is current profile information, not a reconstructed historical credential.
+
+Doctor patient search uses server-side `q` and `status=accepted` filtering before
+limit/offset. Names from pending, rejected, revoked or other doctors' relationships
+cannot be discovered through search. Pending requests have an independent page.
+The shared patient/doctor/caregiver dose report starts with plain-language totals and
+four labeled counts, followed by medicine/course summaries. Recording gaps sort first;
+only opening details fetches the day's occurrences. Complete SQL counts, source
+prescriptions, original statuses and the partial-detail warning remain intact.
+
+Android medication alarms use the alarm audio stream with looping sound/vibration
+for up to two minutes, private lock-screen controls when the OS allows full-screen
+intents, Stop, five-minute Snooze and Open Dawak. Stop/snooze never confirm ingestion.
+Snoozes are bounded to one hour from the original scheduled instant and do not change
+future recurrence. Successful schedule replacement reconciles removed/confirmed rules;
+logout/account changes/disable clear playback and snoozes. Exact alarm, notification
+and optional full-screen permissions remain user-controlled; alarm volume and Do Not
+Disturb are respected. Settings includes a ten-second test. This requires a new native
+APK; Expo Go and an older APK do not gain the service from JavaScript changes.
+
+iPhone retains the existing notification scheduler with explicit UI explaining that
+it is not a looping alarm. AlarmKit support is not implemented or claimed here.
+Physical Android/OEM audio and accessibility checks, iPhone native testing and public
+release acceptance remain required. Verification evidence for this increment is in
+[doctor workspace and alarm changes](doctor_workspace_and_alarms.md).
+
+## Patient QR and prescription choices — 2026-11-06 (Cairo)
+
+Mobile 0.3.0 adds patient QR sharing with doctor/caregiver scanning and a manual fallback.
+Scanning prepares a request; accepted patient consent remains the access boundary.
+Patient medicines and prescriptions have separate labeled views. Each own prescription's
+vertical menu selects or stops its reminders, or shares a device-rendered Arabic/English
+PDF through the OS chooser. Personal plans remain explicit patient-created reminders;
+a doctor's new prescription has no reminders until the patient chooses it.
+
+Flyway V15 persists that choice and its start instant. Planner, recurring device plans,
+lifecycle alerts and push eligibility enforce it, including later caregiver alerts.
+Completed clinical/dose history is retained, selection is idempotent, and enabling a
+course never backfills historical misses. See [rollout, privacy and API details](patient_sharing_and_prescriptions.md).
+
+Verification so far: **152 Java tests** passed against fresh disposable PostgreSQL 14,
+**52 mobile tests**, TypeScript checks and **743 native recurrence assertions** passed.
+The actual mobile HTTP verification/review/consent/prescription/offline-confirmation
+journey passed against a separate disposable Docker database, now explicitly checking
+that doctor prescriptions start without reminders. Thirty React Native browser snapshots
+passed without runtime exceptions or page-width overflow. An independent decoder read
+the rendered patient QR; a fictional Arabic prescription PDF was rendered and visually
+reviewed. The iOS JS export and runtime dependency reachability check passed. This is
+not an iOS native/device verification or permission/delivery claim.
+
+The rebuilt local Docker app is healthy on port 8080 with migration V15. A private
+pre-migration backup was retained; user, prescription, medication and dose-record counts
+were preserved. Existing doctor courses need the patient's explicit choice, and old
+device snapshots must refresh online. Final APK/device evidence follows below; earlier preview evidence in this file
+describes previous versions.
+
+### Android 0.3.0 artifact
+
+The final universal local APK is `mobile/artifacts/smart-medication-local-preview.apk`
+(59,618,234 bytes), SHA-256
+`19d757f224b1ce9cbf1ebcf06fafce318a95f89dd49f3dcc9b4582e7c08f4d4f`.
+It retains `dev.smartmedication.localpreview`, both arm64-v8a/x86_64, and the previous
+preview signing certificate, so installation can replace the earlier app. Signature,
+manifest/native policy and ZIP checks passed; all **44 packaged native libraries**
+passed 16 KB ELF LOAD/RELRO checks bound to this APK's hash. Its actual Android source
+map passed the **1,109-source** dependency reachability check; the final iOS export
+passed the corresponding **1,100-source** check.
+
+Native Android QA used a separate AVD, API and PostgreSQL database with fictional
+accounts. Patient QR rendering decoded correctly; camera preview opened; the manual
+request fallback created one pending relation and access remained denied before
+acceptance. Prescription selection and opt-out persisted on the API and updated the
+recurrence snapshot without removing the prescription. A local test receiving app
+read the actual shared PDF; no document was uploaded to an outside account. The first
+native PDF review caught tight bilingual metadata spacing, which was corrected along
+with explicit record status before the final build. The final APK was then installed
+as an update on that AVD; its 53,525-byte shared PDF opened successfully in the local
+receiver, passed PDF text/status checks and was visually reviewed. Notification/exact-alarm/camera
+permissions were pregranted for this controlled QA, so it does not verify OS permission
+consent on a real phone. Optical camera scanning still needs a physical-device check:
+the emulator's new 3D scene did not show its custom QR poster. iOS native installation,
+printing/sharing and actual phone delivery remain release-validation work.
+
 ## Owner administration dashboard — 2026-11-05 (Cairo)
 
 The Java application serves an Arabic RTL owner dashboard at `/admin/`, using the

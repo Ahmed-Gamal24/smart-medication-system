@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useApp } from '../AppContext';
 import {
@@ -21,10 +21,21 @@ export function PatientsScreen({ navigate }: { navigate: Navigate }) {
   const { session, t } = useApp(),
     w = useWords();
   const [query, setQuery] = useState('');
+  const [search, setSearch] = useState('');
   const doctor = session?.role === 'doctor';
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
   const relations = usePage<ClinicalRelation | CaregiverRelation>(
-    doctor ? '/api/doctor-patient-relations' : '/caregivers',
+    doctor
+      ? '/api/doctor-patient-relations?status=accepted&q=' + encodeURIComponent(search)
+      : '/caregivers',
   );
+  const pending = usePage<ClinicalRelation>(
+    doctor ? '/api/doctor-patient-relations?status=pending' : null,
+  );
+  const searching = doctor && query.trim() !== search;
   const accepted = relations.data?.filter((item) => item.status === 'accepted') ?? [];
   const name = (item: ClinicalRelation | CaregiverRelation) =>
     item.patientName || w('Shared patient', 'مريض مشارك');
@@ -39,33 +50,44 @@ export function PatientsScreen({ navigate }: { navigate: Navigate }) {
           'افتح ملف المريض لعرض أدويته وسجله العلاجي.',
         )}
       </Copy>
-      <Field
-        label={w('Find a patient on this page', 'ابحث عن مريض في الصفحة')}
-        value={query}
-        onChangeText={setQuery}
-      />
+      {(doctor || accepted.length > 4 || !!query) && (
+        <Field
+          label={
+            doctor
+              ? w('Search all my patients by name', 'ابحث باسم المريض')
+              : w('Find a patient on this page', 'ابحث عن مريض في الصفحة')
+          }
+          value={query}
+          onChangeText={setQuery}
+          maxLength={120}
+        />
+      )}
+      {!!query && (
+        <Button quiet title={w('Clear search', 'مسح البحث')} onPress={() => setQuery('')} />
+      )}
       <Button
         icon="plus"
         title={w('Add a patient', 'إضافة مريض')}
         onPress={() => navigate('request')}
       />
-      {relations.loading && <Busy />}
+      {(relations.loading || searching) && <Busy />}
       {!!relations.error && (
         <Empty title={t('connection')} action={t('tryAgain')} onPress={relations.reload} />
       )}
-      {relations.data && accepted.length === 0 && (
+      {!searching && relations.data && accepted.length === 0 && !(doctor && search) && (
         <Empty
           title={w('No shared patients yet', 'لا يوجد مرضى مشاركون بعد')}
           body={w(
-            'Send a request using the patient’s shared ID. Their approval is required.',
-            'أرسل طلبًا باستخدام معرّف المريض. لازم المريض يوافق قبل عرض بياناته.',
+            'Scan the patient’s QR to send a request. Their approval is required.',
+            'امسح رمز المريض لإرسال طلب. لازم المريض يوافق قبل عرض بياناته.',
           )}
         />
       )}
       <View style={{ borderRadius: 22, overflow: 'hidden' }}>
-        {accepted
-          .filter((item) =>
-            name(item).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+        {(!searching ? accepted : [])
+          .filter(
+            (item) =>
+              doctor || name(item).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
           )
           .map((item) => (
             <MenuRow
@@ -77,27 +99,36 @@ export function PatientsScreen({ navigate }: { navigate: Navigate }) {
             />
           ))}
       </View>
-      {query &&
-        accepted.length > 0 &&
-        !accepted.some((item) =>
-          name(item).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
-        ) && (
+      {!searching &&
+        relations.data &&
+        query &&
+        (doctor
+          ? accepted.length === 0
+          : accepted.length > 0 &&
+            !accepted.some((item) =>
+              name(item).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+            )) && (
           <Copy muted>
-            {w(
-              'No matches on this page. Try another page.',
-              'لا توجد نتائج في الصفحة. جرّب صفحة تانية.',
-            )}
+            {doctor
+              ? w(
+                  'No matching patients. Try another name.',
+                  'لا يوجد مريض بهذا الاسم. جرّب اسمًا آخر.',
+                )
+              : w(
+                  'No matches on this page. Try another page.',
+                  'لا توجد نتائج في الصفحة. جرّب صفحة تانية.',
+                )}
           </Copy>
         )}
-      {relations.data?.some((item) => item.status === 'pending') && (
+      {(doctor ? pending.data : relations.data)?.some((item) => item.status === 'pending') && (
         <>
           <Copy bold>{w('Waiting for approval', 'في انتظار الموافقة')}</Copy>
-          {relations.data
+          {(doctor ? pending.data : relations.data)!
             .filter((item) => item.status === 'pending')
             .map((item) => (
               <Card key={item.id}>
                 <Copy muted>
-                  {w('Patient ID', 'معرّف المريض')}: {id(item)}
+                  {w('Request reference', 'مرجع الطلب')}: {id(item).slice(-6).toUpperCase()}
                 </Copy>
                 <StatusBadge
                   status="pending"
@@ -110,8 +141,24 @@ export function PatientsScreen({ navigate }: { navigate: Navigate }) {
             ))}
         </>
       )}
+      {doctor && pending.loading && <Busy />}
+      {doctor && !!pending.error && (
+        <Button
+          secondary
+          title={w('Retry pending requests', 'إعادة تحميل الطلبات المنتظرة')}
+          onPress={pending.reload}
+        />
+      )}
+      {doctor && <Paging page={pending} />}
       <Paging page={relations} />
-      <Button quiet title={t('refresh')} onPress={relations.reload} />
+      <Button
+        quiet
+        title={t('refresh')}
+        onPress={() => {
+          relations.reload();
+          pending.reload();
+        }}
+      />
     </Page>
   );
 }

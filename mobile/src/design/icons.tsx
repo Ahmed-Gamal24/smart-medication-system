@@ -17,8 +17,14 @@ export type IconName =
   | 'help'
   | 'box'
   | 'shield'
-  | 'search';
+  | 'search'
+  | 'qr'
+  | 'share'
+  | 'more';
 const paths: Partial<Record<IconName, string>> = {
+  qr: 'M3 3h6v6H3Zm12 0h6v6h-6ZM3 15h6v6H3Zm12 0h2v2h-2Zm4 0h2v6h-6v-2',
+  share: 'M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7',
+  more: 'M12 4h.01M12 12h.01M12 20h.01',
   today: 'M7 3v4m10-4v4M4 10h16M8 14h3m-3 4h7',
   pill: 'm9 15 6-6M5 19a5 5 0 0 1 0-7l7-7a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7 0Z',
   person: 'M5 21v-2a7 7 0 0 1 14 0v2',
@@ -69,7 +75,15 @@ export function Icon({
       {['clock', 'help'].includes(name) && <Circle cx={12} cy={12} r={10} />}
       {name === 'settings' && <Circle cx={12} cy={12} r={5} />}
       {name === 'search' && <Circle cx={10} cy={10} r={7} />}
-      <Path d={paths[name]} />
+      {name === 'more' ? (
+        <>
+          <Circle cx={12} cy={4} r={1} />
+          <Circle cx={12} cy={12} r={1} />
+          <Circle cx={12} cy={20} r={1} />
+        </>
+      ) : (
+        <Path d={paths[name]} />
+      )}
     </Svg>
   );
 }

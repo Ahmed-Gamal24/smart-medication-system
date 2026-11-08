@@ -29,7 +29,7 @@ type Context = {
   t: (key: MessageKey) => string;
   reloadUser: () => Promise<void>;
   refreshReminders: () => Promise<void>;
-  setReminders: (enabled: boolean) => Promise<void>;
+  setReminders: (enabled: boolean) => Promise<boolean>;
   reminderStatus: 'off' | 'local' | 'remote' | 'denied' | null;
   reminderProblem: MessageKey | null;
   report: (error: unknown) => void;
@@ -139,13 +139,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
     return () => listener.remove();
   }, [api]);
-  const refreshReminders = async (ask = false) => {
+  const syncReminders = async (ask = false) => {
     const epoch = api.epoch();
     try {
       const mode = await reminderSync.sync(t('brand'), t('reminderBody'), ask);
       if (api.epoch() !== epoch || mode === 'stale') return;
       setReminderStatus(mode);
       setReminderProblem(mode === 'denied' ? 'permissionDenied' : null);
+      return mode;
     } catch (error) {
       if (api.epoch() !== epoch) return;
       setReminderProblem(error instanceof ReminderError ? error.code : 'remindersRefreshFailed');
@@ -154,9 +155,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (ask) throw error;
     }
   };
+  const refreshReminders = async () => {
+    await syncReminders();
+  };
   const setReminders = async (enabled: boolean) => {
     if (enabled) {
-      await refreshReminders(true);
+      const mode = await syncReminders(true);
+      return mode === 'local' || mode === 'remote';
     } else {
       const epoch = api.epoch();
       await reminderSync.disable();
@@ -164,6 +169,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setReminderStatus('off');
         setReminderProblem(null);
       }
+      return api.epoch() === epoch;
     }
   };
   useEffect(() => {

@@ -139,6 +139,16 @@ const created = await doctor.request('/api/treatments', 'POST', treatment);
 assert.deepEqual(await doctor.request('/api/treatments', 'POST', treatment), created);
 const treatments = await patient.request('/api/treatments?limit=20');
 assert.equal(treatments[0].medications.length, 1);
+assert.equal(treatments[0].remindersEnabled, false);
+assert.equal(
+  (await patient.request(`/api/dose-occurrences?patientId=${p.userId}&from=${date}&to=${date}`))
+    .length,
+  0,
+);
+await patient.request(`/api/treatments/${created.prescriptionId}/reminders`, 'PUT', {
+  enabled: true,
+});
+assert.equal((await patient.request(`/api/reminder-plan`)).rules.length, 1);
 const occurrences = await patient.request(
   `/api/dose-occurrences?patientId=${p.userId}&from=${date}&to=${date}`,
 );

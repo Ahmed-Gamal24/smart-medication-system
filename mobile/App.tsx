@@ -45,6 +45,7 @@ import { VisitScreen } from './src/screens/VisitScreen';
 import { VersionsScreen } from './src/screens/VersionsScreen';
 import { ProfessionalScreen } from './src/screens/ProfessionalScreen';
 import { HelpScreen } from './src/screens/HelpScreen';
+import { PatientCodeCard } from './src/components/PatientCodeCard';
 import {
   rootDestinations,
   navigationStep,
@@ -227,6 +228,13 @@ function Application() {
       break;
     case 'team':
       screen = <TeamScreen navigate={navigate} />;
+      break;
+    case 'patient-code':
+      screen = (
+        <Page>
+          <PatientCodeCard />
+        </Page>
+      );
       break;
     case 'request':
       screen = <TeamScreen navigate={navigate} requestOnly />;

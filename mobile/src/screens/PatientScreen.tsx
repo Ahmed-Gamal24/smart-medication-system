@@ -17,6 +17,7 @@ import {
   useWords,
 } from '../components/ui';
 import { Paging } from '../components/Paging';
+import { displayTime } from '../core/time';
 import { displayDate, localDate } from '../core/dates';
 import { currentMedicines, medicationEnd } from '../core/product';
 import type { Navigate, RouteParams } from '../core/navigation';
@@ -96,7 +97,9 @@ export function PatientScreen({
             <Copy muted>
               {drug.schedules
                 .map((slot) =>
-                  slot.frequency === 'as_needed' ? t('as_needed') : slot.time.slice(0, 5),
+                  slot.frequency === 'as_needed'
+                    ? t('as_needed')
+                    : displayTime(slot.time, language),
                 )
                 .join(' · ')}
             </Copy>

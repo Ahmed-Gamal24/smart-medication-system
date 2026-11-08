@@ -1082,3 +1082,8 @@ with per-medicine schedules, visits, preserved versions and readable dose report
 `product-design/` remains the separate fictional reference. The old `design/` export
 was removed. See [the implementation matrix](mobile_first_version.md) for actual
 API support, automated evidence, known limits and physical-device acceptance.
+
+
+## Accepted implementation update — 6 November 2026
+
+This update supersedes the earlier ID-only invitation and automatic prescription-reminder descriptions. Patient sharing now uses a local QR locator with an optional manual UUID fallback. Scanning prepares an access request; patient acceptance remains mandatory. My medicines has two labeled views, Medicines and Prescriptions. Each patient's own prescription exposes a vertical three-dot menu: explicitly turn medicines into reminders, stop that prescription's reminders, or share a locally rendered PDF through the operating system. Personal plans remain patient-entered reminders. Doctor-created prescriptions begin without reminders. Existing recurrence, course-end and timezone behavior applies only after selection.

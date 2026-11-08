@@ -1,12 +1,32 @@
-# First mobile version — 0.2.1
+# First mobile version — 0.4.0
 
-Implementation checkpoint, 4 November 2026 (Cairo). The live mobile application is
+Implementation checkpoint, 6 November 2026 (Cairo). The live mobile application is
 React Native/Expo in `mobile/`. Its screens implement the visual direction in
 `product-design/`; that directory remains a separate browser prototype with fictional
 data. The earlier `design/` export was removed at the owner's request.
 
 This is an internal test version. Public launch still requires the device and
 operational acceptance in [release validation](release_validation.md).
+
+## Doctor workspace, readable reports and Android alarms (0.4.0)
+
+The doctor opens prescriptions from each patient's Treatment record. Patient search
+covers all accepted relationships on the server, not only one page. Prescription
+cards include the current prescribing doctor's specialty. Reports show a period
+summary, medicine/course counts and optional daily detail. Patient medicine tabs
+are unchanged. Android reminders now ring using a bounded native alarm service,
+with Stop/Snooze and optional lock-screen presentation. iPhone retains notification
+reminders and explains that limitation. See [behavior and verification](doctor_workspace_and_alarms.md).
+
+## Prescription choices and patient QR (0.3.0)
+
+Patients show their sharing QR from Today or My space. Doctors/caregivers scan it
+from Add a patient and explicitly send a request; patient approval remains required.
+Manual UUID entry remains available. **My medicines → My prescriptions** gives each
+prescription a **⋮** menu to explicitly include it in reminders, stop its reminders,
+or share a locally rendered Arabic/English PDF. Doctor-created prescriptions start
+unselected; patient-created personal reminders start selected. See the complete
+[feature and API contract](patient_sharing_and_prescriptions.md).
 
 ## Direct doctor registration (0.2.1)
 
@@ -23,7 +43,7 @@ and patient consent. This increment does not add public/admin self-approval.
 | Role            | Main navigation                     | Working journeys                                                                                                                                                                                                                                                                       |
 | --------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Patient         | Today / My medicines / My space     | Read due/upcoming doses; record intake or a distinct skip; retain pending offline confirmations; add an existing medicine without a doctor; edit/archive a personal reminder; view instructions, treatment record, visits and saved versions; share own ID and approve/revoke access.  |
-| Approved doctor | Patients / Prescriptions / My space | Request access; open an accepted patient's workspace; read current medicines with sources, health information and earlier prescriptions; read visits and dose reports; create a complete prescription in three steps. Each medicine's instructions and dose times are edited together. |
+| Approved doctor | Patients / My space | Request access; open an accepted patient's workspace; read current medicines with sources, health information and earlier prescriptions; read visits and dose reports; create a complete prescription in three steps. Each medicine's instructions and dose times are edited together. |
 | Caregiver       | Patients / Alerts / My space        | Request a patient by shared ID and relationship; await approval; read accepted records and reports; receive separately permitted alerts when the delivery provider is configured. Treatment and dose confirmations stay read-only.                                                     |
 
 The UI uses bundled Arabic/Latin fonts, the reference cobalt palette, labeled actions,
@@ -48,6 +68,8 @@ Flyway applies these additions when the updated Java app starts:
   after aggregate/legacy child changes. Existing records receive a labeled baseline;
   changes before that migration cannot be reconstructed. Versions preserve source,
   diagnosis, instructions, dates, timezone, actor when supplied and recording time.
+- **V15:** per-prescription patient reminder selection and start instant; existing doctor
+  prescriptions become unselected without deleting clinical/dose history.
 - **V14:** caregiver relationships accept `family`, `friend` and `caregiver` from the
   mobile request form while preserving the older `nurse` and `other` values.
 

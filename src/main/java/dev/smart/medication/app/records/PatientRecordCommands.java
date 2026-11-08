@@ -93,7 +93,7 @@ public class PatientRecordCommands {
         }
         UUID id = UUID.randomUUID(), medication = UUID.randomUUID();
         jdbc.update(
-            "insert into prescriptions(id,patient_id,doctor_id,source,reported_prescriber,start_date,end_date,status,replaces_id) values(?,?,null,'personal',?,?,?,'active',?)",
+            "insert into prescriptions(id,patient_id,doctor_id,source,reported_prescriber,start_date,end_date,status,replaces_id,reminders_enabled) values(?,?,null,'personal',?,?,?,'active',?,true)",
             id, patient, trim(request.reportedPrescriber()), request.startDate(), request.endDate(),
             replaces);
         jdbc.update(

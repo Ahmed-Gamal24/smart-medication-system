@@ -1604,6 +1604,72 @@
             "description": "Verified patient token. Returns the signed-in patient only; rules, date dismissals and iOS capacity projection. No other patient selector is accepted."
           },
           "response": []
+        },
+        {
+          "name": "Patient enables prescription reminders",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/treatments/{{prescriptionId}}/reminders",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "treatments", "{{prescriptionId}}", "reminders"]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": true\n}"
+            },
+            "description": "Use the verified owning patient token. Doctor prescriptions start with reminders off. Selection is idempotent and does not duplicate medicines; completed history remains available."
+          },
+          "response": []
+        },
+        {
+          "name": "Patient stops prescription reminders",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/treatments/{{prescriptionId}}/reminders",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "treatments", "{{prescriptionId}}", "reminders"]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false\n}"
+            },
+            "description": "Use the verified owning patient token. Doctor prescriptions start with reminders off. Selection is idempotent and does not duplicate medicines; completed history remains available."
+          },
+          "response": []
         }
       ]
     },

@@ -126,3 +126,31 @@ test('history filters preserve server statuses and sort actual instants through 
     ['later', 'earlier', 'unconfirmed', 'pending'],
   );
 });
+
+test('report medicines prioritize missing confirmations without changing server counts or merging courses', async () => {
+  const { orderedReportCourses } = await import('../src/core/history.ts');
+  const counts = { taken: 5, late: 0, missed: 0, skipped: 0, pending: 2, cancelled: 1 };
+  const base = {
+    prescriptionId: 'rx',
+    medicationId: 'm',
+    drugName: 'A',
+    dosage: '1',
+    source: 'doctor' as const,
+    doctorName: 'D',
+    startDate: '2026-11-01',
+    counts,
+  };
+  const input = [
+    base,
+    { ...base, medicationId: 'late', counts: { ...counts, late: 3 } },
+    { ...base, medicationId: 'gap', counts: { ...counts, missed: 2 } },
+    { ...base, medicationId: 'skip', counts: { ...counts, skipped: 1 } },
+  ];
+  assert.deepEqual(
+    orderedReportCourses(input).map((item) => item.medicationId),
+    ['gap', 'skip', 'late', 'm'],
+  );
+  assert.equal(input[0], base);
+  assert.deepEqual(orderedReportCourses([]), []);
+  assert.equal(orderedReportCourses(input)[0].counts, input[2].counts);
+});

@@ -70,11 +70,12 @@ public class DosePlanner {
         var schedules =
                 jdbc.query(
                         """
-                        select s.*, m.prescription_id, m.drug_name, m.dosage, m.instructions, m.total_days, p.start_date, p.end_date
+                        select s.*, m.prescription_id, m.drug_name, m.dosage, m.instructions, m.total_days, p.start_date, p.end_date,
+                          greatest(s.planning_starts_at,p.reminders_enabled_at) as reminder_cutover
                         from medication_schedules s join medications m on m.id = s.medication_id
                         join prescriptions p on p.id = m.prescription_id join users u on u.id = p.patient_id
                         where p.patient_id = ? and u.is_active and u.email_verified and s.is_active and m.is_active
-                          and p.status = 'active' and s.frequency <> 'as_needed'
+                          and p.status = 'active' and p.reminders_enabled and s.frequency <> 'as_needed'
                         """,
                         (row, number) ->
                                 new Schedule(
@@ -89,7 +90,7 @@ public class DosePlanner {
                                         row.getString("drug_name"),
                                         row.getString("dosage"),
                                         row.getString("instructions"),
-                                        row.getObject("planning_starts_at", OffsetDateTime.class)),
+                                        row.getObject("reminder_cutover", OffsetDateTime.class)),
                         patient);
         // Cancel only future unconfirmed work when treatment is stopped; preserve historical
         // outcomes.
@@ -99,7 +100,7 @@ public class DosePlanner {
                   and o.scheduled_at > ? and not exists (
                     select 1 from medication_schedules s join medications m on m.id = s.medication_id
                     join prescriptions p on p.id = m.prescription_id join users u on u.id = p.patient_id
-                    where s.id = o.schedule_id and s.is_active and m.is_active and p.status = 'active'
+                    where s.id = o.schedule_id and s.is_active and m.is_active and p.status = 'active' and p.reminders_enabled
                       and u.is_active and u.email_verified and s.frequency <> 'as_needed'
                       and o.local_date >= p.start_date and (p.end_date is null or o.local_date <= p.end_date)
                       and (m.total_days is null or o.local_date < p.start_date + m.total_days)

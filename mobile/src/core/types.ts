@@ -112,8 +112,10 @@ export interface PrivateStorage {
   remove(key: string): Promise<void>;
 }
 export type Treatment = Prescription & {
+  remindersEnabled: boolean;
   patientName: string;
   doctorName: string | null;
+  doctorSpecialty?: string | null;
   source: 'doctor' | 'personal';
   reportedPrescriber?: string | null;
   replacesId?: string | null;

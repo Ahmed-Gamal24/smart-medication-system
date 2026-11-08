@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Share, Switch, View } from 'react-native';
+import { Alert, Switch, View } from 'react-native';
 import { useApp } from '../AppContext';
 import { UserFacingError } from '../core/client';
 import {
@@ -20,6 +20,8 @@ import { usePage } from '../components/usePage';
 import { Paging } from '../components/Paging';
 import type { CaregiverRelation, ClinicalRelation } from '../core/types';
 import type { Navigate } from '../core/navigation';
+import { PatientScanner } from '../components/PatientScanner';
+import { parsePatientCode } from '../core/patientCode';
 export function TeamScreen({
   requestOnly = false,
   navigate,
@@ -32,7 +34,10 @@ export function TeamScreen({
     { busy, run } = useAction();
   const [patientId, setPatient] = useState(''),
     [relationType, setRelationType] = useState('family'),
-    [sent, setSent] = useState(false);
+    [sent, setSent] = useState(false),
+    [scanning, setScanning] = useState(false),
+    [manual, setManual] = useState(false),
+    [scanned, setScanned] = useState(false);
   const clinical = usePage<ClinicalRelation>(!requestOnly ? '/api/doctor-patient-relations' : null);
   const caregivers = usePage<CaregiverRelation>(
     !requestOnly && session?.role !== 'doctor' ? '/caregivers' : null,
@@ -72,13 +77,13 @@ export function TeamScreen({
     }, status === 'revoked');
   const request = () =>
     run(async () => {
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(patientId.trim()))
-        throw new UserFacingError(t('invalidPatientId'));
+      const patient = parsePatientCode(patientId);
+      if (!patient) throw new UserFacingError(t('invalidPatientId'));
       if (session?.role === 'doctor')
-        await api.request('/api/doctor-patient-relations', 'POST', { patientId: patientId.trim() });
+        await api.request('/api/doctor-patient-relations', 'POST', { patientId: patient });
       else
         await api.request('/caregivers', 'POST', {
-          patientUserId: patientId.trim(),
+          patientUserId: patient,
           caregiverUserId: session?.userId,
           relationType,
           status: 'pending',
@@ -111,54 +116,107 @@ export function TeamScreen({
           </>
         ) : (
           <>
-            <Copy>
-              {w(
-                'Ask the patient to share their ID from My space → Doctors and family.',
-                'اطلب من المريض يشارك معرّفه من حسابي ← الأطباء والعائلة.',
-              )}
-            </Copy>
-            <Card>
-              <Field
-                label={w('Shared patient ID', 'معرّف المريض المُشارك')}
-                value={patientId}
-                onChangeText={setPatient}
-                maxLength={36}
-                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+            {scanning ? (
+              <PatientScanner
+                onScanned={(id) => {
+                  setPatient(id);
+                  setScanned(true);
+                  setScanning(false);
+                  setManual(false);
+                }}
+                onCancel={() => setScanning(false)}
               />
-              {session?.role === 'caregiver' && (
-                <>
-                  <Copy bold>{w('Your relationship', 'صلة القرابة')}</Copy>
-                  <Choices
-                    options={['family', 'friend', 'caregiver']}
-                    value={relationType}
-                    onChange={setRelationType}
-                    label={(value) =>
-                      value === 'family'
-                        ? w('Family', 'من العائلة')
-                        : value === 'friend'
-                          ? w('Friend', 'صديق')
-                          : w('Caregiver', 'مرافق')
-                    }
-                  />
-                </>
-              )}
-              <Copy muted>
-                {session?.role === 'doctor'
-                  ? w(
-                      'You can read and prescribe only after the patient approves sharing.',
-                      'تقدر تعرض السجل وتكتب روشتة بعد موافقة المريض على المشاركة.',
-                    )
-                  : w(
-                      'Access is read-only. Unconfirmed-dose alerts start off and are controlled by the patient.',
-                      'الصلاحية للقراءة فقط. تنبيهات الجرعات غير المؤكدة بتبدأ مقفولة والمريض بيتحكم فيها.',
+            ) : (
+              <>
+                <Copy muted>
+                  {w(
+                    'Scan their sharing QR. They will approve your request.',
+                    'امسح رمز المشاركة من موبايل المريض. بعدها هو يوافق على الطلب.',
+                  )}
+                </Copy>
+                {scanned && (
+                  <Notice tone="success">
+                    {w(
+                      'QR scanned. Send the request below.',
+                      'تم مسح الرمز. أرسل طلب المشاركة من الزر التالي.',
                     )}
-              </Copy>
-              <Button
-                title={w('Send access request', 'إرسال طلب المشاركة')}
-                onPress={request}
-                disabled={busy || !patientId.trim()}
-              />
-            </Card>
+                  </Notice>
+                )}
+                <Button
+                  icon="qr"
+                  title={
+                    scanned
+                      ? w('Scan another patient', 'مسح رمز مريض آخر')
+                      : w('Scan patient QR', 'مسح رمز المريض')
+                  }
+                  onPress={() => {
+                    setScanned(false);
+                    setPatient('');
+                    setScanning(true);
+                  }}
+                  disabled={busy}
+                />
+                <Button
+                  quiet
+                  title={
+                    manual
+                      ? w('Hide manual entry', 'إخفاء الإدخال اليدوي')
+                      : w('Enter an ID instead', 'إدخال المعرّف بدلًا من المسح')
+                  }
+                  expanded={manual}
+                  onPress={() => setManual(!manual)}
+                />
+              </>
+            )}
+            {!scanning && (manual || scanned) && (
+              <Card>
+                {manual && (
+                  <Field
+                    label={w('Shared patient ID', 'معرّف المريض المُشارك')}
+                    value={patientId}
+                    onChangeText={(value) => {
+                      setPatient(value);
+                      setScanned(false);
+                    }}
+                    maxLength={128}
+                    placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                  />
+                )}
+                {session?.role === 'caregiver' && (
+                  <>
+                    <Copy bold>{w('Your relationship', 'صلة القرابة')}</Copy>
+                    <Choices
+                      options={['family', 'friend', 'caregiver']}
+                      value={relationType}
+                      onChange={setRelationType}
+                      label={(value) =>
+                        value === 'family'
+                          ? w('Family', 'من العائلة')
+                          : value === 'friend'
+                            ? w('Friend', 'صديق')
+                            : w('Caregiver', 'مرافق')
+                      }
+                    />
+                  </>
+                )}
+                <Copy muted>
+                  {session?.role === 'doctor'
+                    ? w(
+                        'You can read and prescribe only after the patient approves sharing.',
+                        'تقدر تعرض السجل وتكتب روشتة بعد موافقة المريض على المشاركة.',
+                      )
+                    : w(
+                        'Access is read-only. Unconfirmed-dose alerts start off and are controlled by the patient.',
+                        'الصلاحية للقراءة فقط. تنبيهات الجرعات غير المؤكدة بتبدأ مقفولة والمريض بيتحكم فيها.',
+                      )}
+                </Copy>
+                <Button
+                  title={w('Send access request', 'إرسال طلب المشاركة')}
+                  onPress={request}
+                  disabled={busy || !patientId.trim()}
+                />
+              </Card>
+            )}
           </>
         )}
       </Page>
@@ -167,23 +225,12 @@ export function TeamScreen({
     <Page>
       <Copy heading>{w('Doctors and family', 'الأطباء والعائلة')}</Copy>
       {session?.role === 'patient' && (
-        <Card>
-          <Copy bold>{w('Share my patient ID', 'مشاركة معرّفي')}</Copy>
-          <Copy muted>{t('sharePatientBody')}</Copy>
-          <Copy selectable style={{ fontSize: 16, writingDirection: 'ltr', textAlign: 'left' }}>
-            {session.userId}
-          </Copy>
-          <Button
-            secondary
-            icon="people"
-            title={t('sharePatientId')}
-            onPress={() =>
-              run(async () => {
-                await Share.share({ message: t('sharePatientMessage') + '\n\n' + session.userId });
-              })
-            }
-          />
-        </Card>
+        <Button
+          secondary
+          icon="qr"
+          title={w('My sharing QR', 'رمز المشاركة الخاص بي')}
+          onPress={() => navigate?.('patient-code')}
+        />
       )}
       {(clinical.loading || caregivers.loading) && <Busy />}
       {!!(clinical.error || caregivers.error) && (

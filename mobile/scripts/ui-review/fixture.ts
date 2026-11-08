@@ -53,12 +53,14 @@ const treatments: any[] = [
     patientName: 'ليلى أحمد',
     doctorId: '22222222-2222-4222-8222-222222222222',
     doctorName: 'د. عمر حسن',
+    doctorSpecialty: 'قلب وأوعية دموية',
     diagnosis: 'تشخيص تجريبي · Design review',
     notes: '',
     startDate: date(-4),
     endDate: date(6),
     status: 'active',
     source: 'doctor',
+    remindersEnabled: true, // Previously selected explicitly by the fictional patient.
     medications: [
       {
         id: med1,
@@ -91,6 +93,7 @@ const treatments: any[] = [
     endDate: null,
     status: 'active',
     source: 'personal',
+    remindersEnabled: true,
     medications: [
       {
         id: med2,
@@ -210,7 +213,10 @@ globalThis.fetch = async (input: any, options?: RequestInit) => {
     return revoked && role !== 'patient'
       ? result({ detail: 'Consent ended' }, 403)
       : result(profile);
-  if (path === '/api/doctor-patient-relations')
+  if (path === '/api/doctor-patient-relations') {
+    if (url.searchParams.get('status') === 'pending') return result([]);
+    if (url.searchParams.get('q') && !'ليلى أحمد'.includes(url.searchParams.get('q')!))
+      return result([]);
     return result([
       {
         id: 'clinical-relation',
@@ -221,6 +227,7 @@ globalThis.fetch = async (input: any, options?: RequestInit) => {
         status: 'accepted',
       },
     ]);
+  }
   if (path === '/caregivers')
     return method === 'POST'
       ? result({ id: 'requested', status: 'pending' })
@@ -305,6 +312,18 @@ globalThis.fetch = async (input: any, options?: RequestInit) => {
       },
     ]);
   }
+  if (path.endsWith('/reminders') && method === 'PUT') {
+    const rx = treatments.find((rx) => rx.id === path.split('/')[3]);
+    if (!rx || rx.patientId !== uid || role !== 'patient') return result({}, 404);
+    rx.remindersEnabled = body.enabled;
+    if (!body.enabled)
+      doses = doses.map((dose) =>
+        dose.prescriptionId === rx.id && dose.status === 'pending'
+          ? { ...dose, status: 'cancelled' }
+          : dose,
+      );
+    return result({ prescriptionId: rx.id, enabled: body.enabled });
+  }
   if (path.startsWith('/api/treatments/') && method === 'GET')
     return result(
       treatments.find((rx) => rx.id === path.split('/')[3]) || {},
@@ -321,6 +340,7 @@ globalThis.fetch = async (input: any, options?: RequestInit) => {
       doctorId: personal ? null : uid,
       doctorName: personal ? null : user.fullName,
       source: personal ? 'personal' : 'doctor',
+      remindersEnabled: personal,
       startDate: body.startDate,
       endDate: body.endDate,
       diagnosis: body.diagnosis,

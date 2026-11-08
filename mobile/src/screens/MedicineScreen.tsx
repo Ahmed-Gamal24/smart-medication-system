@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, View } from 'react-native';
 import { useApp } from '../AppContext';
 import {
   Button,
@@ -13,6 +13,7 @@ import {
   useAction,
   useWords,
 } from '../components/ui';
+import { PrescriptionActions } from '../components/PrescriptionActions';
 import { useResource } from '../components/useResource';
 import { displayDate } from '../core/dates';
 import { displayTime } from '../core/time';
@@ -73,9 +74,37 @@ export function MedicineScreen({
               ? w('Medicine details', 'تفاصيل الدواء')
               : w('Full treatment record', 'السجل العلاجي كاملًا')}
           </Copy>
-          <StatusBadge status={rx.status} />
+          <View
+            style={{
+              flexDirection: language === 'ar' ? 'row-reverse' : 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <StatusBadge status={rx.status} />
+            <PrescriptionActions treatment={rx} onChanged={treatment.reload} />
+          </View>
+          {session?.role === 'patient' && rx.patientId === session.userId && (
+            <Notice>
+              {rx.remindersEnabled
+                ? w(
+                    'This prescription is included in your reminders. Phone notification permissions are managed in Settings.',
+                    'الروشتة ضمن تذكيراتك. صلاحيات تنبيهات الموبايل متاحة في الإعدادات.',
+                  )
+                : w(
+                    'This prescription has no reminders. Open ⋮ to enable them or share a PDF.',
+                    'الروشتة دي بدون تذكيرات. افتح ⋮ لتفعيلها أو مشاركة PDF.',
+                  )}
+            </Notice>
+          )}
           <Card>
+            {session?.role !== 'patient' && <Copy bold>{rx.patientName}</Copy>}
             <Copy bold>{personal ? w('Personal reminder', 'تذكير شخصي') : rx.doctorName}</Copy>
+            {!personal && (
+              <Copy muted>
+                {rx.doctorSpecialty || w('Specialty not recorded', 'التخصص غير مسجّل')}
+              </Copy>
+            )}
             <Copy muted>
               {personal
                 ? w(

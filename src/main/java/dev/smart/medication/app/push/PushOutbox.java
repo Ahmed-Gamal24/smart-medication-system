@@ -100,13 +100,14 @@ public class PushOutbox {
                           join auth_sessions s on s.id=r.session_id and s.revoked_at is null and s.expires_at>now() and s.security_version=u.security_version
                           left join dose_notification_events e on e.notification_id=n.id
                           left join dose_occurrences o on o.id=e.occurrence_id
+                          left join prescriptions p on p.id=o.prescription_id
                         where j.id=? and j.lease_id=? and not n.is_read and r.is_active and j.expires_at>now()
-                          and (e.occurrence_id is null or
+                          and (e.occurrence_id is null or (p.reminders_enabled and (
                             (n.type='reminder' and o.patient_id=n.user_id and o.status='pending') or
                             (n.type='missed_dose' and o.patient_id=n.user_id and o.status='missed') or
                             (n.type='caregiver_alert' and o.status='missed' and exists(
                                 select 1 from caregiver_relations c where c.patient_user_id=o.patient_id
-                                  and c.caregiver_user_id=n.user_id and c.status='accepted' and c.can_receive_alerts)))
+                                  and c.caregiver_user_id=n.user_id and c.status='accepted' and c.can_receive_alerts)))))
                         """,
                         (row, n) ->
                                 new Target(

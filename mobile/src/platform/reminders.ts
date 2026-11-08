@@ -9,9 +9,31 @@ type NativeScheduler = {
   clear(): Promise<void>;
   bind(owner: string): Promise<void>;
   dismiss(owner: string, schedule: string, date: string): Promise<void>;
-  status(): Promise<{ enabled: boolean; exact: boolean; count: number }>;
+  status(): Promise<{
+    enabled: boolean;
+    exact: boolean;
+    count: number;
+    fullScreen?: boolean;
+    alarm?: boolean;
+  }>;
+  alarmSettings?(): Promise<void>;
+  testAlarm?(): Promise<void>;
 };
 const native = requireOptionalNativeModule<NativeScheduler>('MedicationReminders');
+export async function medicationAlarmStatus() {
+  if (Platform.OS !== 'android' || !native) return null;
+  return native.status();
+}
+export async function openMedicationAlarmSettings() {
+  if (!native?.alarmSettings) throw new ReminderError('remindersNativeBuild');
+  await native.alarmSettings();
+}
+export function testMedicationAlarm() {
+  return serialized(async () => {
+    if (!native?.testAlarm) throw new ReminderError('remindersNativeBuild');
+    await native.testAlarm();
+  });
+}
 let work: Promise<unknown> = Promise.resolve();
 function serialized<T>(operation: () => Promise<T>): Promise<T> {
   const result = work.then(operation);
@@ -48,7 +70,8 @@ export function enableReminders(
 ): Promise<boolean> {
   return serialized(async () => {
     if (!stillCurrent()) return false;
-    if (Platform.OS === 'android' && !native) throw new ReminderError('remindersNativeBuild');
+    if (Platform.OS === 'android' && (!native?.testAlarm || !native?.alarmSettings))
+      throw new ReminderError('remindersNativeBuild');
     const ios = Platform.OS === 'ios' ? iosRequests(plan) : null;
     let permissions = await Notifications.getPermissionsAsync();
     if (!permissions.granted && askPermission)
@@ -78,6 +101,8 @@ export function enableReminders(
       await Notifications.cancelAllScheduledNotificationsAsync();
       const status = await native!.status();
       if (!status.enabled) throw new ReminderError('remindersChannelDisabled');
+      if (askPermission && stillCurrent() && status.alarm && status.fullScreen === false)
+        await native!.alarmSettings?.();
       return stillCurrent();
     }
     if (!ios) throw new ReminderError('remindersUnavailable');

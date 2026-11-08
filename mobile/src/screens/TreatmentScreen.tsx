@@ -17,6 +17,7 @@ import {
 import { usePage } from '../components/usePage';
 import { useResource } from '../components/useResource';
 import { Paging } from '../components/Paging';
+import { PrescriptionActions } from '../components/PrescriptionActions';
 import { displayDate, localDate } from '../core/dates';
 import { displayTime } from '../core/time';
 import { currentMedicines } from '../core/product';
@@ -34,12 +35,15 @@ export function TreatmentScreen({
     record ? 'all' : 'active',
   );
   const [query, setQuery] = useState('');
+  const [view, setView] = useState<'medicines' | 'prescriptions'>('medicines');
   const target = patientId || (session?.role === 'patient' ? session.userId : undefined);
   const profile = useResource<PatientProfile>(target ? '/patients/by-user/' + target : null);
   const treatments = usePage<Treatment>(
     '/api/treatments?' +
       (target ? 'patientId=' + target + '&' : '') +
-      (status === 'all' ? '' : 'status=' + status),
+      (status === 'all' || (view === 'prescriptions' && session?.role === 'patient' && !record)
+        ? ''
+        : 'status=' + status),
     10,
   );
   const visits = usePage<Visit>(
@@ -62,7 +66,7 @@ export function TreatmentScreen({
       ? rx.medications.filter((drug) => drug.active).map((drug) => ({ rx, drug }))
       : [],
   );
-  const medicineList = own && !record;
+  const medicineList = own && !record && view === 'medicines';
   return (
     <Page>
       <Copy heading>
@@ -80,6 +84,24 @@ export function TreatmentScreen({
               'الطبيب والتشخيص والأدوية لكل روشتة مسجّلة.',
             )}
       </Copy>
+      {own && !record && (
+        <Choices
+          options={['medicines', 'prescriptions'] as const}
+          value={view}
+          onChange={setView}
+          label={(value) =>
+            value === 'medicines' ? w('My medicines', 'أدويتي') : w('My prescriptions', 'روشتاتي')
+          }
+        />
+      )}
+      {own && !medicineList && (
+        <Copy muted>
+          {w(
+            'Open ⋮ on a prescription to choose reminders or share a PDF.',
+            'افتح ⋮ على الروشتة لاختيار التذكيرات أو مشاركة PDF.',
+          )}
+        </Copy>
+      )}
       {record && (
         <Choices
           options={['all', 'active', 'completed', 'cancelled'] as const}
@@ -88,7 +110,7 @@ export function TreatmentScreen({
           label={(value) => t(value)}
         />
       )}
-      {!medicineList && (
+      {!medicineList && ((treatments.data?.length ?? 0) > 3 || !!query) && (
         <Field
           label={w(
             'Search this page by doctor, diagnosis or medicine',
@@ -123,8 +145,8 @@ export function TreatmentScreen({
             body={
               own
                 ? w(
-                    'Add your existing medicine as a personal reminder, or share your patient ID with your doctor.',
-                    'أضف دواءك الحالي كتذكير شخصي، أو شارك معرّفك مع طبيبك.',
+                    'Add your medicine as a personal reminder, or show your QR to your doctor.',
+                    'أضف دواءك كتذكير شخصي، أو اعرض رمز QR لطبيبك.',
                   )
                 : w(
                     'Only records shared through this service appear here.',
@@ -148,6 +170,14 @@ export function TreatmentScreen({
                   .join(' · ')}
               </Copy>
               <Copy muted>
+                {rx.remindersEnabled
+                  ? w('Included in my reminders', 'ضمن تذكيراتي')
+                  : w(
+                      'Reminders off · choose from the prescription',
+                      'التذكيرات متوقفة · فعّلها من الروشتة',
+                    )}
+              </Copy>
+              <Copy muted>
                 {rx.source === 'personal' ? w('Added by me', 'أضفته بنفسي') : rx.doctorName}
               </Copy>
               <Button
@@ -161,13 +191,38 @@ export function TreatmentScreen({
           ))
         : filtered.map((rx) => (
             <Card key={rx.id}>
-              <Copy muted>{displayDate(rx.startDate, language)}</Copy>
-              <StatusBadge status={rx.status} />
+              {!target && session?.role === 'doctor' && <Copy bold>{rx.patientName}</Copy>}
+              <View
+                style={{
+                  flexDirection: language === 'ar' ? 'row-reverse' : 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Copy muted>{displayDate(rx.startDate, language)}</Copy>
+                  <StatusBadge status={rx.status} />
+                </View>
+                <PrescriptionActions treatment={rx} onChanged={treatments.reload} />
+              </View>
+              {own && (
+                <Copy muted>
+                  {rx.remindersEnabled
+                    ? w('Included in my reminders', 'ضمن تذكيراتي')
+                    : w('Reminders off', 'التذكيرات متوقفة')}
+                </Copy>
+              )}
               <Copy bold>
                 {rx.source === 'personal'
                   ? w('Personal reminder · patient reported', 'تذكير شخصي · أضافه المريض')
                   : rx.doctorName}
               </Copy>
+              {rx.source === 'doctor' && (
+                <Copy muted>
+                  {rx.doctorSpecialty || w('Specialty not recorded', 'التخصص غير مسجّل')}
+                </Copy>
+              )}
               <Copy>{rx.diagnosis || w('No diagnosis recorded', 'لا يوجد تشخيص مسجّل')}</Copy>
               <Copy muted>
                 {rx.medications.map((drug) => drug.drugName + ' · ' + drug.dosage).join('\n')}

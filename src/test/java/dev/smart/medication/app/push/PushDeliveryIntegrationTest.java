@@ -168,8 +168,9 @@ class PushDeliveryIntegrationTest {
         assertThat(state(next)).isEqualTo("awaiting_receipt");
     }
 
-    @Test
-    void caregiverConsentIsRecheckedAfterAnAlertWasQueued() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void caregiverConsentAndPrescriptionChoiceAreRecheckedAfterAnAlertWasQueued(boolean disablePrescription) throws Exception {
         JsonNode caregiver = register("caregiver");
         bind(caregiver);
         UUID doctor = UUID.randomUUID();
@@ -184,8 +185,8 @@ class PushDeliveryIntegrationTest {
                 schedule = UUID.randomUUID(),
                 occurrence = UUID.randomUUID();
         jdbc.update(
-                "insert into prescriptions(id,doctor_id,patient_id,start_date)"
-                    + " values(?,?,?,current_date)",
+                "insert into prescriptions(id,doctor_id,patient_id,start_date,reminders_enabled)"
+                    + " values(?,?,?,current_date,true)",
                 prescription,
                 doctor,
                 id(user));
@@ -224,7 +225,10 @@ class PushDeliveryIntegrationTest {
                 id(caregiver),
                 notification);
         outbox.enqueue();
-        jdbc.update(
+        if (disablePrescription) {
+            // Simulate a queued/in-flight alert observing a later prescription opt-out.
+            jdbc.update("update prescriptions set reminders_enabled=false where id=?", prescription);
+        } else jdbc.update(
                 "update caregiver_relations set status='revoked' where caregiver_user_id=?",
                 id(caregiver));
         delivery.flush();

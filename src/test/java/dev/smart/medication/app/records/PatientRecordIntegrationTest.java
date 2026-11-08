@@ -70,6 +70,24 @@ class PatientRecordIntegrationTest {
             UUID.randomUUID(), id(caregiver), id(patient));
     }
     @Test
+    void treatmentCardsExposeThePrescribingDoctorsSpecialtyWithinConsent() throws Exception {
+        consent();
+        jdbc.update("insert into doctor_profiles(user_id,specialty) values (?,?)", id(doctor), "قلب وأوعية دموية");
+        UUID rx = UUID.randomUUID();
+        jdbc.update("insert into prescriptions(id,patient_id,doctor_id,start_date,status) values(?,?,?,?,'active')",
+                rx, id(patient), id(doctor), today);
+        for (var reader : List.of(patient, doctor, caregiver)) {
+            var record = call("GET", "/api/treatments/" + rx, null, reader, 200);
+            assertThat(record.get("doctorSpecialty").asText()).isEqualTo("قلب وأوعية دموية");
+            var page = call("GET", "/api/treatments?patientId=" + id(patient), null, reader, 200);
+            assertThat(page.get(0).get("doctorSpecialty").asText()).isEqualTo("قلب وأوعية دموية");
+        }
+        call("GET", "/api/treatments/" + rx, null, other, 403);
+        String personal = create();
+        assertThat(call("GET", "/api/treatments/" + personal, null, patient, 200).get("doctorSpecialty").isNull()).isTrue();
+    }
+
+    @Test
     void personalPlansArePatientOwnedIdempotentAndSharedOnlyWithConsent() throws Exception {
         var body = plan(UUID.randomUUID(), "daily");
         var created = call("POST", "/api/personal-plans", body, patient, 200);
@@ -77,6 +95,7 @@ class PatientRecordIntegrationTest {
         String rx = created.get("prescriptionId").asText();
         var record = call("GET", "/api/treatments/" + rx, null, patient, 200);
         assertThat(record.get("source").asText()).isEqualTo("personal");
+        assertThat(record.get("remindersEnabled").asBoolean()).isTrue();
         assertThat(record.get("doctorId").isNull()).isTrue();
         assertThat(record.get("reportedPrescriber").asText()).isEqualTo("Paper Doctor");
         assertThat(record.get("medications").get(0).get("totalDays").asInt()).isEqualTo(3);

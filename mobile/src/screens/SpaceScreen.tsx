@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { useApp } from '../AppContext';
-import { Card, Copy, MenuRow, Page, Notice, palette, useWords } from '../components/ui';
+import { Button, Card, Copy, MenuRow, Page, Notice, palette, useWords } from '../components/ui';
 import type { Navigate } from '../core/navigation';
 export function SpaceScreen({ navigate }: { navigate: Navigate }) {
   const { user, session } = useApp(),
@@ -27,6 +27,13 @@ export function SpaceScreen({ navigate }: { navigate: Navigate }) {
         <Copy bold>{user?.fullName}</Copy>
         <Copy muted>{w('Your information, your choice', 'بياناتك ومشاركتها بإيدك')}</Copy>
       </Card>
+      {session?.role === 'patient' && (
+        <Button
+          icon="qr"
+          title={w('My sharing QR', 'رمز المشاركة الخاص بي')}
+          onPress={() => navigate('patient-code')}
+        />
+      )}
       {session?.role === 'doctor_pending' && (
         <Notice>
           {w(
@@ -52,7 +59,7 @@ export function SpaceScreen({ navigate }: { navigate: Navigate }) {
             />
             <MenuRow
               icon="file"
-              title={w('My treatment record', 'سجلي العلاجي')}
+              title={w('My prescriptions and record', 'روشتاتي وسجلي العلاجي')}
               detail={w(
                 'Prescriptions, visits and past treatment',
                 'روشتاتي وزياراتي والعلاجات السابقة',

@@ -90,17 +90,42 @@ public class DoctorPatientRelations {
                 doctor);
     }
 
-    public List<Relation> own() {
+    public List<Relation> own(String query, String status) {
         var page = dev.smart.medication.app.common.ListWindow.request();
+        String search = query == null ? "" : query.strip();
+        if (search.length() > 120 || (status != null
+                && !Set.of("accepted", "pending", "rejected", "revoked").contains(status)))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid patient search");
+        List<Object> args = new java.util.ArrayList<>();
+        String where;
+        if (!search.isEmpty() || status != null) {
+            current.requireVerifiedEmail();
+            current.requireRole("doctor");
+            where = " where r.doctor_user_id = ?";
+            args.add(current.id());
+            if (status != null) {
+                where += " and r.status = ?";
+                args.add(status);
+            }
+            if (!search.isEmpty()) {
+                // Filter before pagination; a pending/revoked patient's name must never be searchable.
+                where += " and r.status = 'accepted' and lower(p.full_name) like lower(?) escape '\\'";
+                args.add("%" + search.replace("\\", "\\\\").replace("%", "\\%")
+                        .replace("_", "\\_") + "%");
+            }
+        } else {
+            where = " where (r.doctor_user_id = ? or r.patient_user_id = ?)";
+            args.add(current.id());
+            args.add(current.id());
+        }
+        args.add(page.getPageSize());
+        args.add(page.getOffset());
         return jdbc.query(
                 SELECT
-                        + " where r.doctor_user_id = ? or r.patient_user_id = ? order by"
+                        + where + " order by"
                         + " r.requested_at desc,r.id limit ? offset ?",
                 ROW,
-                current.id(),
-                current.id(),
-                page.getPageSize(),
-                page.getOffset()).stream().map(this::visible).toList();
+                args.toArray()).stream().map(this::visible).toList();
     }
 
     private Relation visible(Relation relation) {

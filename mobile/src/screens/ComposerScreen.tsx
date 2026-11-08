@@ -228,8 +228,8 @@ export function ComposerScreen({
                 'دواؤك ومواعيده اتحفظوا. فعّل التذكيرات من الإعدادات لو محتاج.',
               )
             : w(
-                'The prescription, medicines and dose schedules were saved together.',
-                'الروشتة والأدوية ومواعيد الجرعات اتحفظوا مع بعض.',
+                'Prescription saved. The patient chooses whether to turn it into reminders.',
+                'تم حفظ الروشتة. المريض يختار بنفسه تحويلها لتذكيرات.',
               )}
         </Copy>
         <Button

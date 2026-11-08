@@ -21,7 +21,8 @@ export type Destination =
   | 'visit-detail'
   | 'request'
   | 'help'
-  | 'versions';
+  | 'versions'
+  | 'patient-code';
 export type RouteParams = {
   patientId?: string;
   patientName?: string;
@@ -38,7 +39,7 @@ export type Navigate = (
 ) => void;
 export function rootDestinations(role: Role): Destination[] {
   return role === 'doctor'
-    ? ['patients', 'treatment', 'account']
+    ? ['patients', 'account']
     : role === 'caregiver'
       ? ['patients', 'inbox', 'account']
       : role === 'patient'

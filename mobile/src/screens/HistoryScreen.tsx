@@ -8,7 +8,6 @@ import {
   Choices,
   Copy,
   Empty,
-  MenuRow,
   Notice,
   Page,
   Row,
@@ -19,10 +18,69 @@ import {
 import { useResource } from '../components/useResource';
 import { ApiError } from '../core/client';
 import { displayDate, localDate } from '../core/dates';
-import { doseFilters, filterHistory, historyWindow, type DoseFilter } from '../core/history';
+import {
+  doseFilters,
+  filterHistory,
+  historyWindow,
+  orderedReportCourses,
+  type DoseFilter,
+} from '../core/history';
 import { countsSummary } from '../core/product';
 import type { Navigate, RouteParams } from '../core/navigation';
 import type { DoseCounts, DoseReport, Occurrence, PatientProfile } from '../core/types';
+function DoseBreakdown({ counts }: { counts: DoseCounts }) {
+  const w = useWords();
+  const { language } = useApp();
+  return (
+    <View
+      style={{
+        flexDirection: language === 'ar' ? 'row-reverse' : 'row',
+        flexWrap: 'wrap',
+        gap: 10,
+      }}
+    >
+      {(
+        [
+          ['taken', w('On time', 'في الموعد'), palette.success, palette.successSoft],
+          ['late', w('Recorded late', 'مسجّلة متأخرة'), palette.warning, palette.warningSoft],
+          ['missed', w('Not confirmed', 'بدون تأكيد'), palette.danger, '#fff1f1'],
+          ['skipped', w('Marked as skipped', 'تم تسجيل تخطّيها'), palette.muted, palette.paper],
+        ] as const
+      ).map(([status, label, color, backgroundColor]) => (
+        <View
+          key={status}
+          style={{
+            flexGrow: 1,
+            flexBasis: '44%',
+            padding: 12,
+            borderRadius: 14,
+            gap: 4,
+            backgroundColor,
+          }}
+        >
+          <Copy bold style={{ fontSize: 24, color }}>
+            {counts[status]}
+          </Copy>
+          <Copy style={{ fontSize: 15 }}>{label}</Copy>
+        </View>
+      ))}
+    </View>
+  );
+}
+function RecordedCount({ counts, large = false }: { counts: DoseCounts; large?: boolean }) {
+  const w = useWords();
+  const summary = countsSummary(counts);
+  return (
+    <Copy bold style={{ fontSize: large ? 25 : 19 }}>
+      {summary.evaluated
+        ? w(
+            `Recorded as taken: ${summary.confirmed} of ${summary.evaluated} doses`,
+            `تم تسجيل تناول ${summary.confirmed} من ${summary.evaluated} جرعة`,
+          )
+        : w('No doses to evaluate in this period', 'لا توجد جرعات للتقييم في الفترة دي')}
+    </Copy>
+  );
+}
 export function HistoryScreen({
   navigate,
   patientId,
@@ -52,25 +110,25 @@ export function HistoryScreen({
       : null,
   );
   const day = useResource<Occurrence[]>(
-    target && ready ? `/api/dose-occurrences?patientId=${target}&from=${date}&to=${date}` : null,
+    details && target && ready
+      ? `/api/dose-occurrences?patientId=${target}&from=${date}&to=${date}`
+      : null,
     report.revision,
   );
   const visible = filterHistory(day.data || [], filter).filter(
     (dose) => !course || dose.medicationId === course,
   );
   const context = { patientId: target || undefined, patientName };
-  const counts = (value: DoseCounts) => {
-    const s = countsSummary(value);
-    return `${s.confirmed} / ${s.evaluated} · ${s.percentage === null ? '—' : s.percentage + '%'}`;
-  };
+  const selectedCourse = report.data?.courses.find((item) => item.medicationId === course);
   return (
-    <Page scrollRef={pageRef}>
-      <Copy heading>{w('Dose report', 'تقرير الجرعات')}</Copy>
-      {patientName && <Copy bold>{patientName}</Copy>}
-      <Copy>
-        {displayDate(window.from, language)} — {displayDate(window.to, language)}
-      </Copy>
-      <Copy muted>{timezone}</Copy>
+    <Page scrollRef={pageRef} contentContainerStyle={{ gap: 16 }}>
+      <View style={{ gap: 4 }}>
+        <Copy heading>{w('Dose report', 'تقرير الجرعات')}</Copy>
+        {patientName && <Copy bold>{patientName}</Copy>}
+        <Copy muted>
+          {displayDate(window.from, language)} — {displayDate(window.to, language)}
+        </Copy>
+      </View>
       <Row>
         <View style={{ flex: 1 }}>
           <Button
@@ -81,6 +139,7 @@ export function HistoryScreen({
               setPage(page + 1);
               setSelected('');
               setCourse(null);
+              setDetails(false);
             }}
           />
         </View>
@@ -93,6 +152,7 @@ export function HistoryScreen({
               setPage(page - 1);
               setSelected('');
               setCourse(null);
+              setDetails(false);
             }}
           />
         </View>
@@ -111,68 +171,45 @@ export function HistoryScreen({
       {report.data && !details && (
         <>
           <Card style={{ borderTopWidth: 4, borderTopColor: palette.accent }}>
-            <Copy heading>
-              {report.data.summary.taken + report.data.summary.late} {w('of', 'من')}{' '}
-              {report.data.summary.evaluated}
-            </Copy>
-            <Copy bold>{w('Recorded as taken', 'جرعات مسجّلة كتم تناولها')}</Copy>
-            <Copy style={{ fontSize: 30, color: palette.accent }} bold>
-              {report.data.summary.confirmedPercentage === null
-                ? '—'
-                : report.data.summary.confirmedPercentage + '%'}
-            </Copy>
-            {report.data.summary.confirmedPercentage === null && (
-              <Copy muted>
-                {w(
-                  'No evaluated doses in this period.',
-                  'لا توجد جرعات قابلة للتقييم في الفترة دي.',
-                )}
-              </Copy>
-            )}
-            {(['taken', 'late', 'missed', 'skipped'] as const).map((status) => (
-              <Row
-                key={status}
-                style={{
-                  justifyContent: 'space-between',
-                  borderTopWidth: 1,
-                  borderColor: palette.line,
-                  paddingTop: 12,
-                }}
-              >
-                <Copy>{status === 'missed' ? w('Not confirmed', 'بدون تأكيد') : t(status)}</Copy>
-                <Copy bold style={{ fontSize: 24 }}>
-                  {report.data!.summary[status]}
-                </Copy>
-              </Row>
-            ))}
+            <Copy bold>{w('This period at a glance', 'ملخص الفترة')}</Copy>
+            <RecordedCount counts={report.data.summary} large />
+            <DoseBreakdown counts={report.data.summary} />
             <Copy muted>
-              {w('Excluded from percentage', 'خارج النسبة')}: {t('pending')}{' '}
-              {report.data.summary.pending} · {t('cancelled')} {report.data.summary.cancelled}
+              {w('Awaiting outcome', 'لم تُحسم بعد')} {report.data.summary.pending} ·{' '}
+              {w('Cancelled', 'ملغاة')} {report.data.summary.cancelled}
             </Copy>
             <Button
               quiet
-              title={w('How is this calculated?', 'النسبة دي بتتحسب إزاي؟')}
+              title={w('About these numbers', 'توضيح الأرقام')}
               expanded={explain}
               onPress={() => setExplain(!explain)}
             />
             {explain && (
               <Copy muted>
+                {w('Patient time', 'بتوقيت المريض')}: {timezone}
+                {'\n'}
                 {w(
-                  'Taken plus late, divided by evaluated doses. Pending and cancelled are excluded. These are confirmations, not proof of taking medicine or treatment effectiveness. Queued records count after the server accepts them.',
-                  'تم التناول + تم التناول متأخرًا، مقسومين على الجرعات التي تم تقييمها. الجرعات المنتظرة والملغاة خارج الحساب. دي تأكيدات تسجيل، مش دليل على تناول الدواء أو فعالية العلاج. التأكيدات المنتظرة للإرسال بتدخل بعد قبول السيرفر.',
+                  'Taken and late are recorded confirmations. Pending and cancelled doses are excluded from the evaluated total. Offline records appear after the server accepts them. Medicines without tracked reminders are not assessed. These numbers do not prove ingestion or treatment effectiveness.',
+                  'الإجمالي يجمع المسجّل في الموعد والمتأخر وبدون تأكيد وما تم تخطّيه. المنتظر والملغى خارج التقييم. التسجيلات بدون إنترنت تظهر بعد قبولها من السيرفر. الأدوية غير المتابَعة لا تدخل التقييم. الأرقام ليست دليلًا على تناول الدواء أو فعالية العلاج.',
                 )}
               </Copy>
             )}
           </Card>
+          <Copy muted>
+            {w(
+              'Only doses tracked in Dawak appear here. A missing confirmation does not prove a medicine was not taken.',
+              'التقرير يخص الجرعات المتابَعة في دواك فقط. عدم التأكيد لا يثبت عدم تناول الدواء.',
+            )}
+          </Copy>
           <Copy bold style={{ fontSize: 22 }}>
-            {w('By medicine and course', 'حسب الدواء والروشتة')}
+            {w('Each medicine', 'ملخص كل دواء')}
           </Copy>
           {report.data.courses.length === 0 && (
             <Copy muted>
               {w('No planned doses in this period.', 'لا توجد جرعات مخططة في الفترة دي.')}
             </Copy>
           )}
-          {report.data.courses.map((item, i) => (
+          {orderedReportCourses(report.data.courses).map((item, i) => (
             <Card key={item.prescriptionId + item.medicationId + i}>
               <Copy bold>
                 {item.drugName} · {item.dosage}
@@ -186,18 +223,14 @@ export function HistoryScreen({
                 {displayDate(item.startDate, language)} —{' '}
                 {item.endDate ? displayDate(item.endDate, language) : t('noEndDate')}
               </Copy>
-              <Copy bold>{counts(item.counts)}</Copy>
-              <Copy muted>
-                {w(
-                  'Taken / evaluated · confirmation rate',
-                  'تم التناول / الجرعات المقيّمة · نسبة التسجيل',
-                )}
-              </Copy>
+              <RecordedCount counts={item.counts} />
+              <DoseBreakdown counts={item.counts} />
               <Button
                 secondary
-                title={w('Show this medicine’s daily doses', 'عرض جرعات الدواء حسب اليوم')}
+                title={w('View dose details', 'عرض تفاصيل الجرعات')}
                 onPress={() => {
                   setCourse(item.medicationId);
+                  setFilter('all');
                   setDetails(true);
                 }}
               />
@@ -210,22 +243,16 @@ export function HistoryScreen({
               />
             </Card>
           ))}
-          <Copy bold style={{ fontSize: 22 }}>
-            {w('Day by day', 'يوم بيوم')}
-          </Copy>
-          {report.data.days.map((item) => (
-            <MenuRow
-              key={item.date}
-              icon="today"
-              title={displayDate(item.date, language, true)}
-              detail={counts(item.counts)}
-              onPress={() => {
-                setSelected(item.date);
-                setCourse(null);
-                setDetails(true);
-              }}
-            />
-          ))}
+          <Button
+            secondary
+            icon="today"
+            title={w('Browse the daily record', 'عرض السجل يومًا بيوم')}
+            onPress={() => {
+              setCourse(null);
+              setFilter('all');
+              setDetails(true);
+            }}
+          />
         </>
       )}
       {details && (
@@ -236,6 +263,14 @@ export function HistoryScreen({
             title={w('Back to report overview', 'العودة لملخص التقرير')}
             onPress={() => setDetails(false)}
           />
+          {selectedCourse && (
+            <Card>
+              <Copy bold>
+                {selectedCourse.drugName} · {selectedCourse.dosage}
+              </Copy>
+              <RecordedCount counts={selectedCourse.counts} />
+            </Card>
+          )}
           <Copy bold>
             {w('Dose details for', 'تفاصيل جرعات يوم')} {displayDate(date, language, true)}
           </Copy>

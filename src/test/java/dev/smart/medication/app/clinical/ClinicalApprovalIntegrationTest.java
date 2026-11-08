@@ -67,6 +67,41 @@ class ClinicalApprovalIntegrationTest {
     }
 
     @Test
+    void patientSearchRunsBeforePagingAndNeverSearchesUnsharedNames() throws Exception {
+        JsonNode doctor = approve();
+        for (int i = 0; i < 25; i++) {
+            UUID user = UUID.randomUUID();
+            accounts.add(user);
+            jdbc.update("insert into users(id,full_name,email,password_hash,role,email_verified)"
+                    + " values(?,?,?,'unused-test-hash','patient',true)",
+                    user, i == 0 ? "أحمد محمود 100%" : "Listed patient " + i, user + "@example.com");
+            jdbc.update("insert into doctor_patient_relations(id,doctor_user_id,patient_user_id,status,requested_at)"
+                    + " values(?,?,?,'accepted',now() + (? * interval '1 minute'))",
+                    UUID.randomUUID(), id(doctor), user, i);
+        }
+        var first = call("GET", "/api/doctor-patient-relations?status=accepted&limit=20", null, doctor, 200).body();
+        assertThat(first.size()).isEqualTo(20);
+        assertThat(first.toString()).doesNotContain("أحمد");
+        String query = java.net.URLEncoder.encode("أحمد", java.nio.charset.StandardCharsets.UTF_8);
+        var found = call("GET", "/api/doctor-patient-relations?status=accepted&q=" + query + "&limit=20",
+                null, doctor, 200).body();
+        assertThat(found.size()).isEqualTo(1);
+        assertThat(found.get(0).get("patientName").asText()).isEqualTo("أحمد محمود 100%");
+        assertThat(call("GET", "/api/doctor-patient-relations?status=accepted&q=LISTED&offset=20&limit=20",
+                null, doctor, 200).body().size()).isEqualTo(4);
+        assertThat(call("GET", "/api/doctor-patient-relations?q=%25", null, doctor, 200).body().size()).isEqualTo(1);
+        jdbc.update("update users set full_name='Hidden person' where id=?", id(patient));
+        jdbc.update("insert into doctor_patient_relations(id,doctor_user_id,patient_user_id,status) values(?,?,?,'pending')",
+                UUID.randomUUID(), id(doctor), id(patient));
+        assertThat(call("GET", "/api/doctor-patient-relations?q=Hidden", null, doctor, 200).body().isEmpty()).isTrue();
+        jdbc.update("update doctor_patient_relations set status='revoked' where doctor_user_id=? and patient_user_id=?",
+                id(doctor), id(patient));
+        assertThat(call("GET", "/api/doctor-patient-relations?q=Hidden", null, doctor, 200).body().isEmpty()).isTrue();
+        call("GET", "/api/doctor-patient-relations?q=Listed", null, patient, 403);
+        call("GET", "/api/doctor-patient-relations?status=invalid", null, doctor, 400);
+    }
+
+    @Test
     void doctorRegistrationStartsRestrictedAndRequiresEmailVerification() throws Exception {
         JsonNode pending = registerAs("doctor", false);
         assertThat(pending.get("role").asText()).isEqualTo("doctor_pending");
@@ -140,6 +175,8 @@ class ClinicalApprovalIntegrationTest {
         call("PUT", path, Map.of("status", "accepted"), patient, 200);
         JsonNode prescription =
                 call("POST", "/prescriptions", prescription(doctor), doctor, 201).body();
+        assertThat(jdbc.queryForObject("select reminders_enabled from prescriptions where id=?", Boolean.class,
+                UUID.fromString(prescription.get("id").asText()))).isFalse();
         call("GET", "/prescriptions/" + prescription.get("id").asText(), null, doctor, 200);
         call("PUT", path, Map.of("status", "revoked"), patient, 200);
         call("GET", "/prescriptions/" + prescription.get("id").asText(), null, doctor, 403);

@@ -1,5 +1,16 @@
 import { addDays, validDate } from './dates.ts';
-import type { Occurrence } from './types.ts';
+import type { DoseReport, Occurrence } from './types.ts';
+
+// Surface recording gaps first without interpreting them as clinical severity.
+export function orderedReportCourses(courses: DoseReport['courses']) {
+  return [...courses].sort(
+    (a, b) =>
+      b.counts.missed - a.counts.missed ||
+      b.counts.skipped - a.counts.skipped ||
+      b.counts.late - a.counts.late ||
+      a.drugName.localeCompare(b.drugName),
+  );
+}
 
 export type DoseFilter = 'all' | Occurrence['status'];
 export const doseFilters: DoseFilter[] = [

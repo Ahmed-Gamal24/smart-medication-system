@@ -43,10 +43,10 @@ public class ReminderPlanController {
         Instant cutover = cutovers.isEmpty() || cutovers.getFirst() == null ? Instant.MIN : cutovers.getFirst().toInstant();
         LocalDate today = now.atZone(zone).toLocalDate();
         var rules = jdbc.query("""
-                select s.id,s.scheduled_time,s.frequency,s.planning_starts_at,p.start_date,p.end_date,m.total_days
+                select s.id,s.scheduled_time,s.frequency,greatest(s.planning_starts_at,p.reminders_enabled_at) as planning_starts_at,p.start_date,p.end_date,m.total_days
                 from medication_schedules s join medications m on m.id=s.medication_id
                 join prescriptions p on p.id=m.prescription_id
-                where p.patient_id=? and p.status='active' and m.is_active and s.is_active
+                where p.patient_id=? and p.status='active' and p.reminders_enabled and m.is_active and s.is_active
                   and s.frequency<>'as_needed' order by s.id limit 513
                 """, (row, n) -> {
                     LocalDate start = row.getObject("start_date", LocalDate.class);

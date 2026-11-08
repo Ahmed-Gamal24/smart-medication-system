@@ -1,4 +1,5 @@
-# دواك — Dawak mobile · 0.2.3
+<!-- Current increment: mobile 0.4.0. See ../docs/doctor_workspace_and_alarms.md for doctor search, specialty cards, simplified reports and Android alarm behavior. -->
+# دواك — Dawak mobile · 0.4.0
 
 The launcher, app header, loading view and account communication use the Dawak
 identity. The bundled icon is [dawak-icon.png](assets/dawak-icon.png); generation
@@ -19,6 +20,33 @@ Doctors can read a selected patient's organized record and create a complete pre
 in three steps, editing each medicine and its times together. Caregivers can request
 access and read accepted patient records/reports. Account, inbox, optional hardware and
 native reminder/security handling remain connected to the Java API.
+
+## Patient QR, prescription reminders and PDF sharing
+
+- Patients open **Today → My sharing QR** or **My space → My sharing QR**.
+  Doctors/caregivers choose **Add a patient → Scan patient QR → Send access request**.
+  Manual ID entry remains available. Scanning never grants access; the patient accepts
+  the request in **Doctors and family**. The QR contains only a patient locator.
+- **My medicines → My prescriptions** shows a vertical **⋮** button for each course.
+  **Turn medicines into reminders** explicitly selects that prescription; its saved
+  times continue automatically after phone notification/alarm permissions are granted.
+  Doctor-created prescriptions start with reminders off. Personal reminders are selected
+  when the patient creates them. Selecting a prescription does not duplicate its medicines.
+- The same menu offers **Stop prescription reminders**, independently of other courses,
+  and **Share**, which creates an Arabic/English PDF and opens the native share sheet.
+  The document includes the patient, prescriber/source, diagnosis, dates, all medicines,
+  instructions and AM/PM schedules. It is an exported record, without a digital signature.
+- PDF conversion uses a bundled Arabic font and device-local rendering. No external
+  document conversion service receives medical data. Temporary PDFs remain in app cache
+  for the receiving app; exports older than 24 hours are cleaned on the next share, and
+  the OS can clear its cache. A recipient's shared copy is outside the app's control.
+- Install the new APK/development build: QR rendering and PDF printing/sharing add native
+  dependencies. Deploy the Java backend with Flyway **V15** at the same time. Existing
+  doctor prescriptions become unselected; completed history and personal plans remain.
+  Open the updated app online to replace an older device reminder snapshot. A phone
+  that stays offline cannot receive a server-side opt-out until it reconnects.
+
+See [the implementation and API contract](../docs/patient_sharing_and_prescriptions.md).
 
 ## Doctor registration
 
@@ -66,7 +94,7 @@ build with the required platform notification configuration; Expo Go has limitat
   a patient-owned reminder from existing instructions. Editing preserves the previous
   plan and remaining finite end; archiving stops future reminders and retains history.
 - **My space** opens health information, the treatment record, doctors/family, Settings
-  and Help. The patient shares their own ID through a native share sheet and decides
+  and Help. The patient shows a QR (or shares their ID) and decides
   each access request. Caregiver alerts are a separate opt-in.
 - **Settings → Reminders and alerts** enables/disables reminders. The physical box is
   optional and lives in Settings.

@@ -4,7 +4,7 @@ module.exports = {
   expo: {
     name: build.name,
     slug: 'smart-medication',
-    version: '0.2.3',
+    version: '0.4.0',
     orientation: 'portrait',
     scheme: 'smartmedication',
     userInterfaceStyle: 'light',
@@ -29,12 +29,15 @@ module.exports = {
     plugins: [
       ['expo-secure-store', { configureAndroidBackup: true }],
       'expo-notifications',
+      'expo-sharing',
+      'expo-asset',
       './plugins/withNetworkPolicy.cjs',
       './plugins/withMedicationReminders.cjs',
       [
         'expo-camera',
         {
-          cameraPermission: 'Allow Dawak to scan a physical smart-box pairing code.',
+          cameraPermission:
+            'Allow Dawak to scan a patient sharing QR code or a smart-box pairing code.',
           recordAudioAndroid: false,
           microphonePermission: false,
         },

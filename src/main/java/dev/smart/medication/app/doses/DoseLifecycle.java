@@ -33,8 +33,9 @@ public class DoseLifecycle {
                 "dose-plan:" + patient);
         var due =
                 jdbc.query(
-                        "select * from dose_occurrences where patient_id = ? and status = 'pending'"
-                                + " and scheduled_at <= ? order by scheduled_at for update",
+                        "select o.* from dose_occurrences o join prescriptions p on p.id=o.prescription_id"
+                                + " where o.patient_id = ? and o.status = 'pending' and p.reminders_enabled"
+                                + " and o.scheduled_at <= ? order by o.scheduled_at for update of o",
                         DoseOccurrences::map,
                         patient,
                         now());

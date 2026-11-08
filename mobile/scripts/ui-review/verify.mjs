@@ -153,6 +153,21 @@ try {
   await click('أدويتي');
   await waitFor('document.body.innerText.includes("Sample medicine B")');
   await snapshot('patient-medicines-ar');
+  await click('روشتاتي');
+  await waitFor(`!!document.querySelector('[aria-label^="خيارات الروشتة"]')`);
+  await snapshot('patient-prescriptions-ar');
+  await click('خيارات الروشتة · د. عمر حسن');
+  await waitFor('document.body.innerText.includes("تصدير PDF")');
+  await snapshot('patient-prescription-menu-ar');
+  await click('إيقاف تذكيرات الروشتة');
+  await snapshot('patient-prescription-reminder-confirm-ar');
+  await click('إيقاف تذكيرات الروشتة');
+  await waitFor('document.body.innerText.includes("التذكيرات متوقفة")');
+  await click('خيارات الروشتة · د. عمر حسن');
+  await click('تحويل الأدوية إلى تذكيرات');
+  await snapshot('patient-prescription-opt-in-ar');
+  await click('إلغاء');
+  await click('أدويتي');
   await click('إضافة دواء');
   await click('متابعة');
   await waitFor('document.body.innerText.includes("مواعيد جرعات الدواء")');
@@ -183,8 +198,30 @@ try {
     'saved medicine must retain the selected evening dose',
   );
   await snapshot('patient-personal-saved-ar');
+  await navigate('patient');
+  await click('رمز المشاركة الخاص بي');
+  await waitFor(
+    '!!document.querySelector("svg") && document.body.innerText.includes("مشاركة المعرّف")',
+  );
+  await snapshot('patient-sharing-qr-ar');
   await navigate('doctor');
+  assert.equal(
+    (await visibleText()).includes('الروشتات'),
+    false,
+    'Doctor roots are patient-focused',
+  );
+  await fill('ابحث باسم المريض', 'غير موجود');
+  await waitFor('document.body.innerText.includes("لا يوجد مريض بهذا الاسم")');
+  await snapshot('doctor-patient-search-empty-ar');
+  await fill('ابحث باسم المريض', 'ليلى');
+  await waitFor('document.body.innerText.includes("ليلى أحمد")');
+  await snapshot('doctor-patient-search-found-ar');
   await click('ليلى أحمد');
+  await click('السجل العلاجي');
+  await waitFor('document.body.innerText.includes("قلب وأوعية دموية")');
+  await snapshot('doctor-record-specialty-ar');
+  await click('رجوع');
+
   await waitFor('document.body.innerText.includes("الأدوية الحالية")');
   await snapshot('doctor-patient-ar');
   await click('كتابة روشتة');
@@ -204,22 +241,23 @@ try {
   await navigate('doctor');
   await click('ليلى أحمد');
   await click('تقرير الجرعات');
-  await waitFor('document.body.innerText.includes("80%")');
+  await waitFor('document.body.innerText.includes("ملخص الفترة")');
   await snapshot('doctor-report-ar');
-  await click('عرض جرعات الدواء حسب اليوم');
+  await click('عرض تفاصيل الجرعات');
   await waitFor('document.body.innerText.includes("العودة لملخص التقرير")');
   await snapshot('doctor-dose-details-ar');
   await navigate('caregiver');
   await snapshot('caregiver-patients-ar');
   await click('إضافة مريض');
   await snapshot('caregiver-request-ar');
+  await click('إدخال المعرّف بدلًا من المسح');
   await fill('معرّف المريض المُشارك', '44444444-4444-4444-8444-444444444444');
   await click('إرسال طلب المشاركة');
   await waitFor('document.body.innerText.includes("تم إرسال الطلب")');
   await snapshot('caregiver-request-sent-ar');
   await navigate('patient');
   await click('حسابي');
-  await click('سجلي العلاجي');
+  await click('روشتاتي وسجلي العلاجي');
   await click('تسجيل زيارة');
   await waitFor(
     `document.querySelector('input[aria-label="تاريخ الزيارة"]')?.value === new Date().toISOString().slice(0,10)`,
@@ -245,6 +283,9 @@ try {
   await click('ليلى أحمد');
   await waitFor('document.body.innerText.includes("Current medicines")');
   await snapshot('doctor-patient-en-small');
+  await click('Dose report');
+  await waitFor('document.body.innerText.includes("This period at a glance")');
+  await snapshot('doctor-report-en-small');
   await navigate('patient', 'ar', 320, 2);
   await snapshot('patient-today-ar-magnified');
   await navigate('doctor', 'ar', 320);
@@ -252,6 +293,10 @@ try {
   await waitFor('document.body.innerText.includes("الأدوية الحالية")');
   await magnify();
   await snapshot('doctor-patient-ar-magnified');
+  await click('تقرير الجرعات');
+  await waitFor('document.body.innerText.includes("ملخص الفترة")');
+  await magnify();
+  await snapshot('doctor-report-ar-magnified');
   await navigate('auth', 'en', 320);
   await click('New to Dawak?');
   await click('Doctor');

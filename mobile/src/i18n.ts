@@ -111,7 +111,7 @@ const en = {
   deviceName: 'Box name',
   scanTicket: 'Scan pairing QR',
   invalidTicket: 'Enter the 22-character pairing code from your box.',
-  cameraDenied: 'Allow camera access in device settings to scan a pairing code.',
+  cameraDenied: 'Allow camera access in device settings to scan a QR code.',
   unpairBox: 'Unpair box',
   unpairBody:
     'This stops the box from accessing your treatment. Clear any medication before giving it to someone else. Your history remains in your account.',
@@ -224,7 +224,7 @@ const en = {
   revokeSession: 'Sign out this session',
   logoutAll: 'Sign out all devices',
   remindersAutomatic:
-    'Reminders continue automatically for the saved treatment schedule. Keep notifications and Android alarms allowed. Open the app online after a treatment change to update its saved schedule.',
+    'Choose a prescription from My medicines → My prescriptions → ⋮ to include it in reminders. Selected reminders continue automatically. Allow notifications and Android alarms, and open the app online after a treatment change.',
   remindersOff: 'Reminders are off.',
   disableReminders: 'Turn off reminders',
   remindersNativeBuild:
@@ -234,7 +234,7 @@ const en = {
   remindersRequirePush:
     'This treatment cannot be fully scheduled locally on this iPhone. Background notifications must be configured before reminders can be enabled.',
   remindersChannelDisabled:
-    'Allow medication notifications in your phone settings, then try again.',
+    'Allow high-priority medication alarm notifications in your phone settings, then try again.',
   remindersUnavailable: 'Reminders could not be scheduled completely. Please try again.',
   remindersRefreshFailed:
     'Could not update reminders. The last saved schedule may still be active. Reconnect and try again.',
@@ -378,7 +378,7 @@ const ar: Record<MessageKey, string> = {
   deviceName: 'اسم العلبة',
   scanTicket: 'مسح رمز الربط',
   invalidTicket: 'أدخل رمز الربط المكون من ٢٢ حرفًا من العلبة.',
-  cameraDenied: 'اسمح باستخدام الكاميرا من إعدادات الجهاز لمسح رمز الربط.',
+  cameraDenied: 'اسمح باستخدام الكاميرا من إعدادات الجهاز لمسح رمز QR.',
   unpairBox: 'إلغاء ربط العلبة',
   unpairBody:
     'سيتوقف وصول العلبة إلى علاجك. أخرج الأدوية قبل إعطائها لشخص آخر. يبقى سجلك محفوظًا في حسابك.',
@@ -488,7 +488,7 @@ const ar: Record<MessageKey, string> = {
   revokeSession: 'إنهاء هذه الجلسة',
   logoutAll: 'الخروج من جميع الأجهزة',
   remindersAutomatic:
-    'تستمر التذكيرات تلقائيًا حسب جدول العلاج المحفوظ. اسمح بالإشعارات وبالمنبّهات على Android، وافتح التطبيق متصلًا بالإنترنت بعد تعديل العلاج لتحديث الجدول المحفوظ.',
+    'اختار الروشتة من أدويتي ← روشتاتي ← ⋮ لإضافتها للتذكيرات. التذكيرات المختارة بتستمر تلقائيًا. اسمح بالإشعارات وبالمنبّهات، وافتح التطبيق بالإنترنت بعد تعديل العلاج.',
   remindersOff: 'التذكيرات متوقفة.',
   disableReminders: 'إيقاف التذكيرات',
   remindersNativeBuild:
@@ -497,7 +497,7 @@ const ar: Record<MessageKey, string> = {
     'اسمح بالمنبّهات والتذكيرات من إعدادات Android، ثم فعّل التذكيرات مرة أخرى.',
   remindersRequirePush:
     'لا يمكن جدولة هذا العلاج كاملًا محليًا على هذا iPhone. يلزم تجهيز إشعارات الخلفية قبل تفعيل التذكيرات.',
-  remindersChannelDisabled: 'اسمح بإشعارات الدواء من إعدادات الهاتف، ثم حاول مجددًا.',
+  remindersChannelDisabled: 'اسمح بإشعارات منبّه الدواء بأهمية عالية من إعدادات الهاتف، ثم حاول مجددًا.',
   remindersUnavailable: 'تعذّر جدولة التذكيرات كاملةً. حاول مرة أخرى.',
   remindersRefreshFailed:
     'تعذّر تحديث التذكيرات. قد يظل آخر جدول محفوظ فعّالًا. اتصل بالإنترنت وحاول مجددًا.',

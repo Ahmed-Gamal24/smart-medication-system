@@ -39,3 +39,16 @@ The signed local Android preview was verified on 2026-10-19 (Cairo). Its actual 
 build source map also contains 716 source entries with neither advisory package present.
 All 21 packaged native libraries passed the static 16 KB ELF checks. These packaging
 results do not resolve the fifteen reported tooling findings or replace device testing.
+
+
+## Patient sharing dependency check — 2026-11-06
+
+Mobile 0.3.0 adds SDK-compatible Expo Print, Sharing, FileSystem and Asset modules,
+plus react-native-qrcode-svg using the existing SVG renderer. The resolved lockfile
+is committed with source; this change does not add a document conversion service.
+The current npm audit reports 10 findings (1 low, 6 moderate, 3 high), principally
+through Expo build/configuration tooling. No forced SDK downgrade was applied.
+The new iOS source-map reachability check passes with node-forge and braces absent;
+the final Android build uses the same runtime check. These checks do not establish
+that all tooling or runtime dependencies are vulnerability-free. Reassess the full
+lockfile before a public release.

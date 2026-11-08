@@ -253,7 +253,10 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
       {doses.data?.length === 0 && (
         <Empty
           title={w('No scheduled doses today', 'مفيش جرعات محددة النهارده')}
-          body={t('emptyDayBody')}
+          body={w(
+            'Your doctor’s prescriptions stay in My medicines → My prescriptions. Open ⋮ there to choose reminders, or add your own medicine.',
+            'روشتات الطبيب موجودة في أدويتي ← روشتاتي. افتح ⋮ لاختيار التذكيرات، أو أضف دواءك بنفسك.',
+          )}
           action={w('View or add my medicines', 'عرض أدويتي أو إضافة دواء')}
           onPress={() => navigate('treatment')}
         />
@@ -297,6 +300,12 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
       {doses.data && doses.data.length >= 500 && (
         <Notice tone="warning">{t('historyLimit')}</Notice>
       )}
+      <MenuRow
+        icon="qr"
+        title={w('My sharing QR', 'رمز المشاركة الخاص بي')}
+        detail={w('Show it to your doctor or caregiver', 'اعرضه لطبيبك أو مرافقك')}
+        onPress={() => navigate('patient-code')}
+      />
       <MenuRow
         icon="clock"
         title={w('My dose history', 'سجل جرعاتي')}
