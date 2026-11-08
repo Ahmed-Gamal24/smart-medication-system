@@ -1,26 +1,21 @@
 package dev.smart.medication.app.userdevices.entity;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+
+import org.hibernate.annotations.UuidGenerator;
+
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-import org.hibernate.annotations.UuidGenerator;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EntityListeners;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-
 @Entity
 @Table(name = "user_devices")
-@EntityListeners(AuditingEntityListener.class)
 public class UserDevice {
 
-    @Id
-    @UuidGenerator
-    private UUID id;
+    @Id @UuidGenerator private UUID id;
 
     @Column(name = "user_id", nullable = false)
     private UUID userId;
@@ -37,7 +32,6 @@ public class UserDevice {
     @Column(name = "is_active", nullable = false)
     private boolean isActive;
 
-    @CreatedDate
     @Column(name = "created_at", updatable = false)
     private OffsetDateTime createdAt;
 
@@ -106,5 +100,12 @@ public class UserDevice {
 
     public void setLastUsedAt(OffsetDateTime lastUsedAt) {
         this.lastUsedAt = lastUsedAt;
+    }
+
+    @PrePersist
+    public void initializeCreationTime() {
+        if (createdAt == null) {
+            createdAt = OffsetDateTime.now();
+        }
     }
 }

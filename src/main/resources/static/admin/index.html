@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>دواك · إدارة المنصة</title>
+    <link rel="icon" href="assets/dawak-icon.png" />
+    <link rel="stylesheet" href="admin.css" />
+    <script type="module" src="admin.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">انتقل للمحتوى</a>
+    <section id="login-view" class="login-layout" aria-labelledby="login-title">
+      <div class="login-story">
+        <div class="wordmark">
+          <img src="assets/dawak-icon.png" alt="" /><span
+            >دواك<span class="brand-caption">إدارة المنصة</span></span
+          >
+        </div>
+        <div>
+          <span class="eyebrow">رعاية أبسط. إدارة أوضح.</span>
+          <h1>كل ما يحتاجه<br />مجتمع دواك،<br /><em>في مكان واحد.</em></h1>
+          <p>راجع انضمام الأطباء، تابع نمو المنصة، واطمئن على سير العمل.</p>
+        </div>
+        <span class="story-footer">مساحة مخصّصة لإدارة المنصة</span>
+      </div>
+      <div class="login-panel">
+        <form id="login-form" class="login-card">
+          <span class="eyebrow">أهلًا بعودتك</span>
+          <h2 id="login-title">دخول صاحب المنصة</h2>
+          <p class="muted">استخدم حساب المدير المُجهّز على السيرفر.</p>
+          <label
+            >البريد الإلكتروني<input
+              name="email"
+              type="email"
+              autocomplete="username"
+              dir="ltr"
+              required
+              maxlength="255"
+          /></label>
+          <label
+            >كلمة المرور<input
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              dir="ltr"
+              required
+          /></label>
+          <p id="login-error" class="error" role="alert" hidden></p>
+          <button class="button primary" type="submit">
+            تسجيل الدخول <span aria-hidden="true">←</span>
+          </button>
+          <p class="login-note">
+            الجلسة تخص هذه الصفحة. إغلاقها أو إعادة تحميلها يتطلب تسجيل الدخول
+            مجددًا.
+          </p>
+        </form>
+      </div>
+    </section>
+    <div id="workspace" class="workspace" hidden>
+      <aside class="sidebar" aria-label="القائمة الرئيسية">
+        <a href="#overview" class="wordmark"
+          ><img src="assets/dawak-icon.png" alt="" /><span
+            >دواك<span class="brand-caption">إدارة المنصة</span></span
+          ></a
+        >
+        <span class="nav-label">مساحة الإدارة</span>
+        <nav id="navigation">
+          <a href="#overview" data-view="overview"
+            ><span data-icon="overview"></span>نظرة عامة</a
+          >
+          <a href="#applications" data-view="applications"
+            ><span data-icon="doctors"></span>طلبات الأطباء<span
+              id="pending-badge"
+              class="nav-count"
+              hidden
+            ></span
+          ></a>
+          <a href="#accounts" data-view="accounts"
+            ><span data-icon="users"></span>الحسابات</a
+          >
+          <a href="#devices" data-view="devices"
+            ><span data-icon="device"></span>الأجهزة الذكية</a
+          >
+          <a href="#activity" data-view="activity"
+            ><span data-icon="activity"></span>سجل الإجراءات</a
+          >
+          <a href="#operations" data-view="operations"
+            ><span data-icon="pulse"></span>حالة النظام</a
+          >
+        </nav>
+        <div class="sidebar-bottom">
+          <span class="owner-avatar" aria-hidden="true">م</span>
+          <div>
+            <strong id="administrator-name">مدير المنصة</strong
+            ><small>صلاحية المدير</small>
+          </div>
+          <button
+            id="logout"
+            class="icon-button"
+            type="button"
+            aria-label="تسجيل الخروج"
+          >
+            <span data-icon="logout"></span>
+          </button>
+        </div>
+      </aside>
+      <main id="content" tabindex="-1">
+        <header class="topbar">
+          <div>
+            <span class="eyebrow">دواك / إدارة المنصة</span>
+            <h1 id="page-title">نظرة عامة</h1>
+          </div>
+          <div class="header-actions">
+            <span id="update-time" class="muted"></span
+            ><button id="refresh" class="button secondary" type="button">
+              <span data-icon="refresh"></span>تحديث
+            </button>
+          </div>
+        </header>
+        <p id="page-description" class="page-description muted"></p>
+        <div id="page-error" role="alert" class="error page-error" hidden></div>
+        <div id="view-content" aria-busy="false"></div>
+        <footer class="page-footer">
+          دواك · إدارة المنصة <span>تُسجّل الإجراءات الحساسة للمراجعة.</span>
+        </footer>
+      </main>
+    </div>
+    <dialog id="action-dialog" aria-labelledby="dialog-title">
+      <div id="dialog-content"></div>
+    </dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <noscript>يلزم تفعيل JavaScript لاستخدام لوحة الإدارة.</noscript>
+  </body>
+</html>

@@ -1,30 +1,29 @@
 package dev.smart.medication.app.prescriptions.entity;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.UUID;
-
-import org.hibernate.annotations.UuidGenerator;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EntityListeners;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.UuidGenerator;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
 @Entity
 @Table(name = "prescriptions")
-@EntityListeners(AuditingEntityListener.class)
 public class Prescription {
 
-    @Id
-    @UuidGenerator
-    private UUID id;
+    @Id @UuidGenerator private UUID id;
 
-    @Column(name = "doctor_id", nullable = false)
+    @Column(name = "doctor_id")
     private UUID doctorId;
+
+    @Column(name = "source", nullable = false)
+    private String source = "doctor";
+
+    public String getSource() { return source; }
 
     @Column(name = "patient_id", nullable = false)
     private UUID patientId;
@@ -44,9 +43,13 @@ public class Prescription {
     @Column(name = "status", nullable = false)
     private String status;
 
-    @CreatedDate
     @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
+    private OffsetDateTime createdAt;
+
+    @jakarta.persistence.PrePersist
+    void initializeTimestamp() {
+        if (createdAt == null) createdAt = OffsetDateTime.now(java.time.ZoneOffset.UTC);
+    }
 
     public UUID getId() {
         return id;
@@ -112,11 +115,11 @@ public class Prescription {
         this.status = status;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public OffsetDateTime getCreatedAt() {
         return createdAt;
     }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public void setCreatedAt(OffsetDateTime createdAt) {
         this.createdAt = createdAt;
     }
 }

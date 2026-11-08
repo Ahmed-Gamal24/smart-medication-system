@@ -1,0 +1,26 @@
+name: smart-medication-production
+services:
+  app:
+    build: .
+    env_file:
+      - ${PRODUCTION_ENV_FILE:?Set PRODUCTION_ENV_FILE to your private server configuration}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    mem_limit: 1g
+    restart: unless-stopped
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.80.0/24
+          gateway: 172.30.80.1

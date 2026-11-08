@@ -1,0 +1,233 @@
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import Constants from 'expo-constants';
+import { Alert, AppState, Platform } from 'react-native';
+import { TreatmentValidationError } from './core/treatment';
+import { ProfileValidationError } from './core/profile';
+import { ApiClient, ApiError, UserFacingError } from './core/client';
+import { OfflineQueue } from './core/offlineQueue';
+import type { Session, User } from './core/types';
+import { ReminderError } from './core/reminders';
+import { ReminderSync } from './core/reminderSync';
+import { enablePush, pushBuildConfigured } from './platform/push';
+import {
+  clearReminders,
+  enableReminders,
+  configureReminderPresentation,
+  bindReminderAccount,
+} from './platform/reminders';
+import { privateStorage } from './platform/storage';
+import { translate, type MessageKey } from './i18n';
+
+type Context = {
+  api: ApiClient;
+  queue: OfflineQueue;
+  session: Session | null;
+  user: User | null;
+  ready: boolean;
+  language: 'en' | 'ar';
+  setLanguage: (value: 'en' | 'ar') => Promise<void>;
+  t: (key: MessageKey) => string;
+  reloadUser: () => Promise<void>;
+  refreshReminders: () => Promise<void>;
+  setReminders: (enabled: boolean) => Promise<boolean>;
+  reminderStatus: 'off' | 'local' | 'remote' | 'denied' | null;
+  reminderProblem: MessageKey | null;
+  report: (error: unknown) => void;
+};
+const AppContext = createContext<Context | null>(null);
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null),
+    [user, setUser] = useState<User | null>(null),
+    [ready, setReady] = useState(false),
+    [language, languageState] = useState<'en' | 'ar'>('en');
+  const [reminderStatus, setReminderStatus] = useState<
+    'off' | 'local' | 'remote' | 'denied' | null
+  >(null);
+  const [reminderProblem, setReminderProblem] = useState<MessageKey | null>(null);
+  const [api] = useState(() => {
+    const url =
+      Constants.expoConfig?.extra?.apiOrigin ??
+      process.env.EXPO_PUBLIC_API_URL ??
+      'http://10.0.2.2:8080';
+    const localPreview = Constants.expoConfig?.extra?.buildChannel === 'local-preview';
+    if (!__DEV__ && !localPreview && !url.startsWith('https://'))
+      throw new Error('A production HTTPS API origin is required');
+    return new ApiClient({
+      baseURL: url,
+      storage: privateStorage,
+      changed: (value) => {
+        setSession(value);
+        if (!value) clearReminders().catch(() => {});
+        else
+          bindReminderAccount(value.userId, () => api.current()?.userId === value.userId).catch(
+            () => {},
+          );
+      },
+    });
+  });
+  const [queue] = useState(() => new OfflineQueue(privateStorage));
+  const [reminderSync] = useState(
+    () =>
+      new ReminderSync(api, privateStorage, {
+        platform: Platform.OS === 'android' ? 'android' : Platform.OS === 'ios' ? 'ios' : 'other',
+        configure: enableReminders,
+        clear: clearReminders,
+        remoteConfigured: pushBuildConfigured,
+        enableRemote: (ask) => enablePush(api, ask),
+      }),
+  );
+  const t = (key: MessageKey) => translate(language, key);
+  const report = (error: unknown) =>
+    Alert.alert(
+      t('error'),
+      error instanceof ReminderError
+        ? t(error.code)
+        : error instanceof UserFacingError
+          ? error.message
+          : error instanceof TreatmentValidationError || error instanceof ProfileValidationError
+            ? t(error.code)
+            : error instanceof ApiError && error.status === 0
+              ? t('connection')
+              : language === 'ar'
+                ? t('tryAgain')
+                : error instanceof Error
+                  ? error.message
+                  : t('tryAgain'),
+    );
+  const reloadUser = async () => {
+    const current = api.current();
+    const epoch = api.epoch();
+    if (current) {
+      const value = await api.request<User>('/users/' + current.userId);
+      if (api.epoch() === epoch && api.current()?.userId === current.userId) setUser(value);
+    }
+  };
+  useEffect(() => {
+    configureReminderPresentation(() => !!api.current());
+  }, [api]);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const saved = await privateStorage.get('language');
+        if (saved === 'ar' || saved === 'en') languageState(saved);
+        await api.restore();
+      } catch {
+        if (active)
+          Alert.alert(
+            'Dawak · دواك',
+            'Secure account storage is unavailable. Unlock your device and try again.',
+          );
+      } finally {
+        if (active) setReady(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [api]);
+  useEffect(() => {
+    if (ready && !session && !api.current()) clearReminders().catch(() => {});
+  }, [ready, session?.userId]);
+  useEffect(() => {
+    setUser(null);
+    if (session) reloadUser().catch(report);
+  }, [session?.userId, session?.accessToken]);
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && api.current()) reloadUser().catch(() => {});
+    });
+    return () => listener.remove();
+  }, [api]);
+  const syncReminders = async (ask = false) => {
+    const epoch = api.epoch();
+    try {
+      const mode = await reminderSync.sync(t('brand'), t('reminderBody'), ask);
+      if (api.epoch() !== epoch || mode === 'stale') return;
+      setReminderStatus(mode);
+      setReminderProblem(mode === 'denied' ? 'permissionDenied' : null);
+      return mode;
+    } catch (error) {
+      if (api.epoch() !== epoch) return;
+      setReminderProblem(error instanceof ReminderError ? error.code : 'remindersRefreshFailed');
+      if (error instanceof ReminderError && error.code === 'remindersRequirePush')
+        setReminderStatus('off');
+      if (ask) throw error;
+    }
+  };
+  const refreshReminders = async () => {
+    await syncReminders();
+  };
+  const setReminders = async (enabled: boolean) => {
+    if (enabled) {
+      const mode = await syncReminders(true);
+      return mode === 'local' || mode === 'remote';
+    } else {
+      const epoch = api.epoch();
+      await reminderSync.disable();
+      if (api.epoch() === epoch) {
+        setReminderStatus('off');
+        setReminderProblem(null);
+      }
+      return api.epoch() === epoch;
+    }
+  };
+  useEffect(() => {
+    setReminderStatus(null);
+    setReminderProblem(null);
+  }, [session?.userId]);
+  useEffect(() => {
+    if (!ready || !session || !user?.emailVerified) return;
+    const rearm = async () => {
+      if (session.role === 'patient') {
+        await refreshReminders();
+        return;
+      }
+      if (
+        pushBuildConfigured() &&
+        (await privateStorage.get('push-' + session.userId)) === 'true'
+      ) {
+        const capability = await api.request<{ enabled: boolean }>(
+          '/api/push-devices/capabilities',
+        );
+        if (capability.enabled) await enablePush(api, false);
+      }
+    };
+    rearm().catch(() => {});
+    const subscription = AppState.addEventListener('change', (value) => {
+      if (value === 'active') rearm().catch(() => {});
+    });
+    return () => subscription.remove();
+  }, [ready, session?.userId, user?.emailVerified, language]);
+  const setLanguage = async (value: 'en' | 'ar') => {
+    await privateStorage.set('language', value);
+    languageState(value);
+  };
+  return (
+    <AppContext.Provider
+      value={{
+        api,
+        queue,
+        session,
+        user,
+        ready,
+        language,
+        setLanguage,
+        t,
+        reloadUser,
+        report,
+        refreshReminders,
+        setReminders,
+        reminderStatus,
+        reminderProblem,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+}
+export function useApp() {
+  const value = useContext(AppContext);
+  if (!value) throw new Error('Missing application context');
+  return value;
+}

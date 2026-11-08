@@ -5,6 +5,25 @@ import java.util.UUID;
 
 public class BoxCompartmentResponse {
 
+    private String drugName;
+    private String dosage;
+
+    public String getDrugName() {
+        return drugName;
+    }
+
+    public void setDrugName(String value) {
+        drugName = value;
+    }
+
+    public String getDosage() {
+        return dosage;
+    }
+
+    public void setDosage(String value) {
+        dosage = value;
+    }
+
     private UUID id;
     private UUID boxId;
     private UUID medicationId;

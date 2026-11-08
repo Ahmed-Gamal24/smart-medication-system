@@ -1,28 +1,42 @@
 package dev.smart.medication.app.caregivers.entity;
 
-import java.time.OffsetDateTime;
-import java.util.UUID;
-
-import org.hibernate.annotations.UuidGenerator;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.UuidGenerator;
+
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
 @Entity
 @Table(name = "caregiver_relations")
 public class CaregiverRelation {
 
-    @Id
-    @UuidGenerator
-    private UUID id;
+    @Id @UuidGenerator private UUID id;
 
     @Column(name = "caregiver_user_id", nullable = false)
     private UUID caregiverUserId;
 
     @Column(name = "patient_user_id", nullable = false)
     private UUID patientUserId;
+
+    @org.hibernate.annotations.Formula(
+            "(select u.full_name from users u where u.id = caregiver_user_id)")
+    private String caregiverName;
+
+    @org.hibernate.annotations.Formula(
+            "(select u.full_name from users u where u.id = patient_user_id)")
+    private String patientName;
+
+    public String getCaregiverName() {
+        return caregiverName;
+    }
+
+    public String getPatientName() {
+        return patientName;
+    }
 
     @Column(name = "relation_type")
     private String relationType;

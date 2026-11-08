@@ -1,15 +1,23 @@
 package dev.smart.medication.app.userdevices.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public class CreateUserDeviceRequest {
 
-    private UUID userId;
+    @NotNull private UUID userId;
+
+    @jakarta.validation.constraints.NotBlank
+    @jakarta.validation.constraints.Size(max = 255)
     private String fcmToken;
+
+    @jakarta.validation.constraints.Pattern(regexp = "android|ios")
     private String deviceType;
+
     private String deviceName;
-    private boolean isActive;
+    private boolean isActive = true;
     private OffsetDateTime lastUsedAt;
 
     public UUID getUserId() {

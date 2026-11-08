@@ -1,27 +1,20 @@
 package dev.smart.medication.app.user.entity;
 
-import java.time.LocalDateTime;
-import java.util.UUID;
-
-import org.hibernate.annotations.UuidGenerator;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.annotation.LastModifiedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EntityListeners;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.UuidGenerator;
+
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
 @Entity
 @Table(name = "users")
-@EntityListeners(AuditingEntityListener.class)
 public class User {
 
-    @Id
-    @UuidGenerator
-    private UUID id;
+    @Id @UuidGenerator private UUID id;
 
     @Column(name = "full_name")
     private String fullName;
@@ -47,15 +40,47 @@ public class User {
     @Column(name = "is_active")
     private boolean isActive;
 
-    @CreatedDate
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
+    @Column(name = "security_version", nullable = false)
+    private long securityVersion;
 
-    @LastModifiedDate
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified;
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(boolean emailVerified) {
+        this.emailVerified = emailVerified;
+    }
+
+    public long getSecurityVersion() {
+        return securityVersion;
+    }
+
+    public void invalidateCredentials() {
+        securityVersion++;
+    }
+
+    @Column(name = "created_at", updatable = false)
+    private OffsetDateTime createdAt;
+
     @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
+    private OffsetDateTime updatedAt;
 
     // getters and setters
+    @jakarta.persistence.PrePersist
+    void initializeTimestamps() {
+        OffsetDateTime now = OffsetDateTime.now(java.time.ZoneOffset.UTC);
+        if (createdAt == null) createdAt = now;
+        updatedAt = now;
+    }
+
+    @jakarta.persistence.PreUpdate
+    void updateTimestamp() {
+        updatedAt = OffsetDateTime.now(java.time.ZoneOffset.UTC);
+    }
+
     public UUID getId() {
         return id;
     }
@@ -128,19 +153,19 @@ public class User {
         isActive = active;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public OffsetDateTime getCreatedAt() {
         return createdAt;
     }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public void setCreatedAt(OffsetDateTime createdAt) {
         this.createdAt = createdAt;
     }
 
-    public LocalDateTime getUpdatedAt() {
+    public OffsetDateTime getUpdatedAt() {
         return updatedAt;
     }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
+    public void setUpdatedAt(OffsetDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
 }

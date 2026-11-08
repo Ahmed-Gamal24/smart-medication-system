@@ -2,22 +2,25 @@ package dev.smart.medication.app.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.UUID;
+import dev.smart.medication.app.auth.dto.AuthResponse;
+import dev.smart.medication.app.auth.dto.LoginRequest;
+import dev.smart.medication.app.auth.service.AuthService;
+import dev.smart.medication.app.support.IsolatedPostgresDatabase;
+import dev.smart.medication.app.user.dto.CreateUserRequest;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
 
-import dev.smart.medication.app.auth.dto.AuthResponse;
-import dev.smart.medication.app.auth.dto.LoginRequest;
-import dev.smart.medication.app.auth.service.AuthService;
-import dev.smart.medication.app.user.dto.CreateUserRequest;
+import java.util.UUID;
 
 @SpringBootTest
+@IsolatedPostgresDatabase
+@Transactional
 class AuthServiceTest {
 
-    @Autowired
-    private AuthService authService;
+    @Autowired private AuthService authService;
 
     @Test
     void registerAndLoginShouldIssueJwtTokens() {

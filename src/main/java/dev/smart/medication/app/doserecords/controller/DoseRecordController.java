@@ -1,11 +1,13 @@
 package dev.smart.medication.app.doserecords.controller;
 
-import java.util.List;
-import java.util.UUID;
-import java.util.stream.Collectors;
+import dev.smart.medication.app.doserecords.dto.CreateDoseRecordRequest;
+import dev.smart.medication.app.doserecords.dto.DoseRecordResponse;
+import dev.smart.medication.app.doserecords.entity.DoseRecord;
+import dev.smart.medication.app.doserecords.service.DoseRecordService;
+
+import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
-import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,10 +18,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import dev.smart.medication.app.doserecords.dto.CreateDoseRecordRequest;
-import dev.smart.medication.app.doserecords.dto.DoseRecordResponse;
-import dev.smart.medication.app.doserecords.entity.DoseRecord;
-import dev.smart.medication.app.doserecords.service.DoseRecordService;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/dose-records")
@@ -32,18 +33,9 @@ public class DoseRecordController {
     }
 
     @PostMapping
-    public ResponseEntity<DoseRecordResponse> createDoseRecord(@Valid @RequestBody CreateDoseRecordRequest request) {
-        DoseRecord doseRecord = new DoseRecord();
-        doseRecord.setMedicationId(request.getMedicationId());
-        doseRecord.setPatientId(request.getPatientId());
-        doseRecord.setScheduleId(request.getScheduleId());
-        doseRecord.setCompartmentId(request.getCompartmentId());
-        doseRecord.setScheduledAt(
-                request.getScheduledAt() != null ? request.getScheduledAt() : java.time.OffsetDateTime.now());
-        doseRecord.setTakenAt(request.getTakenAt() != null ? request.getTakenAt() : java.time.OffsetDateTime.now());
-        doseRecord.setStatus(normalizeStatus(request.getStatus()));
-        doseRecord.setConfirmedBy(request.getConfirmedBy() != null ? request.getConfirmedBy() : "app");
-        doseRecord.setNotes(request.getNotes());
+    public ResponseEntity<DoseRecordResponse> createDoseRecord(
+            @Valid @RequestBody CreateDoseRecordRequest request) {
+        DoseRecord doseRecord = fromRequest(request);
 
         DoseRecord created = doseRecordService.createDoseRecord(doseRecord);
         return ResponseEntity.ok(toResponse(created));
@@ -52,13 +44,13 @@ public class DoseRecordController {
     @GetMapping
     public ResponseEntity<List<DoseRecordResponse>> getDoseRecords(
             @RequestParam(required = false) UUID patientId) {
-        List<DoseRecord> records = patientId == null
-                ? doseRecordService.getAllDoseRecords()
-                : doseRecordService.getDoseRecordsByPatientId(patientId);
+        List<DoseRecord> records =
+                patientId == null
+                        ? doseRecordService.getAllDoseRecords()
+                        : doseRecordService.getDoseRecordsByPatientId(patientId);
 
-        List<DoseRecordResponse> response = records.stream()
-                .map(this::toResponse)
-                .collect(Collectors.toList());
+        List<DoseRecordResponse> response =
+                records.stream().map(this::toResponse).collect(Collectors.toList());
         return ResponseEntity.ok(response);
     }
 
@@ -68,19 +60,9 @@ public class DoseRecordController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<DoseRecordResponse> updateDoseRecord(@PathVariable UUID id,
-            @Valid @RequestBody CreateDoseRecordRequest request) {
-        DoseRecord doseRecord = new DoseRecord();
-        doseRecord.setMedicationId(request.getMedicationId());
-        doseRecord.setPatientId(request.getPatientId());
-        doseRecord.setScheduleId(request.getScheduleId());
-        doseRecord.setCompartmentId(request.getCompartmentId());
-        doseRecord.setScheduledAt(
-                request.getScheduledAt() != null ? request.getScheduledAt() : java.time.OffsetDateTime.now());
-        doseRecord.setTakenAt(request.getTakenAt() != null ? request.getTakenAt() : java.time.OffsetDateTime.now());
-        doseRecord.setStatus(normalizeStatus(request.getStatus()));
-        doseRecord.setConfirmedBy(request.getConfirmedBy() != null ? request.getConfirmedBy() : "app");
-        doseRecord.setNotes(request.getNotes());
+    public ResponseEntity<DoseRecordResponse> updateDoseRecord(
+            @PathVariable UUID id, @Valid @RequestBody CreateDoseRecordRequest request) {
+        DoseRecord doseRecord = fromRequest(request);
 
         return ResponseEntity.ok(toResponse(doseRecordService.updateDoseRecord(id, doseRecord)));
     }
@@ -106,20 +88,26 @@ public class DoseRecordController {
         return response;
     }
 
-    private String normalizeStatus(String status) {
-        if (status == null || status.isBlank()) {
-            return "taken";
+    private DoseRecord fromRequest(CreateDoseRecordRequest request) {
+        DoseRecord record = new DoseRecord();
+        record.setMedicationId(request.getMedicationId());
+        record.setPatientId(request.getPatientId());
+        record.setScheduleId(request.getScheduleId());
+        record.setCompartmentId(request.getCompartmentId());
+        record.setScheduledAt(request.getScheduledAt());
+        record.setStatus(request.getStatus());
+        boolean taken = "taken".equals(request.getStatus()) || "late".equals(request.getStatus());
+        if (!taken && request.getTakenAt() != null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Only taken or late doses may have takenAt");
         }
-
-        String value = status.trim().toLowerCase();
-        switch (value) {
-            case "pending":
-            case "taken":
-            case "missed":
-            case "skipped":
-                return value;
-            default:
-                return "taken";
-        }
+        record.setTakenAt(
+                taken && request.getTakenAt() == null
+                        ? java.time.OffsetDateTime.now()
+                        : request.getTakenAt());
+        record.setConfirmedBy(request.getConfirmedBy() == null ? "app" : request.getConfirmedBy());
+        record.setNotes(request.getNotes());
+        return record;
     }
 }

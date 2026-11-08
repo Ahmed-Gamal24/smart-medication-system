@@ -1,11 +1,13 @@
 package dev.smart.medication.app.smartbox.controller;
 
-import java.util.List;
-import java.util.UUID;
-import java.util.stream.Collectors;
+import dev.smart.medication.app.smartbox.dto.BoxCompartmentResponse;
+import dev.smart.medication.app.smartbox.dto.CreateBoxCompartmentRequest;
+import dev.smart.medication.app.smartbox.entity.BoxCompartment;
+import dev.smart.medication.app.smartbox.service.BoxCompartmentService;
+
+import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
-import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,10 +17,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import dev.smart.medication.app.smartbox.dto.BoxCompartmentResponse;
-import dev.smart.medication.app.smartbox.dto.CreateBoxCompartmentRequest;
-import dev.smart.medication.app.smartbox.entity.BoxCompartment;
-import dev.smart.medication.app.smartbox.service.BoxCompartmentService;
+import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/box-compartments")
@@ -45,10 +45,14 @@ public class BoxCompartmentController {
     }
 
     @GetMapping
-    public ResponseEntity<List<BoxCompartmentResponse>> getAllBoxCompartments() {
-        List<BoxCompartmentResponse> response = boxCompartmentService.getAllBoxCompartments().stream()
-                .map(this::mapToResponse)
-                .collect(Collectors.toList());
+    public ResponseEntity<List<BoxCompartmentResponse>> getAllBoxCompartments(
+            @org.springframework.web.bind.annotation.RequestParam(required = false) UUID boxId) {
+        var values = boxCompartmentService.getAllBoxCompartments(boxId);
+        var labels = boxCompartmentService.medicationLabels(values);
+        List<BoxCompartmentResponse> response =
+                values.stream()
+                        .map(value -> mapToResponse(value, labels.get(value.getId())))
+                        .toList();
         return ResponseEntity.ok(response);
     }
 
@@ -58,8 +62,8 @@ public class BoxCompartmentController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<BoxCompartmentResponse> updateBoxCompartment(@PathVariable UUID id,
-            @Valid @RequestBody CreateBoxCompartmentRequest request) {
+    public ResponseEntity<BoxCompartmentResponse> updateBoxCompartment(
+            @PathVariable UUID id, @Valid @RequestBody CreateBoxCompartmentRequest request) {
         BoxCompartment boxCompartment = new BoxCompartment();
         boxCompartment.setBoxId(request.getBoxId());
         boxCompartment.setMedicationId(request.getMedicationId());
@@ -67,7 +71,8 @@ public class BoxCompartmentController {
         boxCompartment.setLocked(request.isLocked());
         boxCompartment.setLastOpenedAt(request.getLastOpenedAt());
 
-        return ResponseEntity.ok(mapToResponse(boxCompartmentService.updateBoxCompartment(id, boxCompartment)));
+        return ResponseEntity.ok(
+                mapToResponse(boxCompartmentService.updateBoxCompartment(id, boxCompartment)));
     }
 
     @DeleteMapping("/{id}")
@@ -76,8 +81,18 @@ public class BoxCompartmentController {
         return ResponseEntity.noContent().build();
     }
 
-    private BoxCompartmentResponse mapToResponse(BoxCompartment boxCompartment) {
+    private BoxCompartmentResponse mapToResponse(BoxCompartment value) {
+        return mapToResponse(
+                value, boxCompartmentService.medicationLabels(List.of(value)).get(value.getId()));
+    }
+
+    private BoxCompartmentResponse mapToResponse(
+            BoxCompartment boxCompartment, BoxCompartmentService.MedicationLabel label) {
         BoxCompartmentResponse response = new BoxCompartmentResponse();
+        if (label != null) {
+            response.setDrugName(label.drugName());
+            response.setDosage(label.dosage());
+        }
         response.setId(boxCompartment.getId());
         response.setBoxId(boxCompartment.getBoxId());
         response.setMedicationId(boxCompartment.getMedicationId());

@@ -1,5 +1,12 @@
 HELP.md
 target/
+.env
+.env.*
+!.env.example
+.envrc
+/backups/
+*.log
+*.pid
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
@@ -31,3 +38,25 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# React Native / Expo
+node_modules/
+.expo/
+mobile/dist-preview/
+mobile/android/
+mobile/ios/
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+
+# Generated native preview packages
+mobile/artifacts/
+mobile/.preview-signing/
+
+# Local toolchains and resumable native build workspaces
+.local-tools/
+.local-build/
+.gradle/
+.cxx/
+__pycache__/

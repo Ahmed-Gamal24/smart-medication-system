@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
 public class CreateUserRequest {
 
     @NotBlank
+    @jakarta.validation.constraints.Size(max = 255)
     private String fullName;
 
     @NotBlank
@@ -17,16 +18,19 @@ public class CreateUserRequest {
 
     @NotBlank
     @Email
+    @jakarta.validation.constraints.Size(max = 255)
     private String email;
 
     private String phone;
 
     @NotBlank
     @Pattern(regexp = "doctor|patient|caregiver")
+    @jakarta.validation.constraints.Size(max = 255)
     private String role;
 
     @NotNull
     @Pattern(regexp = "ar|en")
+    @jakarta.validation.constraints.Size(max = 255)
     private String preferredLanguage;
 
     private String profilePictureUrl;

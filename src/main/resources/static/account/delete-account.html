@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Delete account — Dawak</title>
+    <link rel="stylesheet" href="account.css" />
+    <script src="delete-account.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <p class="brand">Dawak</p>
+      <h1 id="title">Delete your account</h1>
+      <p id="description">
+        Deletion removes your account, patient records, device links, sharing
+        relationships and active sessions. Prescriptions you issued to other
+        patients remain in their records with a deleted-clinician reference.
+        Security audit events and copies in existing backups can remain under
+        the operator's retention policy.
+      </p>
+      <p id="warning">
+        This action cannot be undone. Pending confirmations stored on your phone
+        are not synchronized after deletion.
+      </p>
+      <form id="delete-form">
+        <div id="email-fields">
+          <label for="email" id="email-label">Account email address</label
+          ><input
+            id="email"
+            name="email"
+            type="email"
+            autocomplete="email"
+            required
+            maxlength="255"
+          />
+        </div>
+        <button id="submit" type="submit">Send confirmation link</button>
+      </form>
+      <p id="status" role="status" aria-live="polite"></p>
+    </main>
+  </body>
+</html>

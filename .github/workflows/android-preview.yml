@@ -1,0 +1,61 @@
+name: Android preview APK
+on:
+  workflow_dispatch:
+    inputs:
+      api_origin:
+        description: HTTPS staging API origin (no credentials or path)
+        required: true
+        type: string
+      architectures:
+        description: CPU targets (ARM64 phone, x86_64 emulator, or both)
+        required: true
+        type: choice
+        default: arm64-v8a
+        options:
+          - arm64-v8a
+          - x86_64
+          - arm64-v8a,x86_64
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_origin }}
+      REACT_NATIVE_ARCHITECTURES: ${{ inputs.architectures }}
+      EXPO_NO_TELEMETRY: "1"
+      GRADLE_OPTS: -Dorg.gradle.daemon=false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install the required Android toolchain
+        run: sdkmanager 'platform-tools' 'platforms;android-37.0' 'build-tools;36.0.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Test artifact verification controls
+        run: python3 -m unittest discover -s ../ops/tests -p 'test_*.py'
+      - name: Compile and verify signed preview APK
+        run: npm run android:preview
+      - name: Verify native 16 KB ELF alignment
+        run: python3 ../ops/verify_android_elf.py artifacts/smart-medication-preview.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: smart-medication-android-preview
+          path: mobile/artifacts/*
+          if-no-files-found: error
+          retention-days: 7

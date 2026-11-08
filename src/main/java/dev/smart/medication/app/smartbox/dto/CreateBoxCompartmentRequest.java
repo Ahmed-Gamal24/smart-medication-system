@@ -1,14 +1,20 @@
 package dev.smart.medication.app.smartbox.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public class CreateBoxCompartmentRequest {
 
-    private UUID boxId;
+    @NotNull private UUID boxId;
     private UUID medicationId;
+
+    @NotNull
+    @jakarta.validation.constraints.Min(1)
     private Integer compartmentNumber;
-    private boolean isLocked;
+
+    private boolean isLocked = true;
     private OffsetDateTime lastOpenedAt;
 
     public UUID getBoxId() {

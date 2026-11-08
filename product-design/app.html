@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light" />
+    <title>دواك — Dawak · Mobile concept</title>
+    <link rel="stylesheet" href="assets/mobile.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <aside class="review-tools" aria-label="Prototype controls">
+      <a href="index.html"
+        >Dawak · <span lang="ar">تصميم تجريبي</span></a
+      >
+      <details>
+        <summary>Preview / معاينة</summary>
+        <div class="review-menu">
+          <label
+            >Role / الدور<select id="review-role">
+              <option value="patient">Patient / المريض</option>
+              <option value="doctor">Doctor / الطبيب</option>
+              <option value="caregiver">Caregiver / المرافق</option>
+            </select></label
+          >
+          <label
+            >Language / اللغة<select id="review-language">
+              <option value="ar">العربية</option>
+              <option value="en">English</option>
+            </select></label
+          >
+          <label
+            ><input id="review-large" type="checkbox" /> Text 200% / تكبير
+            الخط</label
+          >
+          <label
+            ><input id="review-offline" type="checkbox" /> Offline / دون
+            اتصال</label
+          >
+          <label
+            ><input id="review-access" type="checkbox" /> Sharing ended / انتهت
+            المشاركة</label
+          >
+          <button type="button" id="review-reset">
+            Reset fictional data / إعادة التجربة
+          </button>
+          <p>
+            Local fictional data only. No API, email, camera, real accounts or
+            medication actions.
+          </p>
+        </div>
+      </details>
+    </aside>
+    <div id="phone" class="phone" aria-label="دواك — Dawak">
+      <header id="app-header" class="app-header"></header>
+      <main id="screen" class="screen" tabindex="-1"></main>
+      <footer id="app-footer" class="app-footer" hidden></footer>
+      <nav id="app-nav" class="app-nav" aria-label="Main navigation"></nav>
+      <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
+    </div>
+  </body>
+</html>
