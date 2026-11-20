@@ -20,8 +20,14 @@ export type IconName =
   | 'search'
   | 'qr'
   | 'share'
-  | 'more';
+  | 'more'
+  | 'pin'
+  | 'map'
+  | 'phone';
 const paths: Partial<Record<IconName, string>> = {
+  pin: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
+  map: 'm3 5 6-3 6 3 6-3v17l-6 3-6-3-6 3Zm6-3v17m6-14v17',
+  phone: 'M5 3h4l2 5-3 2a13 13 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2C9 21 3 15 3 5a2 2 0 0 1 2-2Z',
   qr: 'M3 3h6v6H3Zm12 0h6v6h-6ZM3 15h6v6H3Zm12 0h2v2h-2Zm4 0h2v6h-6v-2',
   share: 'M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7',
   more: 'M12 4h.01M12 12h.01M12 20h.01',
@@ -45,7 +51,7 @@ const paths: Partial<Record<IconName, string>> = {
 export function Icon({
   name,
   size = 24,
-  color = '#225bd1',
+  color = '#0b6354',
   rtl = false,
 }: {
   name: IconName;

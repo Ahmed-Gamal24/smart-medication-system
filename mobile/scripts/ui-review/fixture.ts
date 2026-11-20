@@ -115,6 +115,37 @@ const treatments: any[] = [
     ],
   },
 ];
+// Directory fixture stays in this disposable browser harness, never in the shipped application.
+const directoryDoctor = '22222222-2222-4222-8222-222222222222';
+const clinics: any[] = [
+  {
+    id: '55555555-5555-4555-8555-555555555551',
+    name: 'عيادة المهندسين',
+    area: 'المهندسين',
+    address: 'عنوان تجريبي · Fictional address',
+    phone: '+201000000001',
+    latitude: 30.053,
+    longitude: 31.201,
+    timezone: 'Africa/Cairo',
+    published: true,
+    revision: 1,
+    hours: [{ day: 1, from: '17:00', to: '21:00' }],
+  },
+  {
+    id: '55555555-5555-4555-8555-555555555552',
+    name: 'عيادة مدينة نصر',
+    area: 'مدينة نصر',
+    address: 'عنوان تجريبي آخر',
+    phone: '+201000000002',
+    latitude: 30.055,
+    longitude: 31.34,
+    timezone: 'Africa/Cairo',
+    published: true,
+    revision: 1,
+    hours: [{ day: 3, from: '20:00', to: '02:00' }],
+  },
+];
+let directoryVisible = true;
 let doses: any[] = [
   {
     id: 'due-one',
@@ -181,7 +212,10 @@ Object.assign(window, {
 const originalFetch = globalThis.fetch;
 globalThis.fetch = async (input: any, options?: RequestInit) => {
   const url = new URL(typeof input === 'string' ? input : input.url, window.location.origin);
-  if (url.port !== '18080') return originalFetch(input, options);
+  // Expo web may expose the emulator development origin from its cached manifest.
+  // Intercept both explicit QA and default emulator origins; neither reaches a live API.
+  if (!['http://127.0.0.1:18080', 'http://10.0.2.2:8080'].includes(url.origin))
+    return originalFetch(input, options);
   const path = url.pathname,
     method = options?.method || 'GET',
     body = options?.body ? JSON.parse(String(options.body)) : {};
@@ -192,6 +226,63 @@ globalThis.fetch = async (input: any, options?: RequestInit) => {
         headers: { 'Content-Type': 'application/json' },
       }),
     );
+  if (path === '/api/doctor-directory/specialties') return result(['قلب وأوعية دموية', 'باطنة']);
+  if (path === '/api/doctor-directory') {
+    const matching = clinics.filter(
+      (c) => c.published && (c.area + ' ' + c.address).includes(url.searchParams.get('area') || ''),
+    );
+    return result({
+      items:
+        directoryVisible &&
+        matching.length &&
+        (!url.searchParams.get('name') || 'د. عمر حسن'.includes(url.searchParams.get('name')!)) &&
+        (!url.searchParams.get('specialty') ||
+          url.searchParams.get('specialty') === 'قلب وأوعية دموية')
+          ? [
+              {
+                id: directoryDoctor,
+                name: 'د. عمر حسن',
+                specialty: 'قلب وأوعية دموية',
+                clinic: matching[0],
+                clinics: matching,
+                clinicCount: matching.length,
+                distanceKm: url.searchParams.has('latitude') ? 1.4 : null,
+              },
+            ]
+          : [],
+      hasMore: false,
+    });
+  }
+  if (path === '/api/doctor-directory/' + directoryDoctor)
+    return directoryVisible
+      ? result({
+          id: directoryDoctor,
+          name: 'د. عمر حسن',
+          specialty: 'قلب وأوعية دموية',
+          bio: 'نبذة مهنية تجريبية للمراجعة فقط',
+          clinics: clinics.filter((c) => c.published),
+        })
+      : result({}, 404);
+  if (path === '/api/my-practice/profile')
+    return result({ visible: directoryVisible, clinics, bio: body.bio });
+  if (path === '/api/my-practice/visibility') {
+    directoryVisible = body.visible;
+    return result({ visible: directoryVisible, clinics });
+  }
+  if (path === '/api/my-practice') return result({ visible: directoryVisible, clinics });
+  if (path.startsWith('/api/my-practice/clinics/')) {
+    const id = path.split('/').pop(),
+      existing = clinics.find((c) => c.id === id);
+    if (method === 'DELETE') {
+      const index = clinics.findIndex((c) => c.id === id);
+      if (index >= 0) clinics.splice(index, 1);
+      return result({});
+    }
+    const saved = { ...body, id, revision: (existing?.revision ?? 0) + 1 };
+    if (existing) Object.assign(existing, saved);
+    else clinics.push(saved);
+    return result(saved);
+  }
   if (path === '/auth/register') {
     role = body.role === 'doctor' ? 'doctor_pending' : body.role;
     Object.assign(user, { role, fullName: body.fullName, email: body.email, emailVerified: false });
@@ -262,6 +353,7 @@ globalThis.fetch = async (input: any, options?: RequestInit) => {
         sentAt: new Date().toISOString(),
       },
     ]);
+  if (path === '/api/adherence-summary') return result(summary);
   if (path === '/api/dose-report')
     return result({
       summary,

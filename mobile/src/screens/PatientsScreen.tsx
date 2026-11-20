@@ -18,7 +18,7 @@ import { Paging } from '../components/Paging';
 import type { CaregiverRelation, ClinicalRelation } from '../core/types';
 import type { Navigate } from '../core/navigation';
 export function PatientsScreen({ navigate }: { navigate: Navigate }) {
-  const { session, t } = useApp(),
+  const { session, user, t } = useApp(),
     w = useWords();
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
@@ -43,7 +43,14 @@ export function PatientsScreen({ navigate }: { navigate: Navigate }) {
     'patientId' in item ? item.patientId : item.patientUserId;
   return (
     <Page>
-      <Copy heading>{w('My patients', 'المرضى')}</Copy>
+      <Copy muted>
+        {w('Welcome', 'أهلًا')} {user?.fullName?.split(' ')[0]}
+      </Copy>
+      <Copy heading>
+        {doctor
+          ? w('Your patients, in focus.', 'كل مريض، بصورة أوضح.')
+          : w('Who are you following?', 'بتتابع مين النهارده؟')}
+      </Copy>
       <Copy muted>
         {w(
           'Open a patient to see their medicines and treatment record.',

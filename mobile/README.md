@@ -1,5 +1,6 @@
-<!-- Current increment: mobile 0.4.0. See ../docs/doctor_workspace_and_alarms.md for doctor search, specialty cards, simplified reports and Android alarm behavior. -->
-# دواك — Dawak mobile · 0.4.0
+<!-- Current increment: mobile 0.5.0. Approved reference: product-design/next. -->
+
+# دواك — Dawak mobile · 0.5.0
 
 The launcher, app header, loading view and account communication use the Dawak
 identity. The bundled icon is [dawak-icon.png](assets/dawak-icon.png); generation
@@ -10,7 +11,7 @@ in the prescription review and medicine details. API schedules and reminder plan
 retain their existing 24-hour values in the patient's treatment timezone.
 
 React Native / Expo SDK 58 with TypeScript. The actual app now implements the
-`product-design/` visual direction with three main destinations per approved care role, Arabic/English,
+`product-design/next/` visual direction, with role-specific navigation, Arabic/English,
 bundled fonts, large controls and patient-scoped clinical tasks. The old `design/` export
 has been removed. See [first-version scope, APIs and installation](../docs/mobile_first_version.md).
 
@@ -20,6 +21,40 @@ Doctors can read a selected patient's organized record and create a complete pre
 in three steps, editing each medicine and its times together. Caregivers can request
 access and read accepted patient records/reports. Account, inbox, optional hardware and
 native reminder/security handling remain connected to the Java API.
+
+## Doctor discovery and multiple clinics (0.5.0)
+
+Patients have **Today / My medicines / Find a doctor / My space**. Search by area,
+reviewed specialty or doctor name. Location is optional and requested only after a
+button tap; denied/unavailable location leaves manual search available. Results show
+one card per doctor; the interactive map shows every matching published branch on
+that results page. Distance is a straight-line estimate, not travel time.
+
+Approved doctors use **My space → My clinics and public profile** to edit their
+professional introduction, manage up to 20 independent clinics and opt into search.
+Each branch has a phone, address, coordinates, timezone and weekday opening/closing
+times. New clinics start unpublished. Overnight hours explicitly finish the next day.
+Global profile visibility and per-clinic publication must both be enabled. Pending,
+inactive and hidden doctors never appear. Viewing a directory entry does not share
+patient records or book an appointment.
+
+Maps use locally bundled Leaflet 1.9.4 (BSD licence in
+`src/features/discovery/map/Leaflet.LICENSE`) and HTTPS OpenStreetMap raster tiles.
+Native WebView identifies itself as Dawak, uses its HTTP cache, and never requests
+prefetch/offline tile packs. Only visible map tiles are requested. Attribution is
+visible. [OSMF tile policy](https://operations.osmfoundation.org/policies/tiles/) applies;
+the public tile service is best effort. Map failure keeps the clinic list, address,
+phone and external directions available. Coordinates used for nearby sorting are
+sent to the API for that search, not written to the patient's profile.
+
+Architecture: `App.tsx` only loads fonts/providers; `src/application/AppShell.tsx`
+owns navigation; `components/PatientAccess.tsx` guards consent; `design/theme.ts`
+owns shared tokens. `features/discovery/` contains typed models, pure validation,
+optional location, map adapters and its own screens. Existing treatment, secure
+session, pending-write and alarm modules remain the business-logic boundaries.
+The web map adapter exists for isolated layout QA; the product remains a native app.
+Regenerate the bundled renderer after an intentional Leaflet update with
+`node scripts/maps/vendor-leaflet.mjs` and rerun map-escaping/bridge tests.
 
 ## Patient QR, prescription reminders and PDF sharing
 
@@ -41,7 +76,7 @@ native reminder/security handling remain connected to the Java API.
   for the receiving app; exports older than 24 hours are cleaned on the next share, and
   the OS can clear its cache. A recipient's shared copy is outside the app's control.
 - Install the new APK/development build: QR rendering and PDF printing/sharing add native
-  dependencies. Deploy the Java backend with Flyway **V15** at the same time. Existing
+  dependencies. Deploy the Java backend with Flyway **V16** at the same time. Existing
   doctor prescriptions become unselected; completed history and personal plans remain.
   Open the updated app online to replace an older device reminder snapshot. A phone
   that stays offline cannot receive a server-side opt-out until it reconnects.

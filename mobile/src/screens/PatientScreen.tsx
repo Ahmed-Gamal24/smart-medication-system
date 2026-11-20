@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
 import { useApp } from '../AppContext';
 import { usePage } from '../components/usePage';
 import { useResource } from '../components/useResource';
@@ -18,9 +18,12 @@ import {
 } from '../components/ui';
 import { Paging } from '../components/Paging';
 import { displayTime } from '../core/time';
-import { displayDate, localDate } from '../core/dates';
-import { currentMedicines, medicationEnd } from '../core/product';
+import { addDays, localDate } from '../core/dates';
+import { currentMedicines } from '../core/product';
 import type { Navigate, RouteParams } from '../core/navigation';
+import { PersonHeader } from '../components/PersonHeader';
+import { useDoseSummary } from '../components/useDoseSummary';
+import { ApiError } from '../core/client';
 import type { PatientProfile, Treatment } from '../core/types';
 export function PatientScreen({
   patientId,
@@ -29,9 +32,6 @@ export function PatientScreen({
 }: RouteParams & { navigate: Navigate }) {
   const { session, t, language } = useApp(),
     w = useWords();
-  const { fontScale } = useWindowDimensions();
-  const actionStyle =
-    fontScale > 1.25 ? { width: '100%' as const } : { flexGrow: 1, flexBasis: 160 };
   const profile = useResource<PatientProfile>(patientId ? '/patients/by-user/' + patientId : null);
   const treatments = usePage<Treatment>(
     patientId ? '/api/treatments?patientId=' + patientId + '&status=active' : null,
@@ -40,36 +40,59 @@ export function PatientScreen({
   const today = localDate(new Date(), profile.data?.timezone || 'Africa/Cairo');
   const medicines = currentMedicines(treatments.data || [], today);
   const context = { patientId, patientName };
+  const ready =
+    !!profile.data || (profile.error instanceof ApiError && profile.error.status === 404);
+  const summary = useDoseSummary(
+    ready ? (patientId ?? null) : null,
+    addDays(today, -7),
+    addDays(today, -1),
+  );
   return (
     <View style={{ flex: 1 }}>
       <Page>
-        <Copy heading>{w('Patient overview', 'ملف المريض')}</Copy>
-        <Copy muted>
-          {w('Sharing accepted', 'المشاركة مقبولة')} · {profile.data?.timezone || 'Africa/Cairo'}
-        </Copy>
-        <Row
-          style={fontScale > 1.25 ? { flexDirection: 'column', alignItems: 'stretch' } : undefined}
-        >
-          <View style={actionStyle}>
-            <Button
-              secondary
-              icon="file"
-              title={w('Treatment record', 'السجل العلاجي')}
-              onPress={() => navigate('record', context)}
-            />
-          </View>
-          <View style={actionStyle}>
-            <Button
-              secondary
-              icon="clock"
-              title={w('Dose report', 'تقرير الجرعات')}
-              onPress={() => navigate('history', context)}
-            />
-          </View>
-        </Row>
-        <Copy muted>
-          {w('Allergy information is not recorded.', 'بيانات الحساسية غير مسجّلة.')}
-        </Copy>
+        <PersonHeader
+          name={patientName || w('Patient record', 'ملف المريض')}
+          subtitle={
+            w('Shared medical record', 'السجل الطبي المشارك') +
+            ' · ' +
+            (profile.data?.timezone || 'Africa/Cairo')
+          }
+        />
+        <Card style={{ backgroundColor: palette.soft, borderWidth: 0 }}>
+          <Copy bold>
+            {w('Dose recordings · last 7 completed days', 'تسجيل الجرعات · آخر ٧ أيام مكتملة')}
+          </Copy>
+          {summary.loading && <Busy />}
+          {!!summary.error && <Button secondary title={t('tryAgain')} onPress={summary.reload} />}
+          {summary.data && (
+            <>
+              <Copy bold style={{ fontSize: 22 }}>
+                {summary.data.evaluated
+                  ? w(
+                      `${summary.data.taken + summary.data.late} of ${summary.data.evaluated} doses recorded as taken`,
+                      `${summary.data.taken + summary.data.late} من ${summary.data.evaluated} جرعة مسجّلة كمتناولة`,
+                    )
+                  : w('No tracked doses in this period', 'لا توجد جرعات متابَعة في الفترة دي')}
+              </Copy>
+              <Copy muted>
+                {w('Unconfirmed', 'بدون تأكيد')}: {summary.data.missed} ·{' '}
+                {w('Recorded not taken', 'مسجّلة لم تُؤخذ')}: {summary.data.skipped}
+              </Copy>
+            </>
+          )}
+          <Button
+            secondary
+            icon="clock"
+            title={w('Dose report', 'تقرير الجرعات')}
+            onPress={() => navigate('history', context)}
+          />
+          <Copy muted>
+            {w(
+              'Patient recordings, not proof of ingestion.',
+              'تسجيلات المريض، وليست إثباتًا لتناول الدواء.',
+            )}
+          </Copy>
+        </Card>
         <Copy bold style={{ fontSize: 22 }}>
           {w('Current medicines', 'الأدوية الحالية')}
         </Copy>
@@ -80,77 +103,50 @@ export function PatientScreen({
         {treatments.data && medicines.length === 0 && (
           <Empty title={w('No current treatment recorded', 'لا يوجد علاج حالي مسجّل')} />
         )}
-        {medicines.map(({ rx, drug }) => (
-          <Card key={drug.id}>
-            <Copy bold style={{ fontSize: 22 }}>
-              {drug.drugName}
-            </Copy>
-            <Copy bold>{drug.dosage}</Copy>
-            <Copy muted>
-              {rx.source === 'personal'
-                ? w(
-                    'Added by patient · not an in-app prescription',
-                    'أضافه المريض · ليست روشتة من طبيب داخل التطبيق',
+        <View style={{ borderRadius: 18, overflow: 'hidden' }}>
+          {medicines.map(({ rx, drug }) => (
+            <MenuRow
+              key={drug.id}
+              icon="pill"
+              title={drug.drugName}
+              detail={
+                drug.dosage +
+                ' · ' +
+                drug.schedules
+                  .map((slot) =>
+                    slot.frequency === 'as_needed'
+                      ? t('as_needed')
+                      : displayTime(slot.time, language),
                   )
-                : rx.doctorName}
-            </Copy>
-            <Copy muted>
-              {drug.schedules
-                .map((slot) =>
-                  slot.frequency === 'as_needed'
-                    ? t('as_needed')
-                    : displayTime(slot.time, language),
-                )
-                .join(' · ')}
-            </Copy>
-            {drug.instructions && <Copy>{drug.instructions}</Copy>}
-            <Copy muted>
-              {w('Planned end', 'النهاية المحددة')}:{' '}
-              {medicationEnd(rx, drug)
-                ? displayDate(medicationEnd(rx, drug)!, language)
-                : t('noEndDate')}
-            </Copy>
-            <Button
-              quiet
-              title={w('View source and details', 'عرض المصدر والتفاصيل')}
+                  .join(' · ')
+              }
               onPress={() =>
                 navigate('medicine', { ...context, prescriptionId: rx.id, medicationId: drug.id })
               }
             />
-          </Card>
-        ))}
+          ))}
+        </View>
         <Paging page={treatments} />
-        <Card>
-          <Copy bold>{w('Recorded health information', 'البيانات الصحية المسجّلة')}</Copy>
-          {profile.loading ? (
-            <Busy />
-          ) : (
-            <>
-              <Copy>
-                {t('bloodType')}:{' '}
-                {profile.data?.bloodType
-                  ? '\u2068' + profile.data.bloodType + '\u2069'
-                  : t('notProvided')}
-              </Copy>
-              <Copy muted>
-                {profile.data?.medicalHistory ||
-                  w('Medical history is not recorded.', 'التاريخ المرضي غير مسجّل.')}
-              </Copy>
-            </>
-          )}
-          <Copy muted>
-            {w(
-              'Allergy information is not recorded in this version.',
-              'بيانات الحساسية غير مسجّلة في النسخة دي.',
+        <View style={{ borderRadius: 18, overflow: 'hidden' }}>
+          <MenuRow
+            icon="file"
+            title={w('Treatment record', 'السجل العلاجي')}
+            detail={w(
+              'Prescriptions, authors and original instructions',
+              'الروشتات وأطباؤها وتعليماتها الأصلية',
             )}
-          </Copy>
-          <Button
-            quiet
-            title={w('View health information', 'عرض البيانات الصحية')}
+            onPress={() => navigate('record', context)}
+          />
+          <MenuRow
+            icon="person"
+            title={w('Health information', 'البيانات الصحية')}
+            detail={w(
+              'Patient-entered medical history and emergency contact',
+              'التاريخ المرضي وبيانات الطوارئ المسجّلة',
+            )}
             onPress={() => navigate('profile', context)}
           />
-        </Card>
-
+        </View>
         {session?.role === 'caregiver' && (
           <Notice>
             {w(

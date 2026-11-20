@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, AppState, View } from 'react-native';
+import { Alert, AppState, Pressable, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useApp } from '../AppContext';
 import {
@@ -16,6 +16,7 @@ import {
   useAction,
   useWords,
 } from '../components/ui';
+import { Icon } from '../design/icons';
 import { useResource } from '../components/useResource';
 import { ApiError } from '../core/client';
 import { displayDate, localDate } from '../core/dates';
@@ -127,14 +128,88 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
     return (
       <Card
         key={dose.id}
-        style={primary ? { borderTopWidth: 4, borderTopColor: palette.accent } : undefined}
+        style={
+          primary
+            ? {
+                backgroundColor: palette.accentDark,
+                borderColor: palette.accentDark,
+                padding: 22,
+                gap: 16,
+              }
+            : undefined
+        }
       >
-        <Copy bold style={{ color: palette.accent, fontSize: 25 }}>
-          {time(dose)}
+        <View
+          style={{
+            flexDirection: language === 'ar' ? 'row-reverse' : 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+          }}
+        >
+          <Copy
+            bold
+            style={{ color: primary ? palette.white : palette.accent, fontSize: primary ? 38 : 25 }}
+          >
+            {time(dose)}
+          </Copy>
+          {action && (
+            <Pressable
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={w('Dose options', 'خيارات الجرعة')}
+              style={{
+                minWidth: 48,
+                minHeight: 48,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              onPress={() =>
+                Alert.alert(
+                  dose.drugName,
+                  w('Choose an action for this dose.', 'اختار الإجراء الخاص بالجرعة دي.'),
+                  [
+                    { text: t('cancel'), style: 'cancel' },
+                    {
+                      text: w('Medicine instructions', 'تعليمات الدواء'),
+                      onPress: () =>
+                        navigate('medicine', {
+                          prescriptionId: dose.prescriptionId,
+                          medicationId: dose.medicationId,
+                        }),
+                    },
+                    {
+                      text: t('doseSkipped'),
+                      onPress: () =>
+                        Alert.alert(
+                          t('doseSkipped'),
+                          w(
+                            'This records that you did not take this dose.',
+                            'ده هيسجّل إنك لم تتناول الجرعة دي.',
+                          ),
+                          [
+                            { text: t('cancel'), style: 'cancel' },
+                            { text: t('record'), onPress: () => record(dose, 'skipped') },
+                          ],
+                        ),
+                    },
+                  ],
+                )
+              }
+            >
+              <Icon name="more" color={primary ? palette.white : palette.accent} />
+            </Pressable>
+          )}
+        </View>
+        <Copy heading style={primary ? { color: palette.white } : { fontSize: 22 }}>
+          {dose.drugName}
         </Copy>
-        <Copy heading>{dose.drugName}</Copy>
-        <Copy bold>{dose.dosage}</Copy>
-        {dose.instructions && <Copy>{dose.instructions}</Copy>}
+        <Copy bold style={primary ? { color: palette.white } : undefined}>
+          {dose.dosage}
+        </Copy>
+        {dose.instructions && (
+          <Copy style={primary ? { color: palette.white } : undefined}>{dose.instructions}</Copy>
+        )}
         <StatusBadge
           status={dose.status}
           label={
@@ -149,42 +224,28 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
           <>
             <Button
               icon="check"
+              light={primary}
               title={t('doseTaken')}
               onPress={() => record(dose, 'taken')}
               disabled={busy}
             />
+          </>
+        )}
+        {!action && (
+          <>
             <Button
-              quiet
-              title={t('doseSkipped')}
-              disabled={busy}
+              secondary={primary}
+              quiet={!primary}
+              title={w('Medicine instructions', 'تعليمات الدواء')}
               onPress={() =>
-                Alert.alert(
-                  t('doseSkipped'),
-                  w(
-                    'This records that you did not take this dose.',
-                    'ده هيسجّل إنك لم تتناول الجرعة دي.',
-                  ) +
-                    '\n' +
-                    dose.drugName,
-                  [
-                    { text: t('cancel'), style: 'cancel' },
-                    { text: t('record'), onPress: () => record(dose, 'skipped') },
-                  ],
-                )
+                navigate('medicine', {
+                  prescriptionId: dose.prescriptionId,
+                  medicationId: dose.medicationId,
+                })
               }
             />
           </>
         )}
-        <Button
-          quiet
-          title={w('Medicine instructions', 'تعليمات الدواء')}
-          onPress={() =>
-            navigate('medicine', {
-              prescriptionId: dose.prescriptionId,
-              medicationId: dose.medicationId,
-            })
-          }
-        />
       </Card>
     );
   };
@@ -193,7 +254,7 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
       <Copy muted>
         {w('Hello', 'أهلًا')} {user?.fullName?.split(' ')[0] || ''}
       </Copy>
-      <Copy heading>{w('Today’s medicines', 'أدوية النهارده')}</Copy>
+      <Copy heading>{w('A little care, every day.', 'يومك، خطوة بخطوة.')}</Copy>
       <Copy muted>
         {displayDate(today, language)} · {timezone}
       </Copy>

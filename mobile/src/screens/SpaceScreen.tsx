@@ -43,6 +43,17 @@ export function SpaceScreen({ navigate }: { navigate: Navigate }) {
         </Notice>
       )}
       <View style={{ borderRadius: 22, overflow: 'hidden' }}>
+        {session?.role === 'doctor' && (
+          <MenuRow
+            icon="pin"
+            title={w('My clinics and public profile', 'عياداتي وملفي العام')}
+            detail={w(
+              'Branches, visiting hours and search visibility',
+              'الفروع والمواعيد والظهور في البحث',
+            )}
+            onPress={() => navigate('clinics')}
+          />
+        )}
         {session?.role === 'doctor_pending' && (
           <MenuRow
             icon="shield"

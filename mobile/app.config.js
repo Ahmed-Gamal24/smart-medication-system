@@ -4,19 +4,21 @@ module.exports = {
   expo: {
     name: build.name,
     slug: 'smart-medication',
-    version: '0.4.0',
+    version: '0.5.0',
     orientation: 'portrait',
     scheme: 'smartmedication',
     userInterfaceStyle: 'light',
     icon: './assets/dawak-icon.png',
     ios: {
       supportsTablet: false,
+      buildNumber: '5',
       infoPlist: { NSAppTransportSecurity: { NSAllowsArbitraryLoads: build.cleartext } },
       bundleIdentifier: build.applicationId,
       config: { usesNonExemptEncryption: false },
     },
     android: {
       allowBackup: false,
+      versionCode: 5,
       blockedPermissions: [
         'android.permission.RECORD_AUDIO',
         'android.permission.READ_EXTERNAL_STORAGE',
@@ -24,13 +26,22 @@ module.exports = {
         ...(build.channel === 'development' ? [] : ['android.permission.SYSTEM_ALERT_WINDOW']),
       ],
       package: build.applicationId,
-      adaptiveIcon: { foregroundImage: './assets/dawak-icon.png', backgroundColor: '#225bd1' },
+      adaptiveIcon: { foregroundImage: './assets/dawak-icon.png', backgroundColor: '#0b6354' },
     },
     plugins: [
       ['expo-secure-store', { configureAndroidBackup: true }],
       'expo-notifications',
       'expo-sharing',
       'expo-asset',
+      [
+        'expo-location',
+        {
+          locationWhenInUsePermission:
+            'Allow Dawak to use your location to find nearby clinics or set your clinic location.',
+          isAndroidBackgroundLocationEnabled: false,
+          isAndroidForegroundServiceEnabled: false,
+        },
+      ],
       './plugins/withNetworkPolicy.cjs',
       './plugins/withMedicationReminders.cjs',
       [

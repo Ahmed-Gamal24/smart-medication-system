@@ -18,24 +18,12 @@ import {
 import { useApp } from '../AppContext';
 import { Icon, type IconName } from '../design/icons';
 
-export const palette = {
-  ink: '#172c48',
-  muted: '#58677b',
-  accent: '#225bd1',
-  paper: '#f6f7fb',
-  white: '#ffffff',
-  line: '#dce3ed',
-  warning: '#785219',
-  soft: '#edf2fd',
-  danger: '#aa343e',
-  success: '#216849',
-  successSoft: '#ebf5ee',
-  warningSoft: '#fbf4e6',
-};
+export { palette } from '../design/theme';
+import { palette } from '../design/theme';
 export const font = (language: 'ar' | 'en', bold = false) =>
   language === 'ar' ? (bold ? 'SMArabicBold' : 'SMArabic') : bold ? 'SMLatinBold' : 'SMLatin';
 export const styles = StyleSheet.create({
-  page: { padding: 22, paddingBottom: 36, gap: 20, flexGrow: 1 },
+  page: { padding: 20, paddingBottom: 32, gap: 18, flexGrow: 1 },
   heading: { fontSize: 28, color: palette.ink },
   title: { fontSize: 21, color: palette.ink },
   body: { fontSize: 18, color: palette.ink },
@@ -44,14 +32,14 @@ export const styles = StyleSheet.create({
     backgroundColor: palette.white,
     borderWidth: 1,
     borderColor: palette.line,
-    borderRadius: 22,
-    padding: 20,
+    borderRadius: 18,
+    padding: 18,
     gap: 12,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
   button: {
     backgroundColor: palette.accent,
-    borderRadius: 16,
+    borderRadius: 14,
     paddingHorizontal: 18,
     paddingVertical: 16,
     minHeight: 60,
@@ -62,7 +50,7 @@ export const styles = StyleSheet.create({
   secondary: { backgroundColor: palette.soft },
   input: {
     borderWidth: 1,
-    borderColor: '#b9c7da',
+    borderColor: palette.line,
     borderRadius: 14,
     padding: 16,
     fontSize: 18,
@@ -187,6 +175,7 @@ export function Button({
   icon,
   quiet = false,
   danger = false,
+  light = false,
 }: {
   title: string;
   onPress: () => void | Promise<void>;
@@ -196,6 +185,7 @@ export function Button({
   icon?: IconName;
   quiet?: boolean;
   danger?: boolean;
+  light?: boolean;
 }) {
   const { language } = useApp();
   return (
@@ -208,6 +198,7 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         secondary && styles.secondary,
+        light && { backgroundColor: palette.white },
         quiet && { backgroundColor: 'transparent', minHeight: 48, paddingVertical: 10 },
         danger && { backgroundColor: '#faeded' },
         {
@@ -221,14 +212,14 @@ export function Button({
         <Icon
           name={icon}
           rtl={language === 'ar'}
-          color={danger ? palette.danger : secondary || quiet ? palette.accent : 'white'}
+          color={danger ? palette.danger : secondary || quiet || light ? palette.accent : 'white'}
         />
       )}
       <Text
         style={[
           styles.buttonText,
           { fontFamily: font(language, true) },
-          (secondary || quiet) && { color: palette.accent },
+          (secondary || quiet || light) && { color: palette.accent },
           danger && { color: palette.danger },
         ]}
       >
