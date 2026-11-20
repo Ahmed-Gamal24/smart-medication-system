@@ -285,6 +285,45 @@ class DirectoryIntegrationTest {
                 .isEqualTo("Internal medicine");
     }
 
+    @Test
+    void legacyProfileEndpointsCannotBypassDirectoryVisibilityOrExposeCredentials()
+            throws Exception {
+        UUID profile =
+                jdbc.queryForObject(
+                        "select id from doctor_profiles where user_id=?", UUID.class, id(doctor));
+        String ownId = profile.toString();
+        assertThat(call("GET", "/doctors", null, patient, 200).toString()).doesNotContain(ownId);
+        call("GET", "/doctors/" + profile, null, patient, 403);
+        assertThat(
+                        call("GET", "/doctors/" + profile, null, doctor, 200)
+                                .get("licenseNumber")
+                                .asText())
+                .isEqualTo(id(doctor).toString());
+        call("PUT", "/api/my-practice/visibility", Map.of("visible", true), doctor, 200);
+        assertThat(call("GET", "/doctors", null, patient, 200).toString()).contains(ownId);
+        assertThat(
+                        call("GET", "/doctors/" + profile, null, patient, 200)
+                                .get("licenseNumber")
+                                .isNull())
+                .isTrue();
+        call("PUT", "/api/my-practice/visibility", Map.of("visible", false), doctor, 200);
+        UUID relation = UUID.randomUUID();
+        jdbc.update(
+                "insert into doctor_patient_relations(id,doctor_user_id,patient_user_id,status)"
+                    + " values(?,?,?,'accepted')",
+                relation,
+                id(doctor),
+                id(patient));
+        assertThat(
+                        call("GET", "/doctors/" + profile, null, patient, 200)
+                                .get("licenseNumber")
+                                .isNull())
+                .isTrue();
+        jdbc.update("update doctor_patient_relations set status='revoked' where id=?", relation);
+        call("GET", "/doctors/" + profile, null, patient, 403);
+        assertThat(call("GET", "/doctors", null, patient, 200).toString()).doesNotContain(ownId);
+    }
+
     Map<String, Object> clinic(
             String area, double lat, double lon, boolean published, int revision) {
         var value = new HashMap<String, Object>();

@@ -1,5 +1,6 @@
 package dev.smart.medication.app.doctors.controller;
 
+import dev.smart.medication.app.auth.security.CurrentUser;
 import dev.smart.medication.app.doctors.dto.CreateDoctorProfileRequest;
 import dev.smart.medication.app.doctors.dto.DoctorProfileResponse;
 import dev.smart.medication.app.doctors.entity.DoctorProfile;
@@ -23,9 +24,11 @@ import java.util.stream.Collectors;
 public class DoctorProfileController {
 
     private final DoctorProfileService doctorProfileService;
+    private final CurrentUser current;
 
-    public DoctorProfileController(DoctorProfileService doctorProfileService) {
+    public DoctorProfileController(DoctorProfileService doctorProfileService, CurrentUser current) {
         this.doctorProfileService = doctorProfileService;
+        this.current = current;
     }
 
     @GetMapping
@@ -58,7 +61,8 @@ public class DoctorProfileController {
         response.setId(doctorProfile.getId());
         response.setUserId(doctorProfile.getUserId());
         response.setSpecialty(doctorProfile.getSpecialty());
-        response.setLicenseNumber(doctorProfile.getLicenseNumber());
+        if (current.hasRole("admin") || current.id().equals(doctorProfile.getUserId()))
+            response.setLicenseNumber(doctorProfile.getLicenseNumber());
         response.setHospitalName(doctorProfile.getHospitalName());
         response.setBio(doctorProfile.getBio());
         return response;
