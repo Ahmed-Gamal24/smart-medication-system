@@ -1,4 +1,4 @@
-import type { ClinicWrite, Coordinates, DirectoryFilters } from './types';
+import type { DoctorListing, ClinicWrite, Coordinates, DirectoryFilters } from './types';
 
 export function directoryPath(filters: DirectoryFilters, offset = 0): string {
   const query = new URLSearchParams({
@@ -67,4 +67,11 @@ export function directionsURL(value: Coordinates): string {
 export function phoneURL(phone: string): string {
   if (!/^[+0-9() .-]{5,40}$/.test(phone)) throw new Error('Invalid phone');
   return 'tel:' + phone.replace(/[() .-]/g, '');
+}
+
+/** List cards use the server-ranked nearest branch; map cards use the tapped branch. */
+export function displayClinic(doctor: DoctorListing, view: 'list' | 'map', selected?: string) {
+  return view === 'map'
+    ? (doctor.clinics.find((clinic) => clinic.id === selected) ?? doctor.clinic)
+    : doctor.clinic;
 }

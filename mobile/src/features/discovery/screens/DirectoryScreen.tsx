@@ -16,7 +16,7 @@ import {
 } from '../../../components/ui';
 import { useResource } from '../../../components/useResource';
 import type { Navigate } from '../../../core/navigation';
-import { directoryPath } from '../model';
+import { directoryPath, displayClinic } from '../model';
 import { currentLocation } from '../location';
 import type { DirectoryFilters, DirectoryPage } from '../types';
 import { ClinicMap } from '../components/ClinicMap';
@@ -187,7 +187,7 @@ export function DirectoryScreen({ navigate }: { navigate: Navigate }) {
       )}
       {(view === 'map' ? (selectedDoctor ? [selectedDoctor] : []) : (result.data?.items ?? [])).map(
         (doctor) => {
-          const clinic = doctor.clinics.find((c) => c.id === activePin) || doctor.clinic;
+          const clinic = displayClinic(doctor, view, activePin);
           return (
             <Card key={doctor.id}>
               <Copy bold>{doctor.name}</Copy>

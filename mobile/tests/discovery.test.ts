@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   directoryPath,
+  displayClinic,
   directionsURL,
   phoneURL,
   validClinic,
@@ -79,4 +80,21 @@ test('clinic contact and direction links use fixed protocols with validated data
   );
   assert.throws(() => phoneURL('javascript:alert(1)'));
   assert.throws(() => directionsURL({ latitude: Infinity, longitude: 0 }));
+});
+
+test('nearby list cards retain the server-ranked branch even when map pin ordering differs', () => {
+  const near = { ...valid, id: 'near' },
+    far = { ...valid, id: 'far', latitude: 31 };
+  const doctor = {
+    id: 'doctor',
+    name: 'Doctor',
+    specialty: 'Internal medicine',
+    clinic: near,
+    clinics: [far, near],
+    clinicCount: 2,
+    distanceKm: 0.1,
+  };
+  assert.equal(displayClinic(doctor, 'list', 'far').id, 'near');
+  assert.equal(displayClinic(doctor, 'map', 'far').id, 'far');
+  assert.equal(displayClinic(doctor, 'map', 'missing').id, 'near');
 });
