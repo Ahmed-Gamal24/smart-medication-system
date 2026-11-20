@@ -1,0 +1,353 @@
+package dev.smart.medication.app.discovery;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import dev.smart.medication.app.support.IsolatedPostgresDatabase;
+
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.net.URI;
+import java.net.http.*;
+import java.util.*;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@IsolatedPostgresDatabase
+class DirectoryIntegrationTest {
+    @LocalServerPort int port;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired JsonMapper json;
+    @Autowired PasswordEncoder passwords;
+    HttpClient client = HttpClient.newHttpClient();
+    List<UUID> users = new ArrayList<>();
+    JsonNode doctor, other, patient, pending;
+
+    @BeforeEach
+    void setup() throws Exception {
+        doctor = account("doctor");
+        other = account("doctor");
+        patient = account("patient");
+        pending = account("doctor_pending");
+    }
+
+    @AfterEach
+    void cleanup() {
+        for (UUID id : users) jdbc.update("delete from users where id=?", id);
+    }
+
+    @Test
+    void listingIsOptInAndBranchesHaveIndependentPublication() throws Exception {
+        UUID a = UUID.randomUUID(), b = UUID.randomUUID();
+        call(
+                "PUT",
+                "/api/my-practice/clinics/" + a,
+                clinic("Cairo", 30.0, 31.0, true, 0),
+                doctor,
+                200);
+        call(
+                "PUT",
+                "/api/my-practice/clinics/" + b,
+                clinic("Giza", 29.0, 30.0, false, 0),
+                doctor,
+                200);
+        assertThat(search().get("items").isEmpty()).isTrue();
+        call("PUT", "/api/my-practice/visibility", Map.of("visible", true), doctor, 200);
+        var page = search();
+        assertThat(page.get("items").size()).isEqualTo(1);
+        assertThat(page.get("items").get(0).get("clinicCount").asInt()).isEqualTo(1);
+        var detail = call("GET", "/api/doctor-directory/" + id(doctor), null, patient, 200);
+        assertThat(detail.get("clinics").size()).isEqualTo(1);
+        assertThat(detail.toString()).doesNotContain("license", "email", "password", "patient");
+        call(
+                "PUT",
+                "/api/my-practice/clinics/" + b,
+                clinic("Giza", 29.0, 30.0, true, 1),
+                doctor,
+                200);
+        assertThat(search().get("items").size()).isEqualTo(1);
+        assertThat(search().get("items").get(0).get("clinicCount").asInt()).isEqualTo(2);
+        call("PUT", "/api/my-practice/visibility", Map.of("visible", false), doctor, 200);
+        call("GET", "/api/doctor-directory/" + id(doctor), null, patient, 404);
+    }
+
+    @Test
+    void filteringAndNearestBranchPrecedeDoctorPagination() throws Exception {
+        for (JsonNode d : List.of(doctor, other)) {
+            call("PUT", "/api/my-practice/visibility", Map.of("visible", true), d, 200);
+            call(
+                    "PUT",
+                    "/api/my-practice/clinics/" + UUID.randomUUID(),
+                    clinic("Cairo", 31.0, 32.0, true, 0),
+                    d,
+                    200);
+        }
+        UUID near = UUID.randomUUID();
+        call(
+                "PUT",
+                "/api/my-practice/clinics/" + near,
+                clinic("Giza 100%", 30.0, 31.0, true, 0),
+                doctor,
+                200);
+        var closest =
+                call(
+                        "GET",
+                        "/api/doctor-directory?latitude=30&longitude=31&limit=1",
+                        null,
+                        patient,
+                        200);
+        assertThat(closest.get("hasMore").asBoolean()).isTrue();
+        assertThat(closest.get("items").get(0).get("clinic").get("id").asText())
+                .isEqualTo(near.toString());
+        assertThat(closest.get("items").get(0).get("distanceKm").asDouble()).isZero();
+        var filtered = call("GET", "/api/doctor-directory?area=%25&limit=1", null, patient, 200);
+        assertThat(filtered.get("items").size()).isEqualTo(1);
+        assertThat(filtered.get("items").get(0).get("clinic").get("id").asText())
+                .isEqualTo(near.toString());
+        assertThat(
+                        call("GET", "/api/doctor-directory?area=missing", null, patient, 200)
+                                .get("items")
+                                .isEmpty())
+                .isTrue();
+        call("GET", "/api/doctor-directory?latitude=30", null, patient, 400);
+        call("GET", "/api/doctor-directory?latitude=NaN&longitude=30", null, patient, 400);
+        call("GET", "/api/doctor-directory?limit=101", null, patient, 400);
+    }
+
+    @Test
+    void branchOwnershipAndRevisionProtectEditsAndDeletion() throws Exception {
+        UUID branch = UUID.randomUUID();
+        String path = "/api/my-practice/clinics/" + branch;
+        call("PUT", path, clinic("Cairo", 30, 31, true, 0), doctor, 200);
+        call("PUT", path, clinic("stolen", 30, 31, true, 1), other, 404);
+        call("DELETE", path + "?revision=1", null, other, 404);
+        call("PUT", path, clinic("stale", 30, 31, true, 0), doctor, 409);
+        call("PUT", path, clinic("Updated", 30, 31, false, 1), doctor, 200);
+        call("DELETE", path + "?revision=1", null, doctor, 409);
+        assertThat(
+                        call("GET", "/api/my-practice", null, doctor, 200)
+                                .get("clinics")
+                                .get(0)
+                                .get("area")
+                                .asText())
+                .isEqualTo("Updated");
+        call("DELETE", path + "?revision=2", null, doctor, 200);
+        assertThat(call("GET", "/api/my-practice", null, doctor, 200).get("clinics").isEmpty())
+                .isTrue();
+        call("GET", "/api/my-practice", null, patient, 403);
+        call("PUT", path, clinic("Cairo", 30, 31, true, 0), pending, 403);
+        call("GET", "/api/doctor-directory", null, null, 401);
+    }
+
+    @Test
+    void suspendedOrUnapprovedDoctorDisappearsWithoutChangingClinic() throws Exception {
+        call(
+                "PUT",
+                "/api/my-practice/clinics/" + UUID.randomUUID(),
+                clinic("Cairo", 30, 31, true, 0),
+                doctor,
+                200);
+        call("PUT", "/api/my-practice/visibility", Map.of("visible", true), doctor, 200);
+        jdbc.update("update users set is_active=false where id=?", id(doctor));
+        assertThat(search().get("items").isEmpty()).isTrue();
+        call("GET", "/api/doctor-directory/" + id(doctor), null, patient, 404);
+        jdbc.update("update users set is_active=true,role='doctor_pending' where id=?", id(doctor));
+        assertThat(search().get("items").isEmpty()).isTrue();
+    }
+
+    @Test
+    void hoursAndCoordinatesAreValidatedBeforeSaving() throws Exception {
+        String path = "/api/my-practice/clinics/" + UUID.randomUUID();
+        var value = clinic("Cairo", 30, 31, false, 0);
+        value.put("hours", List.of(Map.of("day", 1, "from", "08:00", "to", "08:00")));
+        call("PUT", path, value, doctor, 400);
+        value.put("hours", List.of(Map.of("day", 1, "from", "20:00", "to", "02:00")));
+        value.put("latitude", 91);
+        call("PUT", path, value, doctor, 400);
+        value.put("latitude", 30);
+        value.put("timezone", "Invalid/Timezone");
+        call("PUT", path, value, doctor, 400);
+        value.put("timezone", "Africa/Cairo");
+        call("PUT", path, value, doctor, 200);
+        value.put("revision", 1);
+        value.put(
+                "hours",
+                List.of(
+                        Map.of("day", 1, "from", "08:00", "to", "09:00"),
+                        Map.of("day", 1, "from", "10:00", "to", "11:00")));
+        call("PUT", path, value, doctor, 400);
+        assertThat(jdbc.queryForObject("select count(*) from doctor_clinic_hours", Integer.class))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void concurrentClaimsOfOneClinicIdCannotOverwriteAnotherPractice() throws Exception {
+        UUID branch = UUID.randomUUID();
+        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var start = new java.util.concurrent.CountDownLatch(1);
+            var first =
+                    executor.submit(
+                            () -> {
+                                start.await();
+                                return uncheckedSave(branch, doctor);
+                            });
+            var second =
+                    executor.submit(
+                            () -> {
+                                start.await();
+                                return uncheckedSave(branch, other);
+                            });
+            start.countDown();
+            assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(200, 404);
+        }
+        assertThat(
+                        jdbc.queryForObject(
+                                "select count(*) from doctor_clinics where id=?",
+                                Integer.class,
+                                branch))
+                .isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "select count(*) from doctor_clinic_hours where clinic_id=?",
+                                Integer.class,
+                                branch))
+                .isEqualTo(1);
+    }
+
+    private int uncheckedSave(UUID branch, JsonNode session) throws Exception {
+        var request =
+                HttpRequest.newBuilder(
+                                URI.create(
+                                        "http://127.0.0.1:"
+                                                + port
+                                                + "/api/my-practice/clinics/"
+                                                + branch))
+                        .header("Content-Type", "application/json")
+                        .header("Authorization", "Bearer " + session.get("accessToken").asText())
+                        .PUT(
+                                HttpRequest.BodyPublishers.ofString(
+                                        json.writeValueAsString(clinic("Cairo", 30, 31, true, 0))))
+                        .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode();
+    }
+
+    @Test
+    void clinicCapacityIsBoundedAndDoesNotPreventEditingExistingBranches() throws Exception {
+        UUID first = UUID.randomUUID();
+        call(
+                "PUT",
+                "/api/my-practice/clinics/" + first,
+                clinic("Cairo", 30, 31, false, 0),
+                doctor,
+                200);
+        for (int i = 1; i < 20; i++)
+            call(
+                    "PUT",
+                    "/api/my-practice/clinics/" + UUID.randomUUID(),
+                    clinic("Cairo", 30, 31, false, 0),
+                    doctor,
+                    200);
+        call(
+                "PUT",
+                "/api/my-practice/clinics/" + UUID.randomUUID(),
+                clinic("Cairo", 30, 31, false, 0),
+                doctor,
+                409);
+        call(
+                "PUT",
+                "/api/my-practice/clinics/" + first,
+                clinic("Updated", 30, 31, true, 1),
+                doctor,
+                200);
+    }
+
+    @Test
+    void publicIntroductionIsDoctorOwnedAndCannotChangeReviewedCredentials() throws Exception {
+        call("PUT", "/api/my-practice/profile", Map.of("bio", "Updated introduction"), doctor, 200);
+        assertThat(call("GET", "/api/my-practice", null, doctor, 200).get("bio").asText())
+                .isEqualTo("Updated introduction");
+        call("PUT", "/api/my-practice/profile", Map.of("bio", "x".repeat(2001)), doctor, 400);
+        call("PUT", "/api/my-practice/profile", Map.of("bio", "stolen"), patient, 403);
+        assertThat(
+                        jdbc.queryForObject(
+                                "select specialty from doctor_profiles where user_id=?",
+                                String.class,
+                                id(doctor)))
+                .isEqualTo("Internal medicine");
+    }
+
+    Map<String, Object> clinic(
+            String area, double lat, double lon, boolean published, int revision) {
+        var value = new HashMap<String, Object>();
+        value.put("name", "Main clinic");
+        value.put("area", area);
+        value.put("address", "Street 5");
+        value.put("phone", "+201000000000");
+        value.put("latitude", lat);
+        value.put("longitude", lon);
+        value.put("timezone", "Africa/Cairo");
+        value.put("published", published);
+        value.put("revision", revision);
+        value.put("hours", List.of(Map.of("day", 1, "from", "17:00", "to", "21:00")));
+        return value;
+    }
+
+    JsonNode search() throws Exception {
+        return call("GET", "/api/doctor-directory", null, patient, 200);
+    }
+
+    UUID id(JsonNode session) {
+        return UUID.fromString(session.get("userId").asText());
+    }
+
+    JsonNode account(String role) throws Exception {
+        UUID id = UUID.randomUUID();
+        users.add(id);
+        String email = id + "@example.com";
+        jdbc.update(
+                "insert into users(id,full_name,email,password_hash,role,email_verified)"
+                        + " values(?,?,?,?,?,true)",
+                id,
+                "Doctor " + users.size(),
+                email,
+                passwords.encode("TestPassword123!"),
+                role);
+        if (role.equals("doctor"))
+            jdbc.update(
+                    "insert into doctor_profiles(user_id,specialty,license_number)"
+                            + " values(?,'Internal medicine',?)",
+                    id,
+                    id.toString());
+        return call(
+                "POST",
+                "/auth/login",
+                Map.of("email", email, "password", "TestPassword123!"),
+                null,
+                200);
+    }
+
+    JsonNode call(String method, String path, Object body, JsonNode session, int status)
+            throws Exception {
+        var builder =
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                        .header("Content-Type", "application/json");
+        if (session != null)
+            builder.header("Authorization", "Bearer " + session.get("accessToken").asText());
+        builder.method(
+                method,
+                body == null
+                        ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
+        var result = client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(result.statusCode())
+                .as(method + " " + path + ": " + result.body())
+                .isEqualTo(status);
+        return result.body().isBlank() ? json.createObjectNode() : json.readTree(result.body());
+    }
+}
