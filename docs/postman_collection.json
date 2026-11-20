@@ -3,7 +3,7 @@
     "_postman_id": "c1a2b3d4-e5f6-7890-abcd-ef0123456789",
     "name": "Smart Medication API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Current authentication, clinical, push and hardware contracts. Start with a fresh development account, verify email via Mailpit, and use role-appropriate tokens. Never export live tokens or credentials. Administrative requests use a private tunnel in production. See auth_frontend_guide.md and hardware_protocol.md. Generic legacy CRUD endpoints remain available under their existing paths; prefer atomic treatments and canonical dose confirmations. Version 0.2.0 adds personal medicines, visits, saved treatment versions, full recurrence plans and canonical dose reports; see mobile_first_version.md. Version 0.2.1 adds direct doctor intent registration as doctor_pending; see auth_frontend_guide.md."
+    "description": "Current authentication, clinical, push and hardware contracts. Start with a fresh development account, verify email via Mailpit, and use role-appropriate tokens. Never export live tokens or credentials. Administrative requests use a private tunnel in production. See auth_frontend_guide.md and hardware_protocol.md. Generic legacy CRUD endpoints remain available under their existing paths; prefer atomic treatments and canonical dose confirmations. Version 0.2.0 adds personal medicines, visits, saved treatment versions, full recurrence plans and canonical dose reports; see mobile_first_version.md. Version 0.2.1 adds direct doctor intent registration as doctor_pending; see auth_frontend_guide.md. Version 0.5.0 adds opt-in approved-doctor discovery and owner-managed multiple clinics; see mobile_first_version.md."
   },
   "variable": [
     {
@@ -139,6 +139,16 @@
     {
       "key": "doctorEmail",
       "value": "doctor@example.com",
+      "type": "string"
+    },
+    {
+      "key": "clinicId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clinicRevision",
+      "value": "0",
       "type": "string"
     }
   ],
@@ -2366,6 +2376,213 @@
               }
             },
             "description": "Verified owning patient. Visit date cannot be in the future in the patient timezone. A linked prescription must belong to the same patient. Preserve exact eventId and payload on retry. This is patient-reported attendance, not a verified clinical signature."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Doctor directory and clinics (0.5.0)",
+      "item": [
+        {
+          "name": "Find visible doctors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctor-directory?area=&specialty=&name=&limit=20&offset=0",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Any authenticated account. One doctor per item; clinic is the nearest matching branch and clinics contains every matching published branch on this result. Optional latitude and longitude must be supplied together."
+          },
+          "response": []
+        },
+        {
+          "name": "Visible specialties",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctor-directory/specialties",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Currently published specialties only."
+          },
+          "response": []
+        },
+        {
+          "name": "Public doctor profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctor-directory/{{doctorId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "doctorId is the doctor user UUID, not doctor_profiles.id. Hidden or inactive doctors return 404."
+          },
+          "response": []
+        },
+        {
+          "name": "My practice",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/my-practice",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Verified approved doctor only; visibility, name, reviewed specialty, bio and all own branches. The app can privately preview published branches even while directory visibility is off."
+          },
+          "response": []
+        },
+        {
+          "name": "Choose public visibility",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/my-practice/visibility",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Explicit doctor opt-in. Clinics also need published=true.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"visible\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Edit public introduction",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/my-practice/profile",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Reviewed specialty/license cannot be edited here.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bio\": \"Professional introduction\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Save clinic and visiting hours",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/my-practice/clinics/{{clinicId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Set clinicId to a new UUID for creation and revision=0. Subsequent edits use the returned revision. 409 means reload instead of overwriting. A timeout may mean the prior save completed; inspect My practice before resending. One interval per weekday; closes before opens means next day. New clinics default private in the mobile UI.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Example branch\",\n  \"area\": \"Cairo\",\n  \"address\": \"Example address\",\n  \"phone\": \"+201000000000\",\n  \"latitude\": 30.0444,\n  \"longitude\": 31.2357,\n  \"timezone\": \"Africa/Cairo\",\n  \"published\": false,\n  \"revision\": 0,\n  \"hours\": [\n    {\n      \"day\": 1,\n      \"from\": \"17:00\",\n      \"to\": \"21:00\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete loaded clinic revision",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/my-practice/clinics/{{clinicId}}?revision={{clinicRevision}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Owner only. Set clinicRevision to the loaded version. Stale deletes return 409."
           },
           "response": []
         }

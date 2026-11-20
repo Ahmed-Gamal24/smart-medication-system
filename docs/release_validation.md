@@ -3,7 +3,10 @@
 Record the exact source revision, API image digest, schema version, APK hash, device/OS,
 firmware version, tester and date for each run. Use synthetic identities and medication
 records. Do not mark a scenario passed because an automated build or API unit test passed.
-The current automated verification is recorded in production_readiness.md.
+The current automated verification is recorded in production_readiness.md. The 0.5.0
+checkpoint also records API-backed Android API 35 emulator journeys and a limited
+Arabic 1.3-font-scale check. Those checks do not complete the physical-device,
+iOS, delivery or operational acceptance below.
 
 | Journey                    | Expected evidence                                                                                                                                                                                                                                                                                                            |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -61,3 +64,26 @@ normal process death, reboot restoration, concurrent due medicines, rule removal
 confirmed-dose suppression, disable/logout/account switch, stale action tokens,
 no accidental dose confirmation, no clinical lock-screen text, and user volume/DND.
 iPhone must continue to label its notification-only capability accurately.
+
+## Doctor discovery acceptance (0.5.0)
+
+- A patient can search by specialty/name/area without granting location. Denial,
+  unavailable GPS and no connectivity provide a clear recovery path.
+- With two published clinics for one doctor, the list shows one doctor card and the
+  map shows two real branch pins. Tapping a branch preserves its address, phone and
+  visiting hours in the public profile. Nearby list cards use the server-ranked
+  nearest branch even if branch names sort differently.
+- Only approved, active, opted-in doctors with published clinics appear. Hide a
+  profile, unpublish one clinic or suspend the account; reloading must remove the
+  corresponding public result. Public discovery must not grant record access.
+- A doctor can privately preview a hidden profile without publishing it. Draft
+  branches remain absent from that public-profile preview and from patient searches.
+- Add/edit two independent clinics, including an overnight interval, and confirm
+  every weekday, AM/PM value and timezone in saved details. A new clinic starts as a
+  draft. Deleting/editing one branch must leave other branches unchanged.
+- Concurrent edits/deletes must report stale revision rather than overwrite another
+  device. Reloading discards the local edit only after an explicit user action.
+- Verify foreground location dialogs and the map on Android and iOS, slow/no tile
+  delivery, zoom/pan/pin interaction, correct external directions/dialer, attribution,
+  TalkBack/VoiceOver and enlarged text. The public tile service is best effort;
+  choose capacity/terms appropriate to the intended launch size.

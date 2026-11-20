@@ -4,6 +4,100 @@ This document tracks the implementation toward a tested backend, React Native ap
 and distributable release. Work continues through the stages below. A successful
 build alone does not mean that a live service or app-store submission is ready.
 
+## Approved mobile redesign and doctor discovery — 2026-11-20 (Cairo)
+
+Version 0.5.0 implements the approved `product-design/next/` direction in the real
+React Native app. Shared theme tokens, the next-dose focus, compact patient treatment
+and report summaries are connected to existing treatment/consent/reminder contracts.
+Patients gain Find a doctor; approved doctors manage independent branches from My
+space. Search supports specialty, area/name and optional foreground location. The
+list returns one doctor card and the map displays every matching published branch
+on the current result page. Profile visibility and each branch's publication are
+independent, explicit opt-ins. Pending, hidden and inactive doctors are excluded.
+
+Flyway V16 is additive; it leaves prior migrations and clinical records intact.
+`discovery` separates controllers, validated contracts, transactional practice commands,
+consistent directory reads and batched JDBC persistence. Ownership, revisions,
+serialized practice changes and a guarded upsert prevent lost edits or cross-doctor
+branch replacement. Public projections exclude credentials/contact email and never
+grant clinical access. Legacy `/doctors` routes also enforce visibility, preserve
+consented clinician identity reads and limit licence numbers to owner/admin access.
+Complete weekday hours, overnight intervals, coordinates, IANA timezones and a
+20-branch capacity are validated. Changes are audited.
+
+The mobile shell now lives in `src/application/AppShell.tsx`; `App.tsx` loads fonts
+and providers. Consent gating is a separate component. Discovery has its own typed
+models, pure validation/branch selection, optional location adapter, sandboxed map
+adapters and screens. Leaflet is pinned and bundled locally with its BSD licence;
+no CDN scripts run in the map. Messages are restricted to known branch IDs or valid
+coordinates, labels are escaped, and the map cannot navigate to arbitrary pages.
+OpenStreetMap tiles use an identifiable native User-Agent, HTTP caching and visible
+attribution. There is no background location, tile prefetch or offline map package.
+Maps are online and best effort; list, address and external directions remain usable
+if tiles fail. [OSMF usage policy](https://operations.osmfoundation.org/policies/tiles/)
+applies to this public tile service.
+
+Validation so far: **167 backend tests** passed against fresh isolated PostgreSQL 14,
+including ownership, stale writes, concurrent branch-ID claims, filtering before
+pagination, nearest branch selection, opt-in privacy, suspended/pending doctors,
+capacity, professional introduction and hours/coordinate validation. **67 mobile core
+tests**, TypeScript and **743 native recurrence assertions** passed. The complete
+browser review captured **45 screens** with no runtime exceptions, including existing
+clinical journeys and new map/clinic flows, Arabic/English, 320px and doubled text.
+The map review checks one list card versus multiple actual map markers and preserves
+the tapped branch in public details. Browser data is fictional and does not establish
+native permission, phone delivery or physical-device acceptance. A regression test
+also covers list cards using the server-ranked nearest branch even when map pin order
+differs. Both Android and iOS JavaScript bundles compile; Linux does not validate an
+Xcode build or an iPhone.
+
+See [mobile scope, migration and API contracts](mobile_first_version.md). No production
+services, user databases or external cloud resources were changed by this implementation.
+
+### Native artifact — verified 2026-11-21 (Cairo)
+
+The universal local preview is version **0.5.0**, Android version code **5**, package
+`dev.smartmedication.localpreview`, **60,360,606 bytes**, ARM64/x86_64. Its SHA-256 is:
+
+```text
+714f7e1a48eef2c5110c0c3d439bd1a937719890073ccb0584a80e7c4ee3ab9f
+```
+
+The file is `mobile/artifacts/smart-medication-local-preview.apk`; checksum and JSON
+metadata sit beside it. The embedded API origin is `http://127.0.0.1:8080`, with
+JavaScript bundled for operation without Metro. It retains the earlier local signing
+certificate. Permission/transport/backup/debugging policy, packaged fonts, 16 KB ZIP
+alignment and **44 native libraries’ ELF LOAD/RELRO alignment** passed. Both mobile
+source fingerprints were recomputed after the final commits and match the recorded
+build inputs. The APK copied back from the QA emulator has the same SHA-256.
+
+This local preview requires an updated API with V16. It is not a signed store release.
+The existing Docker stack was not redeployed; Docker Desktop was unavailable. The
+verification server used an isolated native PostgreSQL 14 cluster, its own port and
+fictional identities. The existing local PostgreSQL database was not modified.
+
+The final APK ran without Metro on the dedicated **Android API 35 x86_64** QA emulator
+(4 KB native pages), against the final JAR and schema **V16** through an ADB reverse.
+Actual API-backed journeys passed:
+
+- Patient login, real personal dose, area-filtered doctor search, native WebView map
+  with online OpenStreetMap tiles/pins, and the selected branch's hours and contact controls.
+  Doctor prescriptions remained reminder opt-in; opening discovery did not grant access.
+- Approved doctor login, private preview while hidden, and absence from patient search
+  while hidden. A native edit advanced only the intended clinic to revision 2 and
+  preserved the other branch exactly. A third branch created in the native editor
+  persisted its hours as a private draft; patients continued to see only two branches.
+- Consented caregiver login, linked patient overview and the real dose-report response.
+  The sparse fictional fixture did not establish adherence-measurement accuracy.
+- Native Arabic settings, followed by an Arabic caregiver patient-list smoke check at
+  Android system font scale **1.3**. The language/session survived activity recreation.
+
+Private screenshots, seed scope, APK/JAR hashes and assertions are retained in ignored
+`.local-build/redesign-device-qa/final-evidence.json` and its neighbouring files. These
+are emulator smoke checks, not physical-device, screen-reader, full large-text,
+performance, 16 KB-device or iPhone acceptance. No new alarm-delivery, SMTP or cloud
+acceptance is inferred from these UI checks.
+
 ## Intake confirmation from the Android alarm — 2026-11-20 (Cairo)
 
 The native alarm now offers **I took my medicine** in addition to Stop and Snooze.
