@@ -45,12 +45,12 @@ export type Occurrence = {
   takenAt?: string;
 };
 export type Confirmation = { eventId: string; status: 'taken' | 'skipped'; takenAt?: string };
+export type AlarmDose = { scheduleId: string; localDate: string; scheduledAt: string };
 export type QueuedConfirmation = {
-  occurrenceId: string;
   body: Confirmation;
   createdAt: string;
   failureStatus?: number;
-};
+} & ({ occurrenceId: string; alarm?: never } | { occurrenceId?: never; alarm: AlarmDose });
 export type ClinicalRelation = {
   id: string;
   doctorId: string;

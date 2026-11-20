@@ -30,4 +30,10 @@ public class DoseController {
             @PathVariable UUID id, @Valid @RequestBody DoseOccurrences.Confirm request) {
         return doses.confirm(id, request);
     }
+
+    @PostMapping("/confirm-alarm")
+    public DoseOccurrences.Occurrence confirmAlarm(
+            @Valid @RequestBody DoseOccurrences.AlarmConfirm request) {
+        return doses.confirmAlarm(request);
+    }
 }

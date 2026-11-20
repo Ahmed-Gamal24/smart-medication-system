@@ -109,7 +109,7 @@ def main():
                 subprocess.run(list(map(str, adb + ['pull', '/sdcard/Android/data/' + PACKAGE + '/files/locked-alarm.png', evidence / 'failure-screen.png'])), capture_output=True)
                 (evidence / 'failure-activities.txt').write_text(run(adb + ['shell','dumpsys','activity','activities']))
                 raise RuntimeError(result)
-            for filename in ('alarm-qa.json', 'locked-alarm.png', 'alarm-audio.txt'):
+            for filename in ('alarm-qa.json', 'locked-alarm.png', 'alarm-audio.txt', 'intake-selection.png', 'intake-selection-ar.png'):
                 run(adb + ['pull', '/sdcard/Android/data/' + PACKAGE + '/files/' + filename, evidence / filename])
             data = json.loads((evidence / 'alarm-qa.json').read_text())
             data.update(nativeSourceSha256=digest.hexdigest(), avd=name, serial=args.serial,

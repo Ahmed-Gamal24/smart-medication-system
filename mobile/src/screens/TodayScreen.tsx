@@ -20,11 +20,22 @@ import { useResource } from '../components/useResource';
 import { ApiError } from '../core/client';
 import { displayDate, localDate } from '../core/dates';
 import { groupDoses } from '../core/product';
-import { cancelDoseReminder } from '../platform/reminders';
+import { matchesConfirmation } from '../core/alarmConfirmations';
 import type { Navigate } from '../core/navigation';
 import type { Occurrence, PatientProfile, QueuedConfirmation } from '../core/types';
 export function TodayScreen({ navigate }: { navigate: Navigate }) {
-  const { api, queue, session, user, t, language, report, refreshReminders } = useApp(),
+  const {
+      api,
+      queue,
+      session,
+      user,
+      t,
+      language,
+      report,
+      refreshReminders,
+      syncConfirmations,
+      confirmationRevision,
+    } = useApp(),
     w = useWords(),
     { busy, run } = useAction();
   const [queued, setQueued] = useState<QueuedConfirmation[]>([]),
@@ -42,19 +53,7 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
   const syncQueue = async () => {
     const owner = target,
       epoch = api.epoch();
-    await queue.flush(
-      owner,
-      async (item) => {
-        const result = await api.request<Occurrence>(
-          '/api/dose-occurrences/' + item.occurrenceId + '/confirm',
-          'POST',
-          item.body,
-        );
-        if (api.epoch() === epoch) await cancelDoseReminder(result).catch(() => {});
-        return result;
-      },
-      () => api.current()?.userId === owner && api.epoch() === epoch,
-    );
+    await syncConfirmations();
     if (api.current()?.userId === owner && api.epoch() === epoch) {
       setQueued(await queue.list(owner));
       doses.reload();
@@ -66,27 +65,26 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
     queue
       .list(target)
       .then((items) => {
-        if (active) setQueued(items);
+        if (active) {
+          setQueued(items);
+          doses.reload();
+        }
       })
       .catch(report);
+    return () => {
+      active = false;
+    };
+  }, [target, confirmationRevision]);
+  useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        tick((n) => n + 1);
-        syncQueue().catch(report);
-      }
+      if (state === 'active') tick((n) => n + 1);
     });
     const timer = setInterval(() => tick((n) => n + 1), 60000);
     return () => {
-      active = false;
       subscription.remove();
       clearInterval(timer);
     };
   }, [target]);
-  useEffect(() => {
-    if (!queued.some((item) => !item.failureStatus)) return;
-    const timer = setTimeout(() => syncQueue().catch(report), 30000);
-    return () => clearTimeout(timer);
-  }, [queued]);
   const record = (dose: Occurrence, status: 'taken' | 'skipped') =>
     run(async () => {
       const epoch = api.epoch();
@@ -125,7 +123,7 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
       timeZone: dose.timezone,
     });
   const doseCard = (dose: Occurrence, action = false, primary = false) => {
-    const pending = queued.find((item) => item.occurrenceId === dose.id);
+    const pending = queued.find((item) => matchesConfirmation(item, dose));
     return (
       <Card
         key={dose.id}

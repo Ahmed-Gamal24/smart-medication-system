@@ -21,6 +21,12 @@ class MedicationRemindersModule : Module() {
     AsyncFunction("status") {
       ReminderEngine.status(requireNotNull(appContext.reactContext))
     }
+    AsyncFunction("pendingConfirmations") { owner: String ->
+      AlarmConfirmations.pending(requireNotNull(appContext.reactContext), owner)
+    }
+    AsyncFunction("acknowledgeConfirmation") { owner: String, event: String ->
+      AlarmConfirmations.acknowledge(requireNotNull(appContext.reactContext), owner, event)
+    }
     AsyncFunction("alarmSettings") {
       val context = requireNotNull(appContext.reactContext)
       val action = if (android.os.Build.VERSION.SDK_INT >= 34)

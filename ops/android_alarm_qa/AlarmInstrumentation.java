@@ -39,6 +39,7 @@ public class AlarmInstrumentation extends Instrumentation {
             .put("time",DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneOffset.UTC).format(at))
             .put("frequency","daily").put("days",new JSONArray())
             .put("startDate",at.atZone(ZoneOffset.UTC).toLocalDate().toString()).put("endDate",JSONObject.NULL)
+            .put("drugName", "QA Medicine " + (i+1)).put("dosage", "5 mg")
             .put("notBefore",Instant.now().minusSeconds(10).toString()));
         return new JSONObject().put("patientId",owner).put("timezone","UTC").put("rules",rules)
             .put("dismissals",new JSONArray()).put("title","Dawak").put("body","Open Dawak for details.");
@@ -59,6 +60,13 @@ public class AlarmInstrumentation extends Instrumentation {
         if (root.getText() != null && root.getText().toString().equals(title)
             && root.isClickable()) return root.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         for (int i=0;i<root.getChildCount();i++) if (click(root.getChild(i),title)) return true;
+        return false;
+    }
+    private boolean clickContaining(AccessibilityNodeInfo root, String title) {
+        if (root == null) return false;
+        if (root.getText() != null && root.getText().toString().contains(title)
+            && root.isClickable()) return root.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        for (int i=0;i<root.getChildCount();i++) if (clickContaining(root.getChild(i),title)) return true;
         return false;
     }
     private void waitPlaying(boolean expected, long millis) throws Exception {
@@ -125,6 +133,10 @@ public class AlarmInstrumentation extends Instrumentation {
         screenshot("locked-alarm");
         check(text(getUiAutomation().getRootInActiveWindow(),"Medication time"),"Locked phone shows private alarm screen");
         check(text(getUiAutomation().getRootInActiveWindow(),"Stopping the alarm does not record a dose."),"Stop is distinct from intake");
+        check(text(getUiAutomation().getRootInActiveWindow(),"I took my medicine"),"Alarm offers explicit intake action");
+        check(!text(getUiAutomation().getRootInActiveWindow(),"QA Medicine"),"Medicine names are not exposed on the lock screen");
+        try { ReminderEngine.confirmationDetails(context,token); check(false,"Locked confirmation must reject"); }
+        catch (IllegalStateException expected) { check(true,"Native intake details require device unlock"); }
         screenshot("locked-alarm");
         checkAlarmAudio();
         PendingIntent oldStop = null;
@@ -200,7 +212,62 @@ public class AlarmInstrumentation extends Instrumentation {
         check(!planFile().exists(),"Account change erases all old alarms");
         ReminderEngine.fire(context,generation);
         check(!playing() && !planFile().exists(),"Old receiver cannot resurrect account data");
-        // Exercise the actual two-minute timeout, not only the short test.
+        // Exercise the real native UI intake flow with no React process, API or network sender.
+        JSONObject intake=fixture(3,2);
+        ReminderEngine.replace(context,intake.toString()); waitPlaying(true,10000);
+        String intakeToken=plan().getJSONObject("ringing").getString("token");
+        startActivitySync(new Intent(context,MedicationAlarmActivity.class).putExtra("token",intakeToken).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        Thread.sleep(400);
+        check(click(getUiAutomation().getRootInActiveWindow(),"I took my medicine"),"Intake is accessible without opening React Native");
+        Thread.sleep(800);
+        check(new JSONArray(AlarmConfirmations.pending(context,owner)).length()==0,"Requesting unlock does not yet record intake");
+        shell("input text 1234"); shell("input keyevent 66");
+        long unlockedUntil=SystemClock.elapsedRealtime()+4000;
+        while(((KeyguardManager)context.getSystemService(Context.KEYGUARD_SERVICE)).isKeyguardLocked()
+            && SystemClock.elapsedRealtime()<unlockedUntil) Thread.sleep(100);
+        check(!((KeyguardManager)context.getSystemService(Context.KEYGUARD_SERVICE)).isKeyguardLocked(),"Intake flow dismisses the secure keyguard before showing medicine details");
+        Thread.sleep(400);
+        check(text(getUiAutomation().getRootInActiveWindow(),"QA Medicine 1") && text(getUiAutomation().getRootInActiveWindow(),"QA Medicine 2"),"Unlocked review identifies each simultaneous medicine");
+        check(click(getUiAutomation().getRootInActiveWindow(),"Confirm taken"),"Intake review provides an explicit confirmation");
+        Thread.sleep(250);
+        check(new JSONArray(AlarmConfirmations.pending(context,owner)).length()==0 && playing(),"An empty selection neither records a dose nor stops sound");
+        check(clickContaining(getUiAutomation().getRootInActiveWindow(),"QA Medicine 1"),"Patient can select just one of two medicines");
+        Thread.sleep(3500); // Let the transient Android heads-up banner leave the review unobstructed.
+        screenshot("intake-selection");
+        check(click(getUiAutomation().getRootInActiveWindow(),"Confirm taken"),"Selected intake is saved from the alarm UI");
+        waitPlaying(false,3000);
+        JSONArray saved=new JSONArray(AlarmConfirmations.pending(context,owner));
+        check(saved.length()==1,"Only the selected medicine enters the offline outbox");
+        JSONObject receipt=saved.getJSONObject(0);
+        check(receipt.getString("scheduleId").equals(intake.getJSONArray("rules").getJSONObject(0).getString("scheduleId")),"Outbox refers to the selected schedule, not its neighbour");
+        check(Instant.parse(receipt.getString("takenAt")).isAfter(Instant.parse(receipt.getString("scheduledAt"))),"Original intake time is captured locally");
+        check(plan().getJSONArray("localDismissals").length()==1,"Intake suppresses only that local date");
+        ReminderEngine.replace(context,intake.toString());
+        check(plan().getJSONArray("dismissals").length()>=1,"Plan refresh retains unsent local intake dismissal");
+        check(plan().getJSONArray("rules").length()==2,"Intake never removes tomorrow's recurrence");
+        check(new JSONArray(AlarmConfirmations.pending(context,"22222222-2222-4222-8222-222222222222")).length()==0,"Another account cannot import the first patient's outbox");
+        AlarmConfirmations.acknowledge(context,"22222222-2222-4222-8222-222222222222",receipt.getString("eventId"));
+        check(new JSONArray(AlarmConfirmations.pending(context,owner)).length()==1,"Another owner's acknowledgement cannot erase the record");
+        ReminderEngine.clear(context);
+        check(new JSONArray(AlarmConfirmations.pending(context,owner)).length()==1,"Disabling alarms or signing out cannot erase unsent dose history");
+        AlarmConfirmations.acknowledge(context,owner,receipt.getString("eventId"));
+        check(new JSONArray(AlarmConfirmations.pending(context,owner)).length()==0,"An imported durable event can be acknowledged separately from reminder settings");
+        JSONObject arabic=fixture(3,1).put("body","افتح دواك لمراجعة الدواء");
+        arabic.getJSONArray("rules").getJSONObject(0).put("drugName","دواء تجريبي").put("dosage","قرص واحد");
+        ReminderEngine.replace(context,arabic.toString()); waitPlaying(true,10000);
+        startActivitySync(new Intent(context,MedicationAlarmActivity.class)
+            .putExtra("token",plan().getJSONObject("ringing").getString("token")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        Thread.sleep(400);
+        check(click(getUiAutomation().getRootInActiveWindow(),"أخذت الدواء"),"Arabic intake action opens the same native review");
+        Thread.sleep(3500);
+        check(text(getUiAutomation().getRootInActiveWindow(),"دواء تجريبي") && text(getUiAutomation().getRootInActiveWindow(),"تأكيد تناول الدواء"),"Arabic medicine and explicit confirmation are readable");
+        screenshot("intake-selection-ar");
+        check(click(getUiAutomation().getRootInActiveWindow(),"العودة للمنبّه"),"Review can return without confirming");
+        Thread.sleep(250);
+        check(click(getUiAutomation().getRootInActiveWindow(),"إيقاف المنبّه"),"Arabic stop action remains independent of intake");
+        waitPlaying(false,3000);
+        check(new JSONArray(AlarmConfirmations.pending(context,owner)).length()==0,"Cancelling review and stopping cannot record intake");
+        // Keep the real two-minute timeout last, after faster intake/UI checks.
         ReminderEngine.replace(context,fixture(3,1).toString());
         waitPlaying(true,10_000);
         waitPlaying(false,125_000);

@@ -644,6 +644,68 @@ class DoseOccurrenceIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from medications where prescription_id=?", Integer.class, prescription)).isEqualTo(1);
     }
 
+    @Test
+    void alarmCanConfirmAnUncachedOccurrenceAndReplayTheOriginalEvent() throws Exception {
+        Map<String, Object> command = alarmCommand();
+        assertThat(count()).isZero();
+        JsonNode saved = call("POST", "/api/dose-occurrences/confirm-alarm", command, patient, 200);
+        assertThat(saved.get("status").asText()).isEqualTo("taken");
+        assertThat(saved.get("scheduleId").asText()).isEqualTo(schedule.toString());
+        assertThat(call("POST", "/api/dose-occurrences/confirm-alarm", command, patient, 200)).isEqualTo(saved);
+        assertThat(jdbc.queryForObject("select count(*) from dose_records where patient_id=?", Integer.class, id(patient))).isEqualTo(1);
+        Map<String, Object> changed = new HashMap<>(command);
+        changed.put("takenAt", OffsetDateTime.parse(command.get("takenAt").toString()).plusMinutes(1));
+        call("POST", "/api/dose-occurrences/confirm-alarm", changed, patient, 409);
+        changed.put("eventId", UUID.randomUUID());
+        call("POST", "/api/dose-occurrences/confirm-alarm", changed, patient, 409);
+    }
+
+    @Test
+    void alarmConfirmationRequiresTheVerifiedPatientOwner() throws Exception {
+        Map<String, Object> command = alarmCommand();
+        call("POST", "/api/dose-occurrences/confirm-alarm", command, null, 401);
+        call("POST", "/api/dose-occurrences/confirm-alarm", command, other, 403);
+        call("POST", "/api/dose-occurrences/confirm-alarm", command, register("caregiver"), 403);
+        jdbc.update("update users set email_verified=false where id=?", id(patient));
+        call("POST", "/api/dose-occurrences/confirm-alarm", command, patient, 403);
+        assertThat(count()).isZero();
+    }
+
+    @Test
+    void alarmConfirmationRejectsChangedTimesDisabledPlansAndExpiredOfflineRecords() throws Exception {
+        Map<String, Object> command = alarmCommand();
+        jdbc.update("update medication_schedules set scheduled_time='11:00' where id=?", schedule);
+        call("POST", "/api/dose-occurrences/confirm-alarm", command, patient, 409);
+        jdbc.update("update medication_schedules set scheduled_time='10:00' where id=?", schedule);
+        jdbc.update("update prescriptions set reminders_enabled=false where id=?", prescription);
+        // No canonical occurrence exists because the previous conflicting transaction rolled back.
+        call("POST", "/api/dose-occurrences/confirm-alarm", command, patient, 409);
+        Map<String, Object> old = new HashMap<>(command);
+        old.put("localDate", today.minusDays(9));
+        call("POST", "/api/dose-occurrences/confirm-alarm", old, patient, 409);
+        old.put("localDate", today.plusDays(2));
+        call("POST", "/api/dose-occurrences/confirm-alarm", old, patient, 409);
+        assertThat(count()).isZero();
+    }
+
+    @Test
+    void alarmConfirmationValidatesTheIntakeTimeAndRequiredFields() throws Exception {
+        Map<String, Object> command = new HashMap<>(alarmCommand());
+        command.put("takenAt", OffsetDateTime.now(ZoneOffset.UTC).plusHours(1));
+        call("POST", "/api/dose-occurrences/confirm-alarm", command, patient, 400);
+        command.remove("takenAt");
+        call("POST", "/api/dose-occurrences/confirm-alarm", command, patient, 400);
+        JsonNode rule = call("GET", "/api/reminder-plan", null, patient, 200).get("rules").get(0);
+        assertThat(rule.get("drugName").asText()).isEqualTo("Test Drug");
+        assertThat(rule.get("dosage").asText()).isEqualTo("5 mg");
+    }
+
+    private Map<String, Object> alarmCommand() {
+        OffsetDateTime at = today.minusDays(1).atTime(10, 0).atOffset(ZoneOffset.UTC);
+        return Map.of("scheduleId", schedule, "localDate", at.toLocalDate(), "scheduledAt", at,
+                "eventId", UUID.randomUUID(), "takenAt", at.plusMinutes(5));
+    }
+
     private UUID due(int minutes) {
         UUID occurrence = UUID.randomUUID();
         OffsetDateTime time = OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(minutes);

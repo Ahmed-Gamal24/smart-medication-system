@@ -122,6 +122,23 @@ public final class ReminderEngine {
         if (delivered == null)
             delivered = new JSONObject();
         JSONArray dismissals = incoming.getJSONArray("dismissals");
+        // A refresh must not resurrect a locally confirmed date before its outbox is sent.
+        JSONArray local = previous != null && previous.getString("patientId").equals(incoming.getString("patientId"))
+            ? previous.optJSONArray("localDismissals") : null;
+        JSONArray retainedLocal = new JSONArray();
+        if (local != null) for (int i=0; i<local.length(); i++) {
+            JSONObject item = local.getJSONObject(i);
+            if (!LocalDate.parse(item.getString("localDate")).isBefore(LocalDate.now(ZoneId.of(incoming.getString("timezone"))).minusDays(8))) {
+                retainedLocal.put(item); dismissals.put(item);
+            }
+        }
+        incoming.put("localDismissals", retainedLocal);
+        // Also recover a committed outbox if the process died before dismissing its alarm.
+        JSONArray pending = new JSONArray(AlarmConfirmations.pending(c, incoming.getString("patientId")));
+        for (int i=0; i<pending.length(); i++) {
+            JSONObject item = pending.getJSONObject(i);
+            dismissals.put(new JSONObject().put("scheduleId",item.getString("scheduleId")).put("localDate",item.getString("localDate")));
+        }
         for (int i = 0; i < dismissals.length(); i++) {
             JSONObject d = dismissals.getJSONObject(i);
             remember(delivered, d.getString("scheduleId"), d.getString("localDate"));
@@ -394,7 +411,58 @@ public final class ReminderEngine {
             || !Instant.parse(session.getString("until")).isAfter(Instant.now())
             || !validSession(plan, session)) return null;
         return new JSONObject(session.toString()).put("title", plan.getString("title"))
-            .put("body", plan.getString("body"));
+            .put("body", plan.getString("body")).put("timezone", plan.getString("timezone"));
+    }
+    /** Private details are available only after the device keyguard is dismissed. */
+    public static synchronized JSONArray confirmationDetails(Context c, String token) throws Exception {
+        if (((KeyguardManager)c.getSystemService(Context.KEYGUARD_SERVICE)).isKeyguardLocked())
+            throw new IllegalStateException("Unlock your phone");
+        JSONObject state = alarmSession(c, token), plan = read(c);
+        JSONArray result = new JSONArray();
+        if (state == null || state.optBoolean("test")) return result;
+        JSONArray entries = state.getJSONArray("entries"), rules = plan.getJSONArray("rules");
+        for (int i=0; i<entries.length(); i++) {
+            JSONObject entry = entries.getJSONObject(i);
+            for (int r=0; r<rules.length(); r++) {
+                JSONObject rule = rules.getJSONObject(r);
+                if (entry.getString("id").equals(rule.getString("scheduleId"))
+                    && !rule.optString("drugName").isBlank() && !rule.optString("dosage").isBlank()) {
+                    result.put(new JSONObject(entry.toString()).put("drugName",rule.getString("drugName"))
+                        .put("dosage",rule.getString("dosage")));
+                }
+            }
+        }
+        return result;
+    }
+    public static synchronized void confirmTaken(Context c, String token, JSONArray selection) throws Exception {
+        JSONArray eligible = confirmationDetails(c, token), selected = new JSONArray();
+        if (selection.length() == 0) throw new IllegalArgumentException("Select the dose you took");
+        Set<String> keys = new HashSet<>();
+        for (int i=0; i<selection.length(); i++) {
+            String id = selection.getString(i);
+            boolean found = false;
+            for (int d=0; d<eligible.length(); d++) {
+                JSONObject entry = eligible.getJSONObject(d);
+                if (entryKey(entry).equals(id)) {
+                    if (keys.add(id)) selected.put(entry);
+                    found = true;
+                }
+            }
+            if (!found) throw new IllegalStateException("This alarm has changed. Review your doses");
+        }
+        JSONObject plan = read(c);
+        AlarmConfirmations.save(c, plan.getString("patientId"), selected);
+        JSONArray local = plan.optJSONArray("localDismissals");
+        if (local == null) local = new JSONArray();
+        for (int i=0; i<selected.length(); i++) {
+            JSONObject entry = selected.getJSONObject(i);
+            JSONObject dismissal = new JSONObject().put("scheduleId", entry.getString("id")).put("localDate", entry.getString("date"));
+            local.put(dismissal);
+            plan.getJSONArray("dismissals").put(dismissal);
+        }
+        plan.put("localDismissals", local);
+        write(c, plan);
+        stopRinging(c, token, false);
     }
     public static synchronized void stopRinging(Context c, String token, boolean snooze) throws Exception {
         JSONObject plan = read(c);

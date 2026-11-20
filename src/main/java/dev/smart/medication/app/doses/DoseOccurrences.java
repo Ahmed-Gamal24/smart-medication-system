@@ -52,6 +52,16 @@ public class DoseOccurrences {
         }
     }
 
+    /** Native recurrence does not need to download a rolling list of occurrence IDs. */
+    public record AlarmConfirm(
+            @NotNull UUID scheduleId,
+            @NotNull LocalDate localDate,
+            @NotNull OffsetDateTime scheduledAt,
+            @NotNull UUID eventId,
+            @NotNull OffsetDateTime takenAt) {
+        @Override public String toString() { return "AlarmConfirm[REDACTED]"; }
+    }
+
     private final JdbcTemplate jdbc;
     private final AccessPolicy access;
     private final CurrentUser current;
@@ -112,6 +122,32 @@ public class DoseOccurrences {
                 (row, n) -> row.getObject(1, UUID.class),
                 current.id());
         return record(id, request, current.id(), "app", current.id(), null, "");
+    }
+
+    @Transactional
+    public Occurrence confirmAlarm(AlarmConfirm request) {
+        current.requireRole("patient");
+        current.requireVerifiedEmail();
+        UUID patient = current.id();
+        LocalDate today = LocalDate.now(clock.withZone(planner.timezone(patient)));
+        if (request.localDate().isBefore(today.minusDays(8)) || request.localDate().isAfter(today.plusDays(1)))
+            throw conflict("Offline confirmations must be synchronized within seven days");
+        // Match the canonical lock order before materializing a date or deduplicating an event.
+        jdbc.query("select id from users where id=? for key share", (row, n) -> row.getObject(1, UUID.class), patient);
+        boolean owned = Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists(select 1 from medication_schedules s join medications m on m.id=s.medication_id
+                join prescriptions p on p.id=m.prescription_id where s.id=? and p.patient_id=?)
+                """, Boolean.class, request.scheduleId(), patient));
+        CurrentUser.require(owned);
+        planner.plan(patient, request.localDate(), request.localDate());
+        var matches = jdbc.query("select * from dose_occurrences where patient_id=? and schedule_id=? and local_date=?",
+                DoseOccurrences::map, patient, request.scheduleId(), request.localDate());
+        if (matches.isEmpty()) throw conflict("This alarm no longer matches an eligible dose");
+        Occurrence dose = matches.getFirst();
+        if (!dose.scheduledAt().toInstant().equals(request.scheduledAt().toInstant()))
+            throw conflict("This alarm time changed. Review your current treatment");
+        return record(dose.id(), new Confirm(request.eventId(), "taken", request.takenAt(), null),
+                patient, "app", patient, null, "");
     }
 
     @Transactional

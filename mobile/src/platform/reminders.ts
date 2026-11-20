@@ -18,8 +18,19 @@ type NativeScheduler = {
   }>;
   alarmSettings?(): Promise<void>;
   testAlarm?(): Promise<void>;
+  pendingConfirmations?(owner: string): Promise<string>;
+  acknowledgeConfirmation?(owner: string, event: string): Promise<void>;
 };
 const native = requireOptionalNativeModule<NativeScheduler>('MedicationReminders');
+export const alarmConfirmationStore = {
+  pending: async (
+    owner: string,
+  ): Promise<import('../core/alarmConfirmations').NativeConfirmation[]> =>
+    native?.pendingConfirmations ? JSON.parse(await native.pendingConfirmations(owner)) : [],
+  acknowledge: async (owner: string, event: string) => {
+    await native?.acknowledgeConfirmation?.(owner, event);
+  },
+};
 export async function medicationAlarmStatus() {
   if (Platform.OS !== 'android' || !native) return null;
   return native.status();

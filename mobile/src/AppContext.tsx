@@ -5,6 +5,7 @@ import { TreatmentValidationError } from './core/treatment';
 import { ProfileValidationError } from './core/profile';
 import { ApiClient, ApiError, UserFacingError } from './core/client';
 import { OfflineQueue } from './core/offlineQueue';
+import { AlarmConfirmationSync } from './core/alarmConfirmations';
 import type { Session, User } from './core/types';
 import { ReminderError } from './core/reminders';
 import { ReminderSync } from './core/reminderSync';
@@ -14,6 +15,8 @@ import {
   enableReminders,
   configureReminderPresentation,
   bindReminderAccount,
+  alarmConfirmationStore,
+  cancelDoseReminder,
 } from './platform/reminders';
 import { privateStorage } from './platform/storage';
 import { translate, type MessageKey } from './i18n';
@@ -32,6 +35,8 @@ type Context = {
   setReminders: (enabled: boolean) => Promise<boolean>;
   reminderStatus: 'off' | 'local' | 'remote' | 'denied' | null;
   reminderProblem: MessageKey | null;
+  syncConfirmations: () => Promise<void>;
+  confirmationRevision: number;
   report: (error: unknown) => void;
 };
 const AppContext = createContext<Context | null>(null);
@@ -44,6 +49,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     'off' | 'local' | 'remote' | 'denied' | null
   >(null);
   const [reminderProblem, setReminderProblem] = useState<MessageKey | null>(null);
+  const [confirmationRevision, setConfirmationRevision] = useState(0);
   const [api] = useState(() => {
     const url =
       Constants.expoConfig?.extra?.apiOrigin ??
@@ -66,6 +72,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   });
   const [queue] = useState(() => new OfflineQueue(privateStorage));
+  const [confirmationSync] = useState(
+    () => new AlarmConfirmationSync(api, queue, alarmConfirmationStore, cancelDoseReminder),
+  );
+  const syncConfirmations = async () => {
+    const epoch = api.epoch();
+    const changed = await confirmationSync.sync();
+    if (changed && api.epoch() === epoch) setConfirmationRevision((value) => value + 1);
+  };
   const [reminderSync] = useState(
     () =>
       new ReminderSync(api, privateStorage, {
@@ -199,6 +213,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
     return () => subscription.remove();
   }, [ready, session?.userId, user?.emailVerified, language]);
+  useEffect(() => {
+    if (!ready || session?.role !== 'patient' || !(user?.emailVerified ?? session.emailVerified))
+      return;
+    const sync = () => {
+      if (AppState.currentState === 'active') syncConfirmations().catch(() => {});
+    };
+    sync();
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') sync();
+    });
+    const timer = setInterval(sync, 15000);
+    return () => {
+      listener.remove();
+      clearInterval(timer);
+    };
+  }, [ready, session?.userId, user?.emailVerified]);
   const setLanguage = async (value: 'en' | 'ar') => {
     await privateStorage.set('language', value);
     languageState(value);
@@ -220,6 +250,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setReminders,
         reminderStatus,
         reminderProblem,
+        syncConfirmations,
+        confirmationRevision,
       }}
     >
       {children}

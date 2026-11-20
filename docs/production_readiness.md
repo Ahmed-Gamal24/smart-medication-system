@@ -4,6 +4,61 @@ This document tracks the implementation toward a tested backend, React Native ap
 and distributable release. Work continues through the stages below. A successful
 build alone does not mean that a live service or app-store submission is ready.
 
+## Intake confirmation from the Android alarm — 2026-11-20 (Cairo)
+
+The native alarm now offers **I took my medicine** in addition to Stop and Snooze.
+A device-unlocked review identifies the medicine, dosage and scheduled time before
+explicit confirmation. Simultaneous medicines are selected individually, starting
+with none selected. Stop, Snooze, a cancelled unlock and test alarms never confirm
+intake. The alarm screen can save a confirmation without opening the React Native
+application or connecting to the API.
+
+A separate atomic native outbox retains the original event ID and intake time until
+imported into the existing secure per-account queue. Disabling alarms/signing out
+preserves unsent dose history for that account. Shared records synchronize on the
+next authenticated foreground opening, and periodically while the app is active,
+from any screen. This does not provide background network delivery while the app
+is closed. A changed schedule, authorization failure or expired offline record
+cannot silently become a successful shared record. See the
+[reminder behavior and API contract](medication_reminders.md#confirming-intake-from-the-android-alarm).
+
+The additive API endpoint resolves a schedule/local-date confirmation to the canonical
+occurrence, checks the expected instant and uses the existing locked, idempotent dose
+confirmation/audit transaction. No database migration or native-stored credentials
+are added. The private plan now includes medicine names and dosages; the lock-screen
+view remains generic. Both the updated API and a new native APK are needed.
+
+Verification: **158 Java tests** passed against a fresh disposable PostgreSQL 14
+cluster, including the new native-alarm API cases; **60 mobile tests**, TypeScript
+checks and **743 native recurrence assertions** passed. A dedicated Android 15/API 35
+AVD passed **82 native alarm assertions**, including actual alarm-stream playback,
+secure lock-screen privacy, the native unlock/intake path without React or a network
+sender, an empty selection, selecting one of two medicines, original intake timestamps,
+account isolation, outbox retention, Arabic review/cancel/stop and the full two-minute
+timeout. The harness compiles the exact Java module sources into a disposable QA APK;
+its permissions are pregranted. Early runs were blocked by a System UI ANR in the
+emulator and a test unlock shortcut; the successful run uses the actual intake unlock
+flow. Evidence: `.local-build/flow-alarm-device/alarm-qa.json`, screenshots and audio
+capture. Physical phone/OEM acceptance remains outstanding. iOS still uses the existing
+notification path and does not gain this Android intake UI.
+
+The rebuilt universal preview is `mobile/artifacts/smart-medication-local-preview.apk`
+(59,647,322 bytes), SHA-256
+`fd330bfafb6c41bbdfcbade8388261694f651ed3a736dae9072ec59ce5c941c5`. It retains the existing preview identity and signing
+certificate, contains arm64-v8a/x86_64 and targets the local forwarded API
+`http://127.0.0.1:8080`. Signature, native transport/permission/backup policy, embedded
+JS, architecture and 16 KB ZIP checks passed. All **44 native libraries** passed ELF
+LOAD/RELRO alignment checks. The final APK hash and both build-input fingerprints
+were checked against the current mobile sources. The dedicated QA AVD was stopped.
+
+This APK was built and verified; it was not installed on a physical phone in this
+checkpoint. Rebuild/restart the API as well as installing the APK, then open Dawak
+online once to refresh saved medicine details before testing offline intake. The
+existing local Docker service was not redeployed during this checkpoint (Docker
+Desktop was unavailable); the API was compiled/tested against an isolated local
+PostgreSQL cluster. No production database or user records were changed. This is
+still a local test build, not a store-signed or publicly deployed release.
+
 ## Patient-focused doctor workspace and Android medication alarms — 2026-11-08 (Cairo)
 
 Mobile 0.4.0 removes the doctor's global Prescriptions tab. Prescriptions remain in

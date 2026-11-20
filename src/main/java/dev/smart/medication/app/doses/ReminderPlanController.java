@@ -16,7 +16,8 @@ import java.util.*;
 @RequestMapping("/api/reminder-plan")
 public class ReminderPlanController {
     public record Rule(UUID scheduleId, String time, String frequency, List<Integer> days,
-                       LocalDate startDate, LocalDate endDate, Instant notBefore) {}
+                       LocalDate startDate, LocalDate endDate, Instant notBefore,
+                       String drugName, String dosage) {}
     public record Dismissal(UUID scheduleId, LocalDate localDate) {}
     public record Notice(UUID scheduleId, LocalDate localDate, Instant at) {}
     public record Plan(UUID patientId, String timezone, Instant generatedAt, List<Rule> rules,
@@ -43,7 +44,7 @@ public class ReminderPlanController {
         Instant cutover = cutovers.isEmpty() || cutovers.getFirst() == null ? Instant.MIN : cutovers.getFirst().toInstant();
         LocalDate today = now.atZone(zone).toLocalDate();
         var rules = jdbc.query("""
-                select s.id,s.scheduled_time,s.frequency,greatest(s.planning_starts_at,p.reminders_enabled_at) as planning_starts_at,p.start_date,p.end_date,m.total_days
+                select s.id,s.scheduled_time,s.frequency,greatest(s.planning_starts_at,p.reminders_enabled_at) as planning_starts_at,p.start_date,p.end_date,m.total_days,m.drug_name,m.dosage
                 from medication_schedules s join medications m on m.id=s.medication_id
                 join prescriptions p on p.id=m.prescription_id
                 where p.patient_id=? and p.status='active' and p.reminders_enabled and m.is_active and s.is_active
@@ -60,7 +61,8 @@ public class ReminderPlanController {
                     UUID id = row.getObject("id", UUID.class);
                     return new Rule(id, row.getObject("scheduled_time", LocalTime.class).toString(),
                             row.getString("frequency"), jdbc.query("select day_of_week from schedule_days where schedule_id=? order by day_of_week",
-                            (day, index) -> day.getInt(1), id), start, end, created.isAfter(cutover) ? created : cutover);
+                            (day, index) -> day.getInt(1), id), start, end, created.isAfter(cutover) ? created : cutover,
+                            row.getString("drug_name"), row.getString("dosage"));
                 }, patient);
         if (rules.size() > 512) throw new ResponseStatusException(HttpStatus.CONFLICT, "Reminder plan exceeds device capacity");
         rules = rules.stream()
