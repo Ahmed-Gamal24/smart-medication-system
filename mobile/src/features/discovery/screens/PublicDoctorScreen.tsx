@@ -3,36 +3,64 @@ import { useApp } from '../../../AppContext';
 import { Busy, Copy, Empty, Notice, Page, useWords } from '../../../components/ui';
 import { useResource } from '../../../components/useResource';
 import type { RouteParams } from '../../../core/navigation';
-import type { PublicDoctor } from '../types';
+import type { PublicDoctor, Practice } from '../types';
 import { ClinicCard } from '../components/ClinicCard';
 import { ClinicMap } from '../components/ClinicMap';
 import { ApiError } from '../../../core/client';
-export function PublicDoctorScreen({ doctorId, clinicId }: RouteParams) {
+export function PublicDoctorScreen({ doctorId, clinicId, preview = false }: RouteParams) {
   const { t } = useApp(),
     w = useWords();
-  const doctor = useResource<PublicDoctor>(doctorId ? '/api/doctor-directory/' + doctorId : null);
-  const clinics = [...(doctor.data?.clinics ?? [])].sort(
+  const doctor = useResource<PublicDoctor>(
+    doctorId && !preview ? '/api/doctor-directory/' + doctorId : null,
+  );
+  const practice = useResource<Practice>(preview ? '/api/my-practice' : null);
+  const resource = preview ? practice : doctor;
+  const data: PublicDoctor | null = preview
+    ? practice.data
+      ? {
+          id: doctorId ?? '',
+          name: practice.data.name,
+          specialty: practice.data.specialty,
+          bio: practice.data.bio ?? undefined,
+          clinics: practice.data.clinics.filter((c) => c.published),
+        }
+      : null
+    : doctor.data;
+  const clinics = [...(data?.clinics ?? [])].sort(
     (a, b) => Number(b.id === clinicId) - Number(a.id === clinicId),
   );
   return (
     <Page>
-      {doctor.loading && <Busy />}
-      {!!doctor.error && (
+      {resource.loading && <Busy />}
+      {!!resource.error && (
         <Empty
           title={
-            doctor.error instanceof ApiError && doctor.error.status === 404
+            resource.error instanceof ApiError && resource.error.status === 404
               ? w('This doctor is no longer listed', 'الطبيب غير متاح في الدليل حاليًا')
               : t('connection')
           }
           action={t('tryAgain')}
-          onPress={doctor.reload}
+          onPress={resource.reload}
         />
       )}
-      {doctor.data && (
+      {data && (
         <>
-          <Copy heading>{doctor.data.name}</Copy>
-          <Copy bold>{doctor.data.specialty}</Copy>
-          {!!doctor.data.bio && <Copy>{doctor.data.bio}</Copy>}
+          {preview && (
+            <Notice>
+              {practice.data?.visible
+                ? w(
+                    'Private preview · published clinics can appear in search.',
+                    'معاينة خاصة · العيادات المنشورة يمكن العثور عليها في البحث.',
+                  )
+                : w(
+                    'Private preview · your public profile is hidden from search.',
+                    'معاينة خاصة · ملفك العام مخفي من البحث.',
+                  )}
+            </Notice>
+          )}
+          <Copy heading>{data.name}</Copy>
+          <Copy bold>{data.specialty}</Copy>
+          {!!data.bio && <Copy>{data.bio}</Copy>}
           <Notice>
             {w(
               'Professional account approved by the platform. Contact the clinic to confirm availability.',
@@ -50,6 +78,9 @@ export function PublicDoctorScreen({ doctorId, clinicId }: RouteParams) {
               }))}
               selected={clinicId}
             />
+          )}
+          {!clinics.length && (
+            <Empty title={w('No published clinics yet', 'لا توجد عيادات منشورة بعد')} />
           )}
           {clinics.map((clinic) => (
             <ClinicCard key={clinic.id} clinic={clinic} selected={clinic.id === clinicId} />

@@ -17,7 +17,7 @@ import { useResource } from '../../../components/useResource';
 import type { Navigate } from '../../../core/navigation';
 import type { Practice } from '../types';
 export function PracticeScreen({ navigate }: { navigate: Navigate }) {
-  const { api, t } = useApp(),
+  const { api, t, session } = useApp(),
     w = useWords(),
     { busy, run } = useAction();
   const practice = useResource<Practice>('/api/my-practice');
@@ -84,6 +84,12 @@ export function PracticeScreen({ navigate }: { navigate: Navigate }) {
               onPress={visibility}
             />
           </Card>
+          <Button
+            secondary
+            icon="person"
+            title={w('Preview my public profile', 'معاينة ملفي العام')}
+            onPress={() => navigate('doctor-public', { doctorId: session?.userId, preview: true })}
+          />
           <Card>
             <Copy bold>{w('Professional introduction', 'نبذة مهنية')}</Copy>
             {editingBio ? (

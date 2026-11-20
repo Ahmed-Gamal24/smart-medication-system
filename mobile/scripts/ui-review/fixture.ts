@@ -264,12 +264,29 @@ globalThis.fetch = async (input: any, options?: RequestInit) => {
         })
       : result({}, 404);
   if (path === '/api/my-practice/profile')
-    return result({ visible: directoryVisible, clinics, bio: body.bio });
+    return result({
+      visible: directoryVisible,
+      name: user.fullName,
+      specialty: 'قلب وأوعية دموية',
+      clinics,
+      bio: body.bio,
+    });
   if (path === '/api/my-practice/visibility') {
     directoryVisible = body.visible;
-    return result({ visible: directoryVisible, clinics });
+    return result({
+      visible: directoryVisible,
+      name: user.fullName,
+      specialty: 'قلب وأوعية دموية',
+      clinics,
+    });
   }
-  if (path === '/api/my-practice') return result({ visible: directoryVisible, clinics });
+  if (path === '/api/my-practice')
+    return result({
+      visible: directoryVisible,
+      name: user.fullName,
+      specialty: 'قلب وأوعية دموية',
+      clinics,
+    });
   if (path.startsWith('/api/my-practice/clinics/')) {
     const id = path.split('/').pop(),
       existing = clinics.find((c) => c.id === id);

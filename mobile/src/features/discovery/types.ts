@@ -12,7 +12,13 @@ export type Clinic = Coordinates & {
   hours: ClinicHours[];
 };
 export type ClinicWrite = Omit<Clinic, 'id'>;
-export type Practice = { visible: boolean; bio?: string | null; clinics: Clinic[] };
+export type Practice = {
+  visible: boolean;
+  name: string;
+  specialty: string;
+  bio?: string | null;
+  clinics: Clinic[];
+};
 export type PublicDoctor = {
   id: string;
   name: string;

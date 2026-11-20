@@ -36,9 +36,15 @@ public class ClinicRepository {
                         doctor));
     }
 
-    public String bio(UUID doctor) {
-        return jdbc.queryForObject(
-                "select bio from doctor_profiles where user_id=?", String.class, doctor);
+    public record Identity(String name, String specialty, String bio) {}
+
+    public Identity identity(UUID doctor) {
+        return jdbc.query(
+                        "select u.full_name,p.specialty,p.bio from users u join doctor_profiles p"
+                            + " on p.user_id=u.id where u.id=?",
+                        (r, n) -> new Identity(r.getString(1), r.getString(2), r.getString(3)),
+                        doctor)
+                .getFirst();
     }
 
     public void bio(UUID doctor, String value) {

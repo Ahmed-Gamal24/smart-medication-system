@@ -37,21 +37,31 @@ public class PracticeService {
 
     public Practice own() {
         UUID id = doctor();
-        return new Practice(clinics.visible(id), clinics.bio(id), clinics.clinics(id, false));
+        return snapshot(id);
     }
 
     public Practice visibility(boolean visible) {
         UUID id = doctor();
         clinics.visibility(id, visible);
         audit.record("doctor_directory_visibility", id, id, Map.of("visible", visible));
-        return new Practice(visible, clinics.bio(id), clinics.clinics(id, false));
+        return snapshot(id);
     }
 
     public Practice profile(ProfileWrite value) {
         UUID id = doctor();
         clinics.bio(id, value.bio() == null ? null : value.bio().trim());
         audit.record("doctor_public_profile_updated", id, id, Map.of());
-        return new Practice(clinics.visible(id), clinics.bio(id), clinics.clinics(id, false));
+        return snapshot(id);
+    }
+
+    private Practice snapshot(UUID id) {
+        var identity = clinics.identity(id);
+        return new Practice(
+                clinics.visible(id),
+                identity.name(),
+                identity.specialty(),
+                identity.bio(),
+                clinics.clinics(id, false));
     }
 
     public Clinic save(UUID id, ClinicWrite value) {

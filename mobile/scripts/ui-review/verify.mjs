@@ -409,6 +409,10 @@ try {
   await click('عياداتي وملفي العام');
   await waitFor('document.body.innerText.includes("عيادة مدينة نصر")');
   await snapshot('doctor-clinics-ar');
+  await click('معاينة ملفي العام');
+  await waitFor('document.body.innerText.includes("معاينة خاصة")');
+  await snapshot('doctor-profile-preview-ar');
+  await click('رجوع');
   await click('تعديل العيادة');
   await waitFor(
     `document.querySelector('input[aria-label="اسم العيادة"]')?.value==="عيادة المهندسين"`,

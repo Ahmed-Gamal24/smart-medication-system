@@ -31,7 +31,7 @@ one card per doctor; the interactive map shows every matching published branch o
 that results page. Distance is a straight-line estimate, not travel time.
 
 Approved doctors use **My space → My clinics and public profile** to edit their
-professional introduction, manage up to 20 independent clinics and opt into search.
+professional introduction, preview their profile privately, manage up to 20 independent clinics and opt into search.
 Each branch has a phone, address, coordinates, timezone and weekday opening/closing
 times. New clinics start unpublished. Overnight hours explicitly finish the next day.
 Global profile visibility and per-clinic publication must both be enabled. Pending,

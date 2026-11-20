@@ -52,7 +52,8 @@ public final class DirectoryModels {
 
     public record DirectoryPage(List<Listing> items, boolean hasMore) {}
 
-    public record Practice(boolean visible, String bio, List<Clinic> clinics) {}
+    public record Practice(
+            boolean visible, String name, String specialty, String bio, List<Clinic> clinics) {}
 
     public record ProfileWrite(@Size(max = 2000) String bio) {}
 

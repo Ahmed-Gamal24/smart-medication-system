@@ -269,6 +269,9 @@ class DirectoryIntegrationTest {
 
     @Test
     void publicIntroductionIsDoctorOwnedAndCannotChangeReviewedCredentials() throws Exception {
+        var own = call("GET", "/api/my-practice", null, doctor, 200);
+        assertThat(own.get("specialty").asText()).isEqualTo("Internal medicine");
+        assertThat(own.get("name").asText()).startsWith("Doctor ");
         call("PUT", "/api/my-practice/profile", Map.of("bio", "Updated introduction"), doctor, 200);
         assertThat(call("GET", "/api/my-practice", null, doctor, 200).get("bio").asText())
                 .isEqualTo("Updated introduction");

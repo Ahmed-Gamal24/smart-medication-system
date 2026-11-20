@@ -29,6 +29,7 @@ export type Destination =
   | 'patient-code';
 export type RouteParams = {
   doctorId?: string;
+  preview?: boolean;
   clinicId?: string;
   patientId?: string;
   patientName?: string;
