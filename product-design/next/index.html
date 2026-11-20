@@ -1,0 +1,1267 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>دواك · مراجعة المعمارية والتصميم المقترح</title>
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      body {
+        background: #f4f5ef;
+      }
+      .review {
+        max-width: 1370px;
+        margin: auto;
+        padding: 35px 40px 65px;
+      }
+      .masthead {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid #d4dfd3;
+        padding-bottom: 22px;
+        gap: 20px;
+      }
+      .masthead > a {
+        font-size: 0.8rem;
+        text-decoration: none;
+        color: var(--muted);
+      }
+      .wordmark {
+        font-size: 1.8rem;
+        font-weight: 700;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      .wordmark small {
+        font-size: 0.77rem;
+        font-weight: 400;
+        color: var(--muted);
+      }
+      .intro {
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+        gap: 70px;
+        align-items: end;
+        padding: 43px 0 30px;
+      }
+      .intro h1 {
+        font-size: clamp(30px, 4vw, 51px);
+        line-height: 1.65;
+        max-width: 20ch;
+        font-weight: 700;
+        letter-spacing: -0.05em;
+      }
+      .intro p {
+        color: var(--muted);
+        max-width: 51ch;
+        font-size: 0.95rem;
+      }
+      .review-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        border-bottom: 1px solid #d4dfd3;
+        margin-bottom: 28px;
+      }
+      .review-tabs a {
+        display: flex;
+        align-items: center;
+        min-height: 54px;
+        font-size: 0.9rem;
+        text-decoration: none;
+        color: var(--muted);
+        border-bottom: 3px solid transparent;
+      }
+      .review-tabs a.current {
+        color: var(--accent);
+        font-weight: 700;
+        border-color: var(--accent);
+      }
+      .review-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+        flex-wrap: wrap;
+        margin-bottom: 24px;
+      }
+      .review-toolbar .segmented {
+        min-width: 210px;
+      }
+      .review-toolbar .toggle {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-size: 0.84rem;
+        min-height: 48px;
+      }
+      .review-toolbar input {
+        width: 19px;
+        height: 19px;
+        accent-color: var(--accent);
+      }
+      .prototype-note {
+        font-size: 0.82rem;
+        color: var(--muted);
+        max-width: 64ch;
+        margin-bottom: 27px;
+      }
+      .phone-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 30px;
+        align-items: start;
+      }
+      .phone-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 13px;
+        align-items: center;
+      }
+      .phone-head h2 {
+        font-size: 1.15rem;
+      }
+      .phone-head a {
+        font-size: 0.8rem;
+      }
+      .frame {
+        border: 7px solid #1d3b32;
+        border-radius: 36px;
+        overflow: hidden;
+        background: var(--paper);
+        box-shadow: 0 16px 40px #1d3b3210;
+        max-width: 420px;
+        margin: auto;
+      }
+      .frame iframe {
+        display: block;
+        border: 0;
+        width: 100%;
+        height: 815px;
+        background: var(--paper);
+      }
+      .phone-foot {
+        font-size: 0.8rem;
+        color: var(--muted);
+        margin-top: 15px;
+        line-height: 1.9;
+      }
+      .flow-links {
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+      }
+      .flow-links a {
+        font-size: 0.76rem;
+        border: 1px solid #d4dfd3;
+        border-radius: 8px;
+        padding: 8px 10px;
+        min-height: 42px;
+        text-decoration: none;
+        background: #fff8;
+      }
+      .review-section {
+        margin-top: 60px;
+        padding-top: 25px;
+        border-top: 1px solid #d4dfd3;
+      }
+      .review-section > h2 {
+        font-size: 1.55rem;
+        margin-bottom: 20px;
+      }
+      .principles {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+      }
+      .principle {
+        padding: 22px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 17px;
+      }
+      .principle .number {
+        font-family: DawakLatin;
+        font-size: 0.82rem;
+        color: var(--accent);
+        display: block;
+        margin-bottom: 12px;
+      }
+      .principle h3 {
+        font-size: 1.08rem;
+        margin-bottom: 8px;
+      }
+      .principle p {
+        font-size: 0.86rem;
+        color: var(--muted);
+      }
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: start;
+        background: #fff;
+        font-size: 0.86rem;
+      }
+      th,
+      td {
+        text-align: start;
+        padding: 15px 18px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      th {
+        background: #e7eee5;
+        font-weight: 700;
+      }
+      td code {
+        font-size: 0.75rem;
+        direction: ltr;
+        display: inline-block;
+        word-break: break-word;
+      }
+      td a {
+        overflow-wrap: anywhere;
+      }
+      td:first-child {
+        min-width: 150px;
+      }
+      .narrative {
+        max-width: 940px;
+      }
+      .narrative p {
+        margin-bottom: 16px;
+        line-height: 2;
+      }
+      .narrative h2 {
+        margin-block: 32px 14px;
+        font-size: 1.5rem;
+      }
+      .narrative h3 {
+        margin-block: 20px 10px;
+      }
+      .narrative li {
+        margin: 8px 0;
+        line-height: 1.95;
+      }
+      .architecture {
+        display: grid;
+        grid-template-columns: 1fr 1.1fr 1fr;
+        gap: 24px;
+        margin: 30px 0;
+      }
+      .arch-node {
+        border: 1px solid #c8d9cd;
+        background: white;
+        border-radius: 18px;
+        padding: 22px;
+        position: relative;
+      }
+      .arch-node h3 {
+        margin: 0 0 10px;
+      }
+      .arch-node p {
+        font-size: 0.86rem;
+        color: var(--muted);
+        margin: 0;
+      }
+      .arch-node.primary {
+        background: var(--accent);
+        color: white;
+      }
+      .arch-node.primary p {
+        color: #dfede3;
+      }
+      .arch-node .code {
+        font:
+          12px/1.7 DawakLatin,
+          sans-serif;
+        margin-top: 17px;
+        direction: ltr;
+        overflow-wrap: anywhere;
+      }
+      .arch-arrow {
+        text-align: center;
+        font-size: 0.8rem;
+        color: var(--muted);
+        margin-bottom: 25px;
+      }
+      .scope {
+        background: #e8eee3;
+        border-radius: 16px;
+        padding: 20px;
+        margin: 20px 0;
+        font-size: 0.91rem;
+      }
+      .scope p {
+        margin: 0;
+      }
+      .checklist {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 13px;
+      }
+      .checklist .card p {
+        font-size: 0.85rem;
+        color: var(--muted);
+        margin-top: 6px;
+      }
+      .footer {
+        margin-top: 55px;
+        color: var(--muted);
+        font-size: 0.8rem;
+        border-top: 1px solid var(--line);
+        padding-top: 20px;
+      }
+      .pane[hidden] {
+        display: none;
+      }
+      .architecture-pane .review-section {
+        margin-top: 30px;
+      }
+      .architecture-pane .table-wrap {
+        margin-top: 20px;
+      }
+      .no-wrap {
+        white-space: nowrap;
+      }
+      summary {
+        width: 100%;
+      }
+      @media (max-width: 1050px) {
+        .review {
+          padding: 25px;
+        }
+        .phone-grid {
+          gap: 16px;
+        }
+        .frame {
+          border-width: 5px;
+          border-radius: 27px;
+        }
+        .frame iframe {
+          height: 760px;
+        }
+        .intro {
+          gap: 25px;
+        }
+        .principles {
+          grid-template-columns: 1fr;
+        }
+        .architecture {
+          gap: 12px;
+        }
+      }
+      @media (max-width: 780px) {
+        .review {
+          padding: 20px 16px;
+        }
+        .intro {
+          grid-template-columns: 1fr;
+          gap: 15px;
+          padding-top: 27px;
+        }
+        .phone-grid {
+          grid-template-columns: 1fr;
+          gap: 32px;
+        }
+        .phone-head,
+        .phone-foot,
+        .flow-links {
+          max-width: 420px;
+          margin-inline: auto;
+        }
+        .phone-foot {
+          margin-top: 16px;
+        }
+        .frame iframe {
+          height: 815px;
+        }
+        .checklist,
+        .architecture {
+          grid-template-columns: 1fr;
+        }
+        .masthead {
+          align-items: flex-start;
+        }
+        .masthead > a {
+          max-width: 130px;
+        }
+        .intro h1 {
+          font-size: 34px;
+        }
+        .review-tabs {
+          gap: 20px;
+        }
+        .review-tabs a {
+          font-size: 0.83rem;
+        }
+      }
+    </style>
+    <script src="review.js" defer></script>
+  </head>
+  <body>
+    <div class="review">
+      <header class="masthead">
+        <div class="wordmark">
+          دواك <small>Dawak<br />مراجعة المنتج · ٢٠ نوفمبر ٢٠٢٦</small>
+        </div>
+        <a href="../index.html">فتح مرجع التصميم السابق ←</a>
+      </header>
+      <section class="intro">
+        <div>
+          <p class="eyebrow">تصوّر للمراجعة قبل تنفيذ الموبايل</p>
+          <h1>رعاية أوضح.<br />خطوات أقل.</h1>
+        </div>
+        <p>
+          نحافظ على الوظائف المفيدة، ونرتّبها حول مهمة الشخص اللي بيستخدم
+          التطبيق. نموذج تفاعلي للمريض والطبيب والمرافق، ومعه شرح للمعمارية
+          الحالية وخطة لتبسيطها تدريجيًا.
+        </p>
+      </section>
+      <nav class="review-tabs" aria-label="أقسام المراجعة">
+        <a class="current" href="#design" data-pane="design" aria-current="page"
+          >التصميم والتجربة</a
+        ><a href="#discovery" data-pane="discovery">جديد: الأطباء والعيادات</a
+        ><a href="#architecture" data-pane="architecture">المعمارية والكود</a
+        ><a href="#acceptance" data-pane="acceptance">إزاي نحكم على النتيجة؟</a>
+      </nav>
+      <section id="design" class="pane">
+        <div class="review-toolbar">
+          <div class="segmented" role="group" aria-label="لغة النموذج">
+            <button id="arabic" class="selected" aria-pressed="true">
+              العربية</button
+            ><button id="english" aria-pressed="false">English</button>
+          </div>
+          <label class="toggle"
+            ><input type="checkbox" id="large-text" /> تجربة خط أكبر</label
+          ><span class="small muted">جرّب الأزرار والتنقل داخل كل شاشة</span>
+        </div>
+        <p class="prototype-note">
+          بيانات افتراضية بالكامل. الأزرار تحاكي الرحلة فقط: لا حفظ على الباك
+          إند، ولا كاميرا أو منبّه أو مشاركة ملف فعلية. كل إطار مستقل. هذا مقترح
+          أول للمراجعة، ولم يُطبّق على React Native.
+        </p>
+        <div class="phone-grid">
+          <article>
+            <div class="phone-head">
+              <h2>للمريض</h2>
+              <a
+                data-open="patient"
+                href="app.html?role=patient&amp;lang=ar"
+                target="_blank"
+                rel="noopener"
+                >افتح وجرّب ↗</a
+              >
+            </div>
+            <div class="frame">
+              <iframe
+                title="التصميم المقترح للمريض"
+                data-role="patient"
+                src="app.html?embed=1&amp;role=patient&amp;lang=ar"
+              ></iframe>
+            </div>
+            <p class="phone-foot">
+              الجرعة المطلوبة في المقدمة، فعل واضح لتسجيل التناول، وباقي اليوم
+              في قائمة قصيرة. الروشتة والتذكير يظلان اختيارين منفصلين.
+            </p>
+            <div class="flow-links">
+              <a
+                data-preview="patient:medicines"
+                href="app.html?role=patient#medicines"
+                >الأدوية والروشتات</a
+              ><a data-preview="patient:add" href="app.html?role=patient#add"
+                >دواء شخصي</a
+              ><a data-preview="patient:team" href="app.html?role=patient#team"
+                >طلب المشاركة</a
+              ><a
+                data-preview="patient:today:offline"
+                href="app.html?role=patient&amp;state=offline#today"
+                >بدون اتصال</a
+              ><a
+                data-preview="patient:today:empty"
+                href="app.html?role=patient&amp;state=empty#today"
+                >أول استخدام</a
+              ><a
+                data-preview="patient:today:error"
+                href="app.html?role=patient&amp;state=error#today"
+                >تعذّر التحميل</a
+              >
+            </div>
+          </article>
+          <article>
+            <div class="phone-head">
+              <h2>للطبيب</h2>
+              <a
+                data-open="doctor"
+                href="app.html?role=doctor&amp;lang=ar#patient"
+                target="_blank"
+                rel="noopener"
+                >افتح وجرّب ↗</a
+              >
+            </div>
+            <div class="frame">
+              <iframe
+                title="التصميم المقترح لملف المريض عند الطبيب"
+                data-role="doctor"
+                src="app.html?embed=1&amp;role=doctor&amp;lang=ar#patient"
+              ></iframe>
+            </div>
+            <p class="phone-foot">
+              ملف ثابت الهوية: العلاج الحالي أولًا، ملخص تسجيل الجرعات، ثم
+              التفاصيل. كتابة الروشتة من نفس المريض، والمواعيد داخل تفاصيل كل
+              دواء.
+            </p>
+            <div class="flow-links">
+              <a
+                data-preview="doctor:patients"
+                href="app.html?role=doctor#patients"
+                >قائمة المرضى والبحث</a
+              ><a
+                data-preview="doctor:compose"
+                href="app.html?role=doctor#compose"
+                >كتابة روشتة</a
+              ><a
+                data-preview="doctor:record"
+                href="app.html?role=doctor#record"
+                >السجل والتخصص</a
+              ><a
+                data-preview="doctor:report"
+                href="app.html?role=doctor#report"
+                >تقرير الجرعات</a
+              ><a
+                data-preview="doctor:patient:revoked"
+                href="app.html?role=doctor&amp;state=revoked#patient"
+                >انتهاء المشاركة</a
+              >
+            </div>
+          </article>
+          <article>
+            <div class="phone-head">
+              <h2>للمرافق</h2>
+              <a
+                data-open="caregiver"
+                href="app.html?role=caregiver&amp;lang=ar"
+                target="_blank"
+                rel="noopener"
+                >افتح وجرّب ↗</a
+              >
+            </div>
+            <div class="frame">
+              <iframe
+                title="التصميم المقترح للمرافق"
+                data-role="caregiver"
+                src="app.html?embed=1&amp;role=caregiver&amp;lang=ar"
+              ></iframe>
+            </div>
+            <p class="phone-foot">
+              اختيار الشخص اللي بيتابعه، ثم عرض واضح للأدوية والتسجيلات. طلب
+              المشاركة بالمسح يظل متاحًا. المرافق لا يكتب علاجًا ولا يؤكد تناول
+              جرعة.
+            </p>
+            <div class="flow-links">
+              <a
+                data-preview="caregiver:request"
+                href="app.html?role=caregiver#request"
+                >إضافة مريض بالرمز</a
+              ><a
+                data-preview="caregiver:patient"
+                href="app.html?role=caregiver#patient"
+                >ملف المريض</a
+              ><a
+                data-preview="caregiver:report"
+                href="app.html?role=caregiver#report"
+                >تفاصيل الجرعات</a
+              >
+            </div>
+          </article>
+        </div>
+        <section class="review-section">
+          <h2>إيه اللي اتغيّر في اتجاه التصميم؟</h2>
+          <div class="principles">
+            <article class="principle">
+              <span class="number">01 / Hierarchy</span>
+              <h3>المهمة قبل البيانات</h3>
+              <p>
+                في الشاشة الحالية، الدواء والوقت والتعليمات والحالة والأزرار
+                متساويين تقريبًا في الوزن. هنا نفصل المطلوب الآن عن التفاصيل،
+                ونقلّل ارتفاع البطاقات الثانوية.
+              </p>
+            </article>
+            <article class="principle">
+              <span class="number">02 / Context</span>
+              <h3>هوية المريض تفضل واضحة</h3>
+              <p>
+                الطبيب يبدأ من مريض محدد. الملخص والروشتة والتقرير تتبع نفس
+                الملف؛ مفيش قائمة رئيسية تخلط روشتات المرضى، ولا تقييم طبي ناتج
+                عن رقم ملوّن.
+              </p>
+            </article>
+            <article class="principle">
+              <span class="number">03 / Calm</span>
+              <h3>واجهة هادية، وأفعال واضحة</h3>
+              <p>
+                أخضر عميق، خلفيات دافئة، حدود خفيفة، وخط عربي واضح. اللون يساند
+                النص، والأيقونة معها معنى مكتوب. الشكل العصري يخدم القراءة، مش
+                الزينة.
+              </p>
+            </article>
+          </div>
+        </section>
+        <section class="review-section">
+          <h2>الوظائف وحدود هذا المقترح</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>الرحلة</th>
+                  <th>القدرة الحالية</th>
+                  <th>المقترح</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>تسجيل تناول جرعة</td>
+                  <td>موجود، مع انتظار الإرسال عند انقطاع الاتصال.</td>
+                  <td>
+                    إبراز جرعة الآن والتأكيد بوضوح. النموذج يحاكي التسجيل فقط.
+                  </td>
+                </tr>
+                <tr>
+                  <td>دواء شخصي</td>
+                  <td>موجود بدون الارتباط بطبيب، مع حساب مفعّل.</td>
+                  <td>
+                    الاسم والجرعة والمواعيد في مجموعة واحدة. إعادة استخدام
+                    المحرر الحالي عند التنفيذ.
+                  </td>
+                </tr>
+                <tr>
+                  <td>روشتات المريض</td>
+                  <td>تبويبا «أدويتي» و«روشتاتي» وقائمة ⋮ موجودة.</td>
+                  <td>
+                    نحتفظ بالتبويبين وباختيار التذكيرات ومشاركة PDF، مع ترتيب
+                    أوضح للمصدر والحالة.
+                  </td>
+                </tr>
+                <tr>
+                  <td>كتابة الطبيب</td>
+                  <td>
+                    حفظ كامل للروشتة، مع أدوية ومواعيد، وثبات هوية المريض.
+                  </td>
+                  <td>
+                    ٣ خطوات: تفاصيل، أدوية مع مواعيدها، مراجعة. النموذج يركّز
+                    على المواعيد اليومية؛ الأيام المختارة وعند اللزوم والمدة
+                    تحتاج بقية تصميم المحرر.
+                  </td>
+                </tr>
+                <tr>
+                  <td>تقرير الجرعات</td>
+                  <td>أعداد كاملة من الخادم، ثم تفاصيل عند الطلب.</td>
+                  <td>
+                    أعداد صريحة، ثم كل دواء. النموذج يعرض أسبوعًا ثابتًا؛ تنقل
+                    الفترات والفلاتر وحالة التفاصيل الجزئية تبقى جزءًا من
+                    التنفيذ اللاحق.
+                  </td>
+                </tr>
+                <tr>
+                  <td>QR والمشاركة</td>
+                  <td>كاميرا للطبيب والمرافق وموافقة مستقلة للمريض.</td>
+                  <td>
+                    النموذج يوضّح الطلب والموافقة. شكل الرمز والكاميرا هنا
+                    placeholders، وليسا اختبار مسح فعلي.
+                  </td>
+                </tr>
+                <tr>
+                  <td>منبّه الهاتف وPDF</td>
+                  <td>موجودان في التطبيق ضمن قيود المنصة والصلاحيات.</td>
+                  <td>
+                    معاينة انتقال واضحة. لا يمكن إثبات الصلاحيات أو الصوت أو
+                    المشاركة من هذا المتصفح.
+                  </td>
+                </tr>
+                <tr>
+                  <td>دليل الأطباء والعيادات</td>
+                  <td>
+                    قدرة مقترحة جديدة، وليست متاحة في API أو تطبيق الموبايل
+                    الحالي.
+                  </td>
+                  <td>
+                    بحث وخريطة وملف عام مع عدة عيادات ومواعيد مستقلة. نموذج
+                    تفاعلي فقط، يتطلب تنفيذًا لاحقًا.
+                  </td>
+                </tr>
+                <tr>
+                  <td>بقية الإصدار</td>
+                  <td>
+                    دخول وتفعيل، طلب اعتماد طبيب، زيارات، نسخ تاريخية، خصوصية،
+                    صندوق ذكي، وإدارة مالك.
+                  </td>
+                  <td>
+                    تظل موجودة في التطبيق الحالي؛ لم يُعَد تصميمها في هذه
+                    الجولة. لا يُعتبر هذا النموذج تسليمًا كاملًا لكل الشاشات.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+      <section id="discovery" class="pane" hidden>
+        <div class="review-toolbar">
+          <div>
+            <p class="eyebrow">ميزة مقترحة · دليل الأطباء والعيادات</p>
+            <h2>طبيب واحد. كل عيادة بمواعيدها.</h2>
+          </div>
+          <div class="segmented" role="group" aria-label="لغة معاينة البحث">
+            <button
+              data-feature-language="ar"
+              class="selected"
+              aria-pressed="true"
+            >
+              العربية</button
+            ><button data-feature-language="en" aria-pressed="false">
+              English
+            </button>
+          </div>
+          <label class="toggle"
+            ><input type="checkbox" id="feature-large" /> تجربة خط أكبر</label
+          >
+        </div>
+        <p class="prototype-note">
+          الخريطة رسم توضيحي تفاعلي، وليست خدمة خرائط حقيقية. الأسماء والعناوين
+          والمسافات وأرقام التواصل افتراضية. جرّب التخصص والمنطقة وعلامات
+          العيادات. كل إطار مستقل؛ تعديل عيادة في إطار الطبيب لا يغيّر إطار
+          المريض الآخر.
+        </p>
+        <div class="phone-grid">
+          <article>
+            <div class="phone-head">
+              <h2>١. ابحث عن طبيب</h2>
+              <a
+                data-feature-open="search"
+                href="app.html?role=patient&amp;lang=ar#discover"
+                target="_blank"
+                rel="noopener"
+                >افتح وجرّب ↗</a
+              >
+            </div>
+            <div class="frame">
+              <iframe
+                title="البحث عن طبيب بالتخصص والمنطقة"
+                data-feature="search"
+                src="app.html?embed=1&amp;role=patient&amp;lang=ar#discover"
+              ></iframe>
+            </div>
+            <p class="phone-foot">
+              كل عيادة علامة مستقلة على الخريطة. بدّل إلى القائمة: يظهر الطبيب
+              مرة واحدة مع أقرب عيادة مطابقة، ثم افتح كل عياداته من ملفه.
+            </p>
+            <div class="flow-links">
+              <a
+                data-feature-preview="search:discover"
+                href="app.html?role=patient#discover"
+                >البحث والخريطة</a
+              ><a
+                data-feature-preview="search:discover:empty"
+                href="app.html?role=patient&amp;area=maadi&amp;specialty=skin#discover"
+                >لا توجد نتائج</a
+              >
+            </div>
+          </article>
+          <article>
+            <div class="phone-head">
+              <h2>٢. ملف الطبيب العام</h2>
+              <a
+                data-feature-open="profile"
+                href="app.html?role=patient&amp;lang=ar#doctor-public?doctor=omar&amp;clinic=omar-nasr"
+                target="_blank"
+                rel="noopener"
+                >افتح وجرّب ↗</a
+              >
+            </div>
+            <div class="frame">
+              <iframe
+                title="ملف طبيب بعيادتين ومواعيد مختلفة"
+                data-feature="profile"
+                src="app.html?embed=1&amp;role=patient&amp;lang=ar#doctor-public?doctor=omar&amp;clinic=omar-nasr"
+              ></iframe>
+            </div>
+            <p class="phone-foot">
+              نفس الطبيب، وعيادتان بمواعيد مختلفة. الاتصال والاتجاهات مربوطان
+              بالفرع المحدد. فتح الملف العام لا يمنح الطبيب صلاحية الاطّلاع على
+              بيانات المريض.
+            </p>
+            <div class="flow-links">
+              <a
+                data-feature-preview="profile:doctor-public?doctor=omar&amp;clinic=omar-nasr"
+                href="app.html?role=patient#doctor-public?doctor=omar&amp;clinic=omar-nasr"
+                >عيادة مدينة نصر أولًا</a
+              ><a
+                data-feature-preview="profile:doctor-public?doctor=omar&amp;clinic=omar-maadi"
+                href="app.html?role=patient#doctor-public?doctor=omar&amp;clinic=omar-maadi"
+                >عيادة المعادي أولًا</a
+              >
+            </div>
+          </article>
+          <article>
+            <div class="phone-head">
+              <h2>٣. إدارة عيادات الطبيب</h2>
+              <a
+                data-feature-open="clinics"
+                href="app.html?role=doctor&amp;lang=ar#clinics"
+                target="_blank"
+                rel="noopener"
+                >افتح وجرّب ↗</a
+              >
+            </div>
+            <div class="frame">
+              <iframe
+                title="إدارة الطبيب لعياداته وأيام وجوده"
+                data-feature="clinics"
+                src="app.html?embed=1&amp;role=doctor&amp;lang=ar#clinics"
+              ></iframe>
+            </div>
+            <p class="phone-foot">
+              إضافة وتعديل كل عيادة بشكل مستقل، مع أيام ومواعيد صباحًا ومساءً.
+              الطبيب يتحكم في ظهور ملفه وفي نشر كل فرع. الحفظ هنا يغير المعاينة
+              فقط.
+            </p>
+            <div class="flow-links">
+              <a
+                data-feature-preview="clinics:clinics"
+                href="app.html?role=doctor#clinics"
+                >عياداتي</a
+              ><a
+                data-feature-preview="clinics:clinic-edit"
+                href="app.html?role=doctor#clinic-edit"
+                >إضافة عيادة</a
+              ><a
+                data-feature-preview="clinics:clinic-edit?clinic=omar-maadi"
+                href="app.html?role=doctor#clinic-edit?clinic=omar-maadi"
+                >تعديل عيادة المعادي</a
+              >
+            </div>
+          </article>
+        </div>
+        <section class="review-section">
+          <h2>قواعد التجربة المقترحة</h2>
+          <div class="principles">
+            <article class="principle">
+              <span class="number">01 / Location</span>
+              <h3>المكان يتبع العيادة</h3>
+              <p>
+                كل فرع له عنوان ورقم تواصل وموقع ومواعيد وجود الطبيب. المسافة
+                مرتبطة بموقع البحث والفرع، وليست وقت قيادة أو مؤشرًا لجودة
+                الطبيب.
+              </p>
+            </article>
+            <article class="principle">
+              <span class="number">02 / Choice</span>
+              <h3>تحكم واضح في الظهور</h3>
+              <p>
+                الظهور يتطلب اعتماد الحساب وتفعيل الملف العام ونشر العيادة.
+                إخفاء فرع لا يحذف حساب الطبيب أو يغيّر روشتاته السابقة.
+              </p>
+            </article>
+            <article class="principle">
+              <span class="number">03 / Boundaries</span>
+              <h3>الدليل منفصل عن السجل الطبي</h3>
+              <p>
+                المريض يتصفح بيانات مهنية اختار الطبيب نشرها. طلب مشاركة السجل
+                وموافقة المريض يظلان رحلة مستقلة. الحجز والتقييمات خارج هذا
+                المقترح.
+              </p>
+            </article>
+          </div>
+        </section>
+        <section class="review-section">
+          <h2>ما الذي يحتاج تنفيذًا بعد اعتماد التصميم؟</h2>
+          <div class="narrative">
+            <p>
+              هذه قدرة جديدة بالكامل: ملف مهني قابل للنشر، عيادات متعددة، مواعيد
+              مرتبطة بالطبيب في كل عيادة، بحث من الخادم، ودمج مزوّد خرائط
+              وصلاحية موقع أثناء الاستخدام. اختيار المنطقة يدويًا يظل متاحًا عند
+              رفض صلاحية الموقع. البيانات الحالية للطبيب لا تكفي وحدها لهذه
+              الوظيفة.
+            </p>
+            <p>
+              المواعيد المعروضة جدول يحدّثه الطبيب. لا نعرض «متاح الآن» أو نعد
+              بحجز كشف اعتمادًا على هذا الجدول فقط. إحداثيات الخريطة والمكالمات
+              وتكلفة مزوّد الخرائط تحتاج تحققًا منفصلًا عند تنفيذ الموبايل.
+            </p>
+          </div>
+        </section>
+      </section>
+      <section id="architecture" class="pane architecture-pane" hidden>
+        <div class="narrative">
+          <h2>الأساس مناسب، وحدود المسؤوليات محتاجة تتوضح</h2>
+          <p>
+            الكود لا يصبح سيئًا تلقائيًا لأن الذكاء الاصطناعي ساعد في كتابته.
+            اللي نحكم به هو وضوح المسؤوليات، وثبات قواعد العمل، وسهولة اختبار
+            التغيير. المشروع الحالي فيه أساس مفيد يمكن تحسينه تدريجيًا؛ إعادة
+            كتابته بالكامل أو تحويله لخدمات كثيرة هيضيف مخاطرة ومصاريف بدون
+            احتياج واضح.
+          </p>
+          <div class="scope">
+            <p>
+              المراجعة دي تتناول تنظيم المشروع ومسارات الروشتة والجرعات
+              والمشاركة والتنقل. ليست تدقيقًا أمنيًا شاملًا أو مراجعة لكل سطر من
+              المشروع، ولا إثباتًا لجاهزية النشر.
+            </p>
+          </div>
+        </div>
+        <div class="architecture">
+          <article class="arch-node">
+            <h3>تطبيق الموبايل</h3>
+            <p>
+              React Native وExpo وTypeScript. شاشات مشتركة حسب الدور، عميل HTTP،
+              تخزين آمن، وطابور تأكيدات بدون اتصال. أندرويد له وحدة أصلية
+              للمنبّه.
+            </p>
+            <div class="code">
+              mobile/App.tsx<br />mobile/src/{screens,core,platform}<br />mobile/modules/medication-reminders
+            </div>
+          </article>
+          <article class="arch-node primary">
+            <h3>باك إند واحد</h3>
+            <p>
+              Java 21 وSpring Boot. الـAPI والصلاحيات وقواعد العلاج والمهام
+              الدورية تعمل في نفس التطبيق. يخدم لوحة المالك وصفحات الحساب أيضًا.
+            </p>
+            <div class="code">
+              src/main/java/dev/smart/medication/app<br />auth · clinical ·
+              treatments · doses<br />records · delivery · push · hardware
+            </div>
+          </article>
+          <article class="arch-node">
+            <h3>قاعدة بيانات واحدة</h3>
+            <p>
+              PostgreSQL. JPA لبعض الكيانات وJDBC للاستعلامات والعمليات المركبة.
+              Flyway يبني ويطوّر المخطط؛ Hibernate يتحقق من توافقه.
+            </p>
+            <div class="code">
+              src/main/resources/db/migration<br />smart_medication_schema.sql<br />JPA
+              repositories + JdbcTemplate
+            </div>
+          </article>
+        </div>
+        <p class="arch-arrow">
+          الموبايل ← HTTP / HTTPS + جلسة المستخدم ← API ← صلاحيات ومعاملة قاعدة
+          البيانات ← PostgreSQL<br />SMTP للبريد وExpo Push للتنبيهات عن بُعد
+          خدمات خارجية. المنبّه المحلي يعمل داخل الهاتف، وليس داخل سيرفر Java.
+        </p>
+        <div class="narrative">
+          <h2>الكلمات الأساسية قبل الملفات</h2>
+          <p>
+            <strong>الروشتة</strong> تسجّل المصدر والتشخيص وتعليمات الطبيب.
+            داخلها <strong>دواء</strong> له جرعة ومواعيد وتكرار.
+            <strong>اختيار التذكير</strong> يخص المريض ولا يغيّر تعليمات
+            الروشتة. <strong>الجرعة المجدولة</strong> موعد محدد في يوم محدد.
+            <strong>تأكيد الجرعة</strong> حدث يسجّله المريض، وقد ينتظر الإرسال
+            عند انقطاع الإنترنت.
+          </p>
+          <p>
+            إضافة دواء شخصي تستخدم حاليًا نفس جداول العلاج مع
+            <code>source=personal</code> وبدون طبيب مؤلف. ده لا يحوّله لروشتة من
+            طبيب. أما علاقة الطبيب أو المرافق بالمريض فهي
+            <strong>صلاحية مشاركة</strong> مستقلة: معرفة المعرّف أو مسح QR لا
+            يمنح حق الاطّلاع.
+          </p>
+          <h2>إيه اللي بيحصل لما المستخدم يعمل حاجة؟</h2>
+          <ol>
+            <li>
+              <strong>الطبيب يحفظ روشتة:</strong> شاشة Composer تكوّن الطلب
+              ومعرّف إعادة المحاولة. TreatmentCommands يتحقق من الطبيب، ثم يحفظ
+              الروشتة والأدوية والمواعيد في معاملة واحدة. إعادة نفس الطلب لا
+              تنشئ روشتة ثانية. تبدأ تذكيرات الروشتة متوقفة.
+            </li>
+            <li>
+              <strong>المريض يختار التذكيرات:</strong> مسار
+              PrescriptionReminders يتحقق من الملكية والأهلية ويحدث الاختيار.
+              DosePlanner يولّد مواعيد للسجل، وReminderPlanController يرسل قواعد
+              التكرار للهاتف. أندرويد يحفظها ويجدول الحدث التالي دون إعادة فتح
+              يومية.
+            </li>
+            <li>
+              <strong>المريض يسجّل التناول:</strong> OfflineQueue يحفظ الحدث
+              أولًا ثم يرسله إلى DoseOccurrences. الخادم يحسم النتيجة مرة واحدة،
+              ويُستخدم السجل في التقرير. إيقاف رنين المنبّه لا يؤكد التناول.
+            </li>
+            <li>
+              <strong>المرافق يفتح ملفًا:</strong> API يتحقق من علاقة مقبولة، ثم
+              يعرض البيانات المسموح بها. سحب المشاركة يجب أن يمنع طلبات لاحقة
+              حتى لو بقيت الشاشة مفتوحة؛ إخفاء الأزرار وحده ليس حماية.
+            </li>
+          </ol>
+          <p>
+            قواعد التوقيت وإعادة المحاولة والصلاحيات تضيف تعقيدًا ضروريًا. نبسّط
+            طريقة التعبير عنها ومكانها، بدل حذفها للحصول على ملفات أقصر.
+          </p>
+        </div>
+        <section class="review-section">
+          <h2>ملاحظات من الكود، والتغيير الذي يستحق التنفيذ</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>الملاحظة</th>
+                  <th>الدليل من المشروع</th>
+                  <th>التبسيط المقترح</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    مسارات على مستوى الجداول وأخرى على مستوى رحلة المستخدم
+                  </td>
+                  <td>
+                    <code>prescriptions/service/PrescriptionService.java</code>
+                    و<code>medications/service/MedicationService.java</code>
+                    بجانب
+                    <code>treatments/TreatmentCommands.java</code>
+                    و<code>records/PatientRecordCommands.java</code>.
+                  </td>
+                  <td>
+                    مدخل واضح لكل عملية عمل. نراجع مستهلكي المسارات القديمة، ثم
+                    نجعلها تستدعي نفس خدمات العمل تدريجيًا قبل التفكير في
+                    إزالتها.
+                  </td>
+                </tr>
+                <tr>
+                  <td>تنظيم غير موحّد للباك إند</td>
+                  <td>
+                    حزم مثل patients مقسّمة controller/service/repository، بينما
+                    doses وclinical وhardware تجمع أنواعًا مختلفة في نفس الحزمة.
+                  </td>
+                  <td>
+                    نثبت حدودًا حسب الوظيفة؛ داخل كل وظيفة نفصل ما يحتاج الفصل
+                    فقط. لا ننشئ طبقات وinterfaces فارغة لكل ملف.
+                  </td>
+                </tr>
+                <tr>
+                  <td>سياسة أهلية التذكير موزعة</td>
+                  <td>
+                    <code>DosePlanner</code> و<code>DoseLifecycle</code> و<code
+                      >ReminderPlanController</code
+                    >
+                    و<code>PushOutbox</code> و<code>PrescriptionReminders</code>
+                    تتحقق من أجزاء متقاربة من شروط العلاج والتذكير.
+                  </td>
+                  <td>
+                    نوثّق الشروط أولًا ونراجع اختلاف كل سياق؛ نجمع الجزء المشترك
+                    في سياسة أو استعلام واضح، مع اختبارات تمنع اختلاف السجل
+                    والمنبّه والتنبيه.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Controller ينفّذ عملية قاعدة بيانات كاملة</td>
+                  <td>
+                    <code>doses/PrescriptionReminders.java</code> يجمع مسار HTTP
+                    وSQL والأقفال والتخطيط والتدقيق.
+                  </td>
+                  <td>
+                    Controller صغير لتحويل الطلب والنتيجة، وخدمة واحدة تملك
+                    المعاملة. لا نزيل الأقفال أو حدود المعاملة أثناء النقل.
+                  </td>
+                </tr>
+                <tr>
+                  <td>الشاشة تحمل تفاصيل المزامنة</td>
+                  <td>
+                    <code>TodayScreen.tsx</code> ينظم queue وAppState وإعادة
+                    الإرسال وتسجيل الجرعة والعرض.
+                    <code>ComposerScreen.tsx</code> يجمع إضافة شخصية ووصف طبي
+                    ومراجعة واستئناف حفظ.
+                  </td>
+                  <td>
+                    نستخرج hooks للحالتين، ثم أجزاء عرض صغيرة ذات أسماء واضحة.
+                    نبقي OfflineQueue وPendingWrite وApiClient بدل إعادة
+                    اختراعها.
+                  </td>
+                </tr>
+                <tr>
+                  <td>تنقل وسياق عام مركزيان</td>
+                  <td>
+                    <code>mobile/App.tsx</code> يملك stack وswitch للشاشات وحارس
+                    المريض والهيدر. <code>AppContext.tsx</code> ينسق الجلسة
+                    واللغة وتهيئة التنبيهات.
+                  </td>
+                  <td>
+                    نفصل AppShell وPatientAccess عن تعريف المسارات، ونفصل منطق
+                    دورة حياة التنبيهات عند الحاجة. نقل إلى مكتبة تنقل يُقيّم لو
+                    احتجنا deep links واستعادة المسار؛ ليس شرطًا الآن.
+                  </td>
+                </tr>
+                <tr>
+                  <td>بيانات متكررة وترجمات موزعة</td>
+                  <td>
+                    حارس PatientAccess وPatientScreen يقرآن ملف المريض، وكل
+                    useResource يملك إعادة تحميل مستقلة. النصوص موزعة بين
+                    <code>i18n.ts</code> و<code>w(en, ar)</code>.
+                  </td>
+                  <td>
+                    نقيس الطلبات قبل إضافة cache؛ أي cache يرتبط بالمستخدم
+                    ويتصفّر عند الخروج وسحب المشاركة. نرتب النصوص حسب الميزة بدل
+                    كتابتها في كل شاشة.
+                  </td>
+                </tr>
+                <tr>
+                  <td>تقرير قديم وتقرير محسوب</td>
+                  <td>
+                    <code>reports/AdherenceReportService.java</code> يدير تقارير
+                    مخزنة، بينما
+                    <code>doses/DoseReportController.java</code> يعرض التقرير
+                    المحسوب من أحداث الجرعات.
+                  </td>
+                  <td>
+                    نسمي الفرق بوضوح ونحدد المصدر الرسمي لكل واجهة. الحقل القديم
+                    <code>aiInsights</code> ليس دليلًا على وجود محرك ذكاء
+                    اصطناعي لتحليل المرضى.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <div class="narrative">
+          <h2>التنظيم المستهدف</h2>
+          <p>
+            نفضل باك إند واحدًا بحزم واضحة: الهوية والحسابات، مشاركة السجل
+            واعتماد الأطباء، العلاج، الجرعات والتذكيرات، السجل العلاجي، البريد
+            والتنبيهات، الأجهزة، والإدارة. كل حزمة تملك عملياتها؛ الواجهات
+            الأخرى تتعامل معها من خلال خدمات معلنة بدل SQL عشوائي أو وصول متبادل
+            لكل الجداول.
+          </p>
+          <p>
+            في الموبايل، App يجمع أجزاء التطبيق فقط. الـfeature يجمع الشاشة
+            وhook الخاص بها وأجزاء عرضها، وcore يحتفظ بالقواعد القابلة للاختبار،
+            وplatform يحتفظ بالكاميرا والتخزين والمنبّه والمشاركة. المكونات
+            العامة فعلًا، مثل Button وField، تُفصل عن مساعدات النصوص ومعالجة
+            الأخطاء.
+          </p>
+          <p>
+            مزج JPA وSQL ليس خطأً في ذاته. CRUD بسيط قد يناسبه JPA، والتقارير
+            المركبة والأقفال قد يناسبها SQL صريح. المطلوب قرار مفهوم لكل وظيفة
+            وحدود معاملة واضحة، لا تحويل المشروع بالكامل لأداة واحدة.
+          </p>
+          <h2>ترتيب التنفيذ بعد الاتفاق على الرحلات</h2>
+          <ol>
+            <li>
+              نثبت عقد السلوك الحالي والـAPI واختبارات الحالات المهمة قبل نقل
+              الملفات.
+            </li>
+            <li>
+              نفصل عمليات التذكير والحفظ عن HTTP ونوضح المصدر الرسمي للتقارير.
+            </li>
+            <li>
+              نفصل hooks المزامنة والحفظ عن شاشات الموبايل، دون تغيير السلوك.
+            </li>
+            <li>
+              ننقل مكونات التصميم المتفق عليه ونطبّق رحلة واحدة كل مرة: المريض،
+              ثم الطبيب، ثم المرافق.
+            </li>
+            <li>
+              نراجع المسارات القديمة والملفات غير المستخدمة بعد إثبات مستهلكيها،
+              ونحذفها في تغييرات مستقلة.
+            </li>
+          </ol>
+          <p>
+            لا نغيّر مخطط قاعدة البيانات لمجرد ترتيب الكود، ولا نعدل migrations
+            سبق تطبيقها. أي تغيير فعلي للبيانات له migration جديدة واختبار
+            ترقية.
+          </p>
+        </div>
+      </section>
+      <section id="acceptance" class="pane" hidden>
+        <div class="narrative">
+          <h2>الجودة تثبتها مهام واضحة</h2>
+          <p>
+            الشكل الجديد اقتراح، وليس دليلًا على أن تجربة المستخدم اتحسنت.
+            نراجعه أولًا بصريًا، ثم نجربه مع مرضى وأطباء ومرافقين. الأرقام
+            التالية أهداف مبدئية لتجربة استخدام، وليست نتائج مقاسة أو معايير
+            طبية.
+          </p>
+        </div>
+        <div class="checklist">
+          <div class="card">
+            <h3>المريض يعرف المطلوب الآن</h3>
+            <p>
+              يحدد اسم الدواء وموعده والتعليمات، ويسجل التناول بدون مساعدة.
+              يستهدف اختبارنا الأول أن يفهم الشاشة خلال ١٠ ثوانٍ.
+            </p>
+          </div>
+          <div class="card">
+            <h3>الطبيب يقرأ ملخصًا مفيدًا</h3>
+            <p>
+              يعرف هوية المريض والعلاج الحالي ومصدر الروشتة وما الذي لم يُؤكّد،
+              خلال نظرة قصيرة، ثم يفتح التفاصيل عند الحاجة.
+            </p>
+          </div>
+          <div class="card">
+            <h3>المرافق يفهم صلاحياته</h3>
+            <p>
+              يرسل طلب مشاركة، ويفهم أنه ينتظر موافقة، ثم يقرأ التقرير من غير ما
+              يظن أنه يستطيع تأكيد جرعات المريض.
+            </p>
+          </div>
+          <div class="card">
+            <h3>الرحلة تفضل سليمة مع الخط الكبير</h3>
+            <p>
+              نراجع ٣٢٠ و٣٩٠ بكسل، عربي وإنجليزي، وتكبير الخط. ثم نختبر TalkBack
+              وVoiceOver وحجم خط النظام في التطبيق الأصلي.
+            </p>
+          </div>
+          <div class="card">
+            <h3>التصميم لا يوهم بوظيفة غير متاحة</h3>
+            <p>
+              لا نقول إن التذكير يعمل لأن الاختيار محفوظ فقط، ولا إن عدم التأكيد
+              يثبت عدم التناول. التوقف عن الرنين لا يسجّل جرعة.
+            </p>
+          </div>
+          <div class="card">
+            <h3>التعديل أسهل للمهندس التالي</h3>
+            <p>
+              نقدر نغير شكل بطاقة دواء بدون لمس HTTP أو الأقفال أو إعادة
+              المحاولة؛ ونغير سياسة عمل معروفة باختبارات محددة.
+            </p>
+          </div>
+        </div>
+        <section class="review-section">
+          <h2>المراجع وحدود التحقق</h2>
+          <div class="narrative">
+            <p>
+              أزرار اللمس تستهدف ٤٨ بكسل في النموذج، بما يترجم إلى ٤٨dp على
+              أندرويد عند التنفيذ؛ الوحدتان ليستا قياسًا واحدًا عبر كل الأجهزة.
+              <a
+                href="https://developer.android.com/design/ui/mobile/guides/foundations/accessibility"
+                >إرشادات Android للوصول</a
+              >
+              تدعم الأهداف الكبيرة وتسميات الأيقونات.
+              <a
+                href="https://developer.apple.com/design/human-interface-guidelines/typography"
+                >إرشادات Apple للخط</a
+              >
+              تدعم ترتيب المعلومات وتكييف التخطيط مع التكبير.
+            </p>
+            <p>
+              التحقق من المتصفح يختبر هذا المقترح فقط. لا يثبت توافق React
+              Native أو صلاحيات الكاميرا أو المنبّه أو قارئ الشاشة على الهاتف.
+              لا توجد تغييرات في الباك إند أو قاعدة البيانات أو التطبيق الفعلي
+              ضمن هذه الجولة.
+            </p>
+          </div>
+        </section>
+      </section>
+      <footer class="footer">
+        دواك · مقترح قابل للمراجعة والتعديل · التصميم الحالي والتطبيق الفعلي
+        محفوظان · جميع الأسماء والعلاجات المعروضة أمثلة افتراضية
+      </footer>
+    </div>
+  </body>
+</html>
