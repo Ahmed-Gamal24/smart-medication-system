@@ -114,7 +114,7 @@ class ClinicalApprovalIntegrationTest {
         }
         call("GET", "/api/doctor-applications/me", null, pending, 404);
         call("POST", "/api/doctor-applications",
-                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Test"), pending, 403);
+                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Cardiology"), pending, 403);
         call("POST", "/api/doctor-patient-relations", Map.of("patientId", id(patient)), pending, 403);
         call("POST", "/patients", Map.of("userId", id(pending)), pending, 403);
         call("POST", "/prescriptions", prescription(pending), pending, 403);
@@ -124,7 +124,7 @@ class ClinicalApprovalIntegrationTest {
     void registeredDoctorCanSubmitWithoutLogoutButApprovalStillRevokesSessions() throws Exception {
         JsonNode pending = registerAs("doctor", true);
         JsonNode application = call("POST", "/api/doctor-applications",
-                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Test"), pending, 201).body();
+                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Cardiology"), pending, 201).body();
         call("GET", "/api/doctor-applications/me", null, pending, 200);
         call("GET", "/users", null, pending, 200);
         call("POST", "/prescriptions", prescription(pending), pending, 403);
@@ -190,7 +190,7 @@ class ClinicalApprovalIntegrationTest {
         call(
                 "POST",
                 "/api/doctor-applications",
-                Map.of("licenseNumber", "changed-" + UUID.randomUUID(), "specialty", "Changed"),
+                Map.of("licenseNumber", "changed-" + UUID.randomUUID(), "specialty", "Neurology"),
                 pending,
                 201);
         call(
@@ -244,7 +244,7 @@ class ClinicalApprovalIntegrationTest {
                         java.time.LocalDate.now(java.time.ZoneId.of("Africa/Cairo")).toString(),
                         "reportedDoctor", "Synthetic reported doctor"), applicant, 200);
         call("POST", "/api/doctor-applications",
-                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Test"), applicant, 409);
+                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Cardiology"), applicant, 409);
         assertThat(jdbc.queryForObject("select role from users where id = ?", String.class, id(applicant)))
                 .isEqualTo("patient");
     }
@@ -255,7 +255,7 @@ class ClinicalApprovalIntegrationTest {
         call(
                 "POST",
                 "/api/doctor-applications",
-                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Test"),
+                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Cardiology"),
                 applicant,
                 409);
         assertThat(
@@ -283,7 +283,7 @@ class ClinicalApprovalIntegrationTest {
                                         "licenseNumber",
                                         "corrected-" + UUID.randomUUID(),
                                         "specialty",
-                                        "Test"),
+                                        "Cardiology"),
                                 pending,
                                 201)
                         .body();
@@ -307,6 +307,25 @@ class ClinicalApprovalIntegrationTest {
         return doctor;
     }
 
+    @Test
+    void specialtySelectionIsCanonicalAndRejectsUnknownFreeText() throws Exception {
+        call(
+                "POST",
+                "/api/doctor-applications",
+                Map.of("licenseNumber", "CATALOG-QA", "specialty", "invented"),
+                applicant,
+                400);
+        JsonNode application =
+                call(
+                                "POST",
+                                "/api/doctor-applications",
+                                Map.of("licenseNumber", "CATALOG-QA", "specialty", "قلب"),
+                                applicant,
+                                201)
+                        .body();
+        assertThat(application.get("specialty").asText()).isEqualTo("Cardiology");
+    }
+
     private JsonNode apply() throws Exception {
         return call(
                         "POST",
@@ -315,7 +334,7 @@ class ClinicalApprovalIntegrationTest {
                                 "licenseNumber",
                                 "license-" + UUID.randomUUID(),
                                 "specialty",
-                                "Test"),
+                                "Cardiology"),
                         applicant,
                         201)
                 .body();

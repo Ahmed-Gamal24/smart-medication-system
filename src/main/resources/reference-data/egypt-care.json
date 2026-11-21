@@ -1,0 +1,454 @@
+{
+  "timezone": "Africa/Cairo",
+  "specialties": [
+    {
+      "code": "general-practice",
+      "en": "General practice",
+      "ar": "طب عام",
+      "aliases": [
+        "General medicine",
+        "GP"
+      ]
+    },
+    {
+      "code": "family-medicine",
+      "en": "Family medicine",
+      "ar": "طب الأسرة",
+      "aliases": []
+    },
+    {
+      "code": "internal-medicine",
+      "en": "Internal medicine",
+      "ar": "باطنة",
+      "aliases": [
+        "باطنه",
+        "الباطنة",
+        "الباطنه",
+        "باطنة عامة"
+      ]
+    },
+    {
+      "code": "cardiology",
+      "en": "Cardiology",
+      "ar": "قلب وأوعية دموية",
+      "aliases": [
+        "قلب",
+        "قلب واوعية دموية",
+        "قلب وأوعيه دمويه",
+        "أمراض القلب",
+        "امراض القلب"
+      ]
+    },
+    {
+      "code": "pediatrics",
+      "en": "Pediatrics",
+      "ar": "أطفال",
+      "aliases": [
+        "Paediatrics",
+        "اطفال",
+        "طب الأطفال"
+      ]
+    },
+    {
+      "code": "obstetrics-gynecology",
+      "en": "Obstetrics and gynecology",
+      "ar": "نساء وتوليد",
+      "aliases": [
+        "Gynecology",
+        "Gynaecology",
+        "Obstetrics",
+        "نسا وتوليد"
+      ]
+    },
+    {
+      "code": "dermatology",
+      "en": "Dermatology",
+      "ar": "جلدية",
+      "aliases": [
+        "جلديه"
+      ]
+    },
+    {
+      "code": "orthopedics",
+      "en": "Orthopedics",
+      "ar": "عظام",
+      "aliases": [
+        "Orthopaedics"
+      ]
+    },
+    {
+      "code": "ophthalmology",
+      "en": "Ophthalmology",
+      "ar": "عيون",
+      "aliases": []
+    },
+    {
+      "code": "ent",
+      "en": "Ear, nose and throat",
+      "ar": "أنف وأذن وحنجرة",
+      "aliases": [
+        "ENT",
+        "انف واذن وحنجرة"
+      ]
+    },
+    {
+      "code": "dentistry",
+      "en": "Dentistry",
+      "ar": "أسنان",
+      "aliases": [
+        "اسنان"
+      ]
+    },
+    {
+      "code": "neurology",
+      "en": "Neurology",
+      "ar": "مخ وأعصاب",
+      "aliases": [
+        "مخ واعصاب"
+      ]
+    },
+    {
+      "code": "psychiatry",
+      "en": "Psychiatry",
+      "ar": "طب نفسي",
+      "aliases": [
+        "نفسية",
+        "طب نفسى"
+      ]
+    },
+    {
+      "code": "general-surgery",
+      "en": "General surgery",
+      "ar": "جراحة عامة",
+      "aliases": [
+        "Surgery",
+        "جراحه عامه"
+      ]
+    },
+    {
+      "code": "urology",
+      "en": "Urology",
+      "ar": "مسالك بولية",
+      "aliases": []
+    },
+    {
+      "code": "nephrology",
+      "en": "Nephrology",
+      "ar": "كلى",
+      "aliases": [
+        "امراض الكلى"
+      ]
+    },
+    {
+      "code": "gastroenterology",
+      "en": "Gastroenterology",
+      "ar": "جهاز هضمي وكبد",
+      "aliases": [
+        "جهاز هضمى وكبد"
+      ]
+    },
+    {
+      "code": "hepatology",
+      "en": "Hepatology",
+      "ar": "كبد",
+      "aliases": []
+    },
+    {
+      "code": "pulmonology",
+      "en": "Pulmonology",
+      "ar": "صدر وحساسية",
+      "aliases": [
+        "Chest medicine",
+        "صدر"
+      ]
+    },
+    {
+      "code": "endocrinology",
+      "en": "Endocrinology",
+      "ar": "سكر وغدد صماء",
+      "aliases": [
+        "Diabetes and endocrinology",
+        "سكر"
+      ]
+    },
+    {
+      "code": "rheumatology",
+      "en": "Rheumatology",
+      "ar": "روماتيزم",
+      "aliases": []
+    },
+    {
+      "code": "oncology",
+      "en": "Oncology",
+      "ar": "أورام",
+      "aliases": [
+        "اورام"
+      ]
+    },
+    {
+      "code": "hematology",
+      "en": "Hematology",
+      "ar": "أمراض الدم",
+      "aliases": [
+        "Haematology"
+      ]
+    },
+    {
+      "code": "vascular-surgery",
+      "en": "Vascular surgery",
+      "ar": "جراحة أوعية دموية",
+      "aliases": []
+    },
+    {
+      "code": "neurosurgery",
+      "en": "Neurosurgery",
+      "ar": "جراحة مخ وأعصاب",
+      "aliases": []
+    },
+    {
+      "code": "cardiothoracic-surgery",
+      "en": "Cardiothoracic surgery",
+      "ar": "جراحة قلب وصدر",
+      "aliases": []
+    },
+    {
+      "code": "plastic-surgery",
+      "en": "Plastic surgery",
+      "ar": "جراحة تجميل",
+      "aliases": []
+    },
+    {
+      "code": "pediatric-surgery",
+      "en": "Pediatric surgery",
+      "ar": "جراحة أطفال",
+      "aliases": []
+    },
+    {
+      "code": "geriatrics",
+      "en": "Geriatrics",
+      "ar": "طب المسنين",
+      "aliases": []
+    },
+    {
+      "code": "physical-medicine",
+      "en": "Physical medicine and rehabilitation",
+      "ar": "طب طبيعي وتأهيل",
+      "aliases": [
+        "Physical medicine",
+        "Rehabilitation"
+      ]
+    },
+    {
+      "code": "physiotherapy",
+      "en": "Physiotherapy",
+      "ar": "علاج طبيعي",
+      "aliases": []
+    },
+    {
+      "code": "nutrition",
+      "en": "Clinical nutrition",
+      "ar": "تغذية علاجية",
+      "aliases": [
+        "Nutrition"
+      ]
+    },
+    {
+      "code": "pain-medicine",
+      "en": "Pain medicine",
+      "ar": "علاج الألم",
+      "aliases": []
+    },
+    {
+      "code": "allergy-immunology",
+      "en": "Allergy and immunology",
+      "ar": "حساسية ومناعة",
+      "aliases": []
+    },
+    {
+      "code": "infectious-diseases",
+      "en": "Infectious diseases",
+      "ar": "أمراض معدية",
+      "aliases": []
+    },
+    {
+      "code": "radiology",
+      "en": "Radiology",
+      "ar": "أشعة",
+      "aliases": [
+        "اشعة"
+      ]
+    },
+    {
+      "code": "anesthesiology",
+      "en": "Anesthesiology",
+      "ar": "تخدير",
+      "aliases": [
+        "Anaesthesiology"
+      ]
+    }
+  ],
+  "governorates": [
+    {
+      "code": "cairo",
+      "en": "Cairo",
+      "ar": "القاهرة",
+      "aliases": []
+    },
+    {
+      "code": "giza",
+      "en": "Giza",
+      "ar": "الجيزة",
+      "aliases": []
+    },
+    {
+      "code": "alexandria",
+      "en": "Alexandria",
+      "ar": "الإسكندرية",
+      "aliases": []
+    },
+    {
+      "code": "qalyubia",
+      "en": "Qalyubia",
+      "ar": "القليوبية",
+      "aliases": []
+    },
+    {
+      "code": "dakahlia",
+      "en": "Dakahlia",
+      "ar": "الدقهلية",
+      "aliases": []
+    },
+    {
+      "code": "sharqia",
+      "en": "Sharqia",
+      "ar": "الشرقية",
+      "aliases": []
+    },
+    {
+      "code": "gharbia",
+      "en": "Gharbia",
+      "ar": "الغربية",
+      "aliases": []
+    },
+    {
+      "code": "monufia",
+      "en": "Monufia",
+      "ar": "المنوفية",
+      "aliases": []
+    },
+    {
+      "code": "beheira",
+      "en": "Beheira",
+      "ar": "البحيرة",
+      "aliases": []
+    },
+    {
+      "code": "kafr-el-sheikh",
+      "en": "Kafr El Sheikh",
+      "ar": "كفر الشيخ",
+      "aliases": []
+    },
+    {
+      "code": "damietta",
+      "en": "Damietta",
+      "ar": "دمياط",
+      "aliases": []
+    },
+    {
+      "code": "port-said",
+      "en": "Port Said",
+      "ar": "بورسعيد",
+      "aliases": []
+    },
+    {
+      "code": "ismailia",
+      "en": "Ismailia",
+      "ar": "الإسماعيلية",
+      "aliases": []
+    },
+    {
+      "code": "suez",
+      "en": "Suez",
+      "ar": "السويس",
+      "aliases": []
+    },
+    {
+      "code": "north-sinai",
+      "en": "North Sinai",
+      "ar": "شمال سيناء",
+      "aliases": []
+    },
+    {
+      "code": "south-sinai",
+      "en": "South Sinai",
+      "ar": "جنوب سيناء",
+      "aliases": []
+    },
+    {
+      "code": "red-sea",
+      "en": "Red Sea",
+      "ar": "البحر الأحمر",
+      "aliases": []
+    },
+    {
+      "code": "matrouh",
+      "en": "Matrouh",
+      "ar": "مطروح",
+      "aliases": []
+    },
+    {
+      "code": "new-valley",
+      "en": "New Valley",
+      "ar": "الوادي الجديد",
+      "aliases": []
+    },
+    {
+      "code": "faiyum",
+      "en": "Faiyum",
+      "ar": "الفيوم",
+      "aliases": []
+    },
+    {
+      "code": "beni-suef",
+      "en": "Beni Suef",
+      "ar": "بني سويف",
+      "aliases": []
+    },
+    {
+      "code": "minya",
+      "en": "Minya",
+      "ar": "المنيا",
+      "aliases": []
+    },
+    {
+      "code": "asyut",
+      "en": "Asyut",
+      "ar": "أسيوط",
+      "aliases": []
+    },
+    {
+      "code": "sohag",
+      "en": "Sohag",
+      "ar": "سوهاج",
+      "aliases": []
+    },
+    {
+      "code": "qena",
+      "en": "Qena",
+      "ar": "قنا",
+      "aliases": []
+    },
+    {
+      "code": "luxor",
+      "en": "Luxor",
+      "ar": "الأقصر",
+      "aliases": []
+    },
+    {
+      "code": "aswan",
+      "en": "Aswan",
+      "ar": "أسوان",
+      "aliases": []
+    }
+  ]
+}

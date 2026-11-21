@@ -16,6 +16,7 @@ public final class DirectoryModels {
     public record Clinic(
             UUID id,
             String name,
+            String governorate,
             String area,
             String address,
             String phone,
@@ -28,6 +29,7 @@ public final class DirectoryModels {
 
     public record ClinicWrite(
             @NotBlank @Size(max = 120) String name,
+            @NotBlank @Size(max = 40) String governorate,
             @NotBlank @Size(max = 120) String area,
             @NotBlank @Size(max = 500) String address,
             @NotBlank @Pattern(regexp = "[+0-9() .-]{5,40}") String phone,

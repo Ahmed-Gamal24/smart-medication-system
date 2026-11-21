@@ -226,7 +226,7 @@ try {
     "/api/doctor-applications",
     {
       licenseNumber: "LIC-DW-1001-UPDATED",
-      specialty: "أمراض القلب",
+      specialty: "cardiology",
       hospitalName: "عيادة اختبار دواك",
     },
     doctor.accessToken,

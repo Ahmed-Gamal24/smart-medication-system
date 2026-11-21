@@ -41,7 +41,7 @@ public class ClinicRepository {
     public Identity identity(UUID doctor) {
         return jdbc.query(
                         "select u.full_name,p.specialty,p.bio from users u join doctor_profiles p"
-                            + " on p.user_id=u.id where u.id=?",
+                                + " on p.user_id=u.id where u.id=?",
                         (r, n) -> new Identity(r.getString(1), r.getString(2), r.getString(3)),
                         doctor)
                 .getFirst();
@@ -57,18 +57,19 @@ public class ClinicRepository {
     }
 
     public List<Clinic> clinics(UUID doctor, boolean publishedOnly) {
-        return clinics(List.of(doctor), publishedOnly, "").getOrDefault(doctor, List.of());
+        return clinics(List.of(doctor), publishedOnly, "", "").getOrDefault(doctor, List.of());
     }
 
     /** Two batched reads for an entire page, regardless of the number of branches. */
     private Map<UUID, List<Clinic>> clinics(
-            Collection<UUID> doctors, boolean publishedOnly, String area) {
+            Collection<UUID> doctors, boolean publishedOnly, String area, String governorate) {
         if (doctors.isEmpty()) return Map.of();
         String ids = "{" + String.join(",", doctors.stream().map(UUID::toString).toList()) + "}";
         String filter =
                 " where c.doctor_user_id=any(?::uuid[])"
                         + (publishedOnly ? " and c.published" : "")
-                        + " and position(lower(?) in lower(c.area || ' ' || c.address))>0";
+                        + " and position(lower(?) in lower(c.area || ' ' || c.address))>0"
+                        + " and (?='' or c.governorate=?)";
         Map<UUID, List<Hours>> hours = new HashMap<>();
         jdbc.query(
                 "select h.* from doctor_clinic_hours h join doctor_clinics c on c.id=h.clinic_id"
@@ -85,7 +86,9 @@ public class ClinicRepository {
                                                         r.getObject("opens_at", LocalTime.class),
                                                         r.getObject("closes_at", LocalTime.class))),
                 ids,
-                area);
+                area,
+                governorate,
+                governorate);
         Map<UUID, List<Clinic>> result = new HashMap<>();
         jdbc.query(
                 "select c.* from doctor_clinics c" + filter + " order by c.name,c.id",
@@ -96,7 +99,9 @@ public class ClinicRepository {
                                                 key -> new ArrayList<>())
                                         .add(clinic(r, hours)),
                 ids,
-                area);
+                area,
+                governorate,
+                governorate);
         return result;
     }
 
@@ -114,11 +119,11 @@ public class ClinicRepository {
         int changed =
                 jdbc.update(
                         """
-insert into doctor_clinics(id,doctor_user_id,name,area,address,phone,latitude,longitude,timezone,published)
-values (?,?,?,?,?,?,?,?,?,?) on conflict (id) do update set
+insert into doctor_clinics(id,doctor_user_id,name,area,address,phone,latitude,longitude,timezone,published,governorate)
+values (?,?,?,?,?,?,?,?,?,?,?) on conflict (id) do update set
 name=excluded.name,area=excluded.area,address=excluded.address,phone=excluded.phone,
 latitude=excluded.latitude,longitude=excluded.longitude,timezone=excluded.timezone,
-published=excluded.published,revision=doctor_clinics.revision+1,updated_at=now()
+published=excluded.published,governorate=excluded.governorate,revision=doctor_clinics.revision+1,updated_at=now()
 where doctor_clinics.doctor_user_id=excluded.doctor_user_id
 """,
                         id,
@@ -130,7 +135,8 @@ where doctor_clinics.doctor_user_id=excluded.doctor_user_id
                         value.latitude(),
                         value.longitude(),
                         value.timezone(),
-                        value.published());
+                        value.published(),
+                        value.governorate());
         if (changed != 1) throw PracticeService.missing();
         jdbc.update("delete from doctor_clinic_hours where clinic_id=?", id);
         for (Hours hour : value.hours())
@@ -182,8 +188,9 @@ where doctor_clinics.doctor_user_id=excluded.doctor_user_id
     }
 
     public DirectoryPage search(
-            String specialty,
+            String[] specialtyAliases,
             String area,
+            String governorate,
             String name,
             Double latitude,
             Double longitude,
@@ -201,7 +208,16 @@ power(sin(radians(c.longitude-?)/2),2)))))
 """;
         var args = new ArrayList<Object>();
         if (latitude != null) Collections.addAll(args, lat, lat, lon);
-        Collections.addAll(args, area, specialty, specialty, name, limit + 1, offset);
+        Collections.addAll(
+                args,
+                area,
+                governorate,
+                governorate,
+                specialtyAliases.length == 0,
+                specialtyAliases,
+                name,
+                limit + 1,
+                offset);
         String sql =
                 """
                 with matches as (
@@ -214,7 +230,8 @@ power(sin(radians(c.longitude-?)/2),2)))))
   join doctor_clinics c on c.doctor_user_id=u.id and c.published
   where u.role='doctor' and u.is_active and p.directory_visible
     and position(lower(?) in lower(c.area || ' ' || c.address))>0
-    and (?='' or lower(p.specialty)=lower(?))
+    and (?='' or c.governorate=?)
+    and (? or lower(trim(p.specialty))=any(?::text[]))
     and position(lower(?) in lower(u.full_name))>0
 ), ranked as (
   select *,row_number() over(partition by id order by distance_km nulls last,clinic_id) rn,
@@ -241,7 +258,7 @@ power(sin(radians(c.longitude-?)/2),2)))))
                                         (Double) r.getObject("distance_km")),
                         args.toArray());
         var page = matches.stream().limit(limit).toList();
-        var branches = clinics(page.stream().map(Match::id).toList(), true, area);
+        var branches = clinics(page.stream().map(Match::id).toList(), true, area, governorate);
         List<Listing> found =
                 page.stream()
                         .map(
@@ -268,6 +285,7 @@ power(sin(radians(c.longitude-?)/2),2)))))
         return new Clinic(
                 id,
                 r.getString("name"),
+                r.getString("governorate"),
                 r.getString("area"),
                 r.getString("address"),
                 r.getString("phone"),

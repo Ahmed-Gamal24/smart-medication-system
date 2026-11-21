@@ -25,6 +25,7 @@ public class DirectoryController {
     public DirectoryPage search(
             @RequestParam(defaultValue = "") String specialty,
             @RequestParam(defaultValue = "") String area,
+            @RequestParam(defaultValue = "") String governorate,
             @RequestParam(defaultValue = "") String name,
             @RequestParam(required = false) Double latitude,
             @RequestParam(required = false) Double longitude) {
@@ -32,6 +33,7 @@ public class DirectoryController {
         return directory.search(
                 specialty,
                 area,
+                governorate,
                 name,
                 latitude,
                 longitude,

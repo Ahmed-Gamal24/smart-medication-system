@@ -4,13 +4,13 @@ import static dev.smart.medication.app.discovery.DirectoryModels.*;
 
 import dev.smart.medication.app.auth.security.CurrentUser;
 import dev.smart.medication.app.common.AuditService;
+import dev.smart.medication.app.reference.EgyptCareCatalog;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.ZoneId;
 import java.util.*;
 
 @Service
@@ -19,11 +19,17 @@ public class PracticeService {
     private final ClinicRepository clinics;
     private final CurrentUser current;
     private final AuditService audit;
+    private final EgyptCareCatalog catalog;
 
-    public PracticeService(ClinicRepository clinics, CurrentUser current, AuditService audit) {
+    public PracticeService(
+            ClinicRepository clinics,
+            CurrentUser current,
+            AuditService audit,
+            EgyptCareCatalog catalog) {
         this.clinics = clinics;
         this.current = current;
         this.audit = audit;
+        this.catalog = catalog;
     }
 
     private UUID doctor() {
@@ -66,7 +72,9 @@ public class PracticeService {
 
     public Clinic save(UUID id, ClinicWrite value) {
         UUID doctor = doctor();
-        ZoneId.of(value.timezone());
+        catalog.requireGovernorate(value.governorate());
+        if (!catalog.data().timezone().equals(value.timezone()))
+            throw new IllegalArgumentException("Egyptian clinics use Africa/Cairo");
         var days = new HashSet<Integer>();
         for (Hours hour : value.hours()) {
             if (!days.add(hour.day())

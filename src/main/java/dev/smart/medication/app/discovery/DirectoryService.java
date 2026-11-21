@@ -3,6 +3,7 @@ package dev.smart.medication.app.discovery;
 import static dev.smart.medication.app.discovery.DirectoryModels.*;
 
 import dev.smart.medication.app.auth.security.CurrentUser;
+import dev.smart.medication.app.reference.EgyptCareCatalog;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -16,10 +17,13 @@ import java.util.*;
 public class DirectoryService {
     private final ClinicRepository clinics;
     private final CurrentUser current;
+    private final EgyptCareCatalog catalog;
 
-    public DirectoryService(ClinicRepository clinics, CurrentUser current) {
+    public DirectoryService(
+            ClinicRepository clinics, CurrentUser current, EgyptCareCatalog catalog) {
         this.clinics = clinics;
         this.current = current;
+        this.catalog = catalog;
     }
 
     public List<String> specialties() {
@@ -35,6 +39,7 @@ public class DirectoryService {
     public DirectoryPage search(
             String specialty,
             String area,
+            String governorate,
             String name,
             Double latitude,
             Double longitude,
@@ -51,7 +56,15 @@ public class DirectoryService {
                                 || Math.abs(latitude) > 90
                                 || Math.abs(longitude) > 180)))
             throw new IllegalArgumentException("Invalid directory filters");
+        if (!governorate.isBlank()) catalog.requireGovernorate(governorate);
         return clinics.search(
-                specialty.trim(), area.trim(), name.trim(), latitude, longitude, limit, offset);
+                catalog.specialtyAliases(specialty),
+                area.trim(),
+                governorate,
+                name.trim(),
+                latitude,
+                longitude,
+                limit,
+                offset);
     }
 }

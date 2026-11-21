@@ -4,6 +4,7 @@ import dev.smart.medication.app.auth.security.AccessPolicy;
 import dev.smart.medication.app.auth.security.CurrentUser;
 import dev.smart.medication.app.auth.session.SessionStore;
 import dev.smart.medication.app.common.AuditService;
+import dev.smart.medication.app.reference.EgyptCareCatalog;
 import dev.smart.medication.app.user.repository.UserRepository;
 
 import jakarta.validation.constraints.NotBlank;
@@ -77,18 +78,20 @@ public class DoctorApplications {
     private final UserRepository users;
     private final SessionStore sessions;
     private final AuditService audit;
+    private final EgyptCareCatalog catalog;
 
     public DoctorApplications(
             JdbcTemplate jdbc,
             CurrentUser current,
             UserRepository users,
             SessionStore sessions,
-            AuditService audit) {
+            AuditService audit, EgyptCareCatalog catalog) {
         this.jdbc = jdbc;
         this.current = current;
         this.users = users;
         this.sessions = sessions;
         this.audit = audit;
+        this.catalog = catalog;
     }
 
     public Application own() {
@@ -147,7 +150,7 @@ public class DoctorApplications {
                 UUID.randomUUID(),
                 user.getId(),
                 request.licenseNumber(),
-                request.specialty(),
+                catalog.specialty(request.specialty()).en(),
                 request.hospitalName(),
                 request.bio());
         if (!"doctor_pending".equals(user.getRole())) {

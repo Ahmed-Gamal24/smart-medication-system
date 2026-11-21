@@ -310,7 +310,7 @@ class DirectoryIntegrationTest {
         UUID relation = UUID.randomUUID();
         jdbc.update(
                 "insert into doctor_patient_relations(id,doctor_user_id,patient_user_id,status)"
-                    + " values(?,?,?,'accepted')",
+                        + " values(?,?,?,'accepted')",
                 relation,
                 id(doctor),
                 id(patient));
@@ -324,11 +324,75 @@ class DirectoryIntegrationTest {
         assertThat(call("GET", "/doctors", null, patient, 200).toString()).doesNotContain(ownId);
     }
 
+    @Test
+    void egyptCatalogUsesStableValuesAndGovernorateFilterPrecedesPaging() throws Exception {
+        var catalog = call("GET", "/api/reference-data/egypt-care", null, pending, 200);
+        assertThat(catalog.get("timezone").asText()).isEqualTo("Africa/Cairo");
+        assertThat(catalog.get("governorates").size()).isEqualTo(27);
+        assertThat(catalog.get("specialties").size()).isGreaterThan(20);
+        for (JsonNode d : List.of(doctor, other)) {
+            call("PUT", "/api/my-practice/visibility", Map.of("visible", true), d, 200);
+            call(
+                    "PUT",
+                    "/api/my-practice/clinics/" + UUID.randomUUID(),
+                    clinic("Cairo", 30, 31, true, 0),
+                    d,
+                    200);
+        }
+        UUID giza = UUID.randomUUID();
+        call(
+                "PUT",
+                "/api/my-practice/clinics/" + giza,
+                clinic("Giza", 30, 31, true, 0),
+                doctor,
+                200);
+        var page =
+                call("GET", "/api/doctor-directory?governorate=giza&limit=1", null, patient, 200);
+        assertThat(page.get("hasMore").asBoolean()).isFalse();
+        assertThat(page.get("items").size()).isEqualTo(1);
+        assertThat(page.get("items").get(0).get("clinic").get("id").asText())
+                .isEqualTo(giza.toString());
+        assertThat(page.get("items").get(0).get("clinics").size()).isEqualTo(1);
+        // The Arabic alias matches existing English clinical credentials.
+        String alias = java.net.URLEncoder.encode("باطنه", java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(
+                        call("GET", "/api/doctor-directory?specialty=" + alias, null, patient, 200)
+                                .get("items")
+                                .size())
+                .isEqualTo(2);
+        call("GET", "/api/doctor-directory?specialty=invented", null, patient, 400);
+        call("GET", "/api/doctor-directory?governorate=invented", null, patient, 400);
+    }
+
+    @Test
+    void clinicWritesRequireListedGovernorateAndCairoTimezone() throws Exception {
+        var value = clinic("Cairo", 30, 31, true, 0);
+        value.put("governorate", "Cairo");
+        call("PUT", "/api/my-practice/clinics/" + UUID.randomUUID(), value, doctor, 400);
+        value.put("governorate", "cairo");
+        value.put("timezone", "Asia/Amman");
+        call("PUT", "/api/my-practice/clinics/" + UUID.randomUUID(), value, doctor, 400);
+        value.put("timezone", "Africa/Cairo");
+        UUID clinic = UUID.randomUUID();
+        call("PUT", "/api/my-practice/clinics/" + clinic, value, doctor, 200);
+        // Unknown legacy governorates are preserved, not inferred from coordinates or district
+        // names.
+        jdbc.update("update doctor_clinics set governorate=null where id=?", clinic);
+        call("PUT", "/api/my-practice/visibility", Map.of("visible", true), doctor, 200);
+        assertThat(search().get("items").size()).isEqualTo(1);
+        assertThat(
+                        call("GET", "/api/doctor-directory?governorate=cairo", null, patient, 200)
+                                .get("items")
+                                .size())
+                .isZero();
+    }
+
     Map<String, Object> clinic(
             String area, double lat, double lon, boolean published, int revision) {
         var value = new HashMap<String, Object>();
         value.put("name", "Main clinic");
         value.put("area", area);
+        value.put("governorate", area.startsWith("Giza") ? "giza" : "cairo");
         value.put("address", "Street 5");
         value.put("phone", "+201000000000");
         value.put("latitude", lat);

@@ -70,7 +70,7 @@ const denied = (status) => (error) =>
   error instanceof ApiError && error.status === status;
 const credentials = {
   licenseNumber: "SYNTHETIC-QA-" + randomUUID(),
-  specialty: "Synthetic QA only",
+  specialty: "cardiology",
 };
 let created = false;
 try {
