@@ -1,4 +1,4 @@
-# First mobile version — 0.5.0
+# First mobile version — 0.6.0
 
 Implementation checkpoint, 21 November 2026 (Cairo). The live mobile application is
 React Native/Expo in `mobile/`. Its screens implement the visual direction in
@@ -7,6 +7,46 @@ data. The earlier `design/` export was removed at the owner's request.
 
 This is an internal test version. Public launch still requires the device and
 operational acceptance in [release validation](release_validation.md).
+
+## Egyptian selections and clearer records (0.6.0)
+
+Medicine cards explicitly label the medicine, dosage, dose times and source.
+Prescriptions label the doctor, specialty, diagnosis and date; previews show up to
+three separate medicine summaries before linking to the complete record. These
+fields stack on narrow screens and at large system text sizes. Doctor search cards
+separate the doctor/specialty, branch, governorate, district, address and distance.
+
+Professional applications and patient searches use the same selectable specialty
+catalogue. Arabic/English display labels map to stable selection codes; aliases on
+older known specialty names remain searchable. Governorate selection uses all 27
+Egyptian governorates. District and full address remain separate details. The
+catalogue API is `GET /api/reference-data/egypt-care` (authenticated, including pending
+doctors); the mobile copy is packaged for offline selection and checked against the
+backend resource in CI.
+
+Flyway **V17** adds `doctor_clinics.governorate`, backfills exact known governorate
+names from legacy `area` values and corrects clinic timezones to `Africa/Cairo` while
+preserving opening/closing wall-clock times. It does not infer governorates from
+ambiguous district names or coordinates. Older unclassified branches remain visible
+in unfiltered search but need a governorate selected when edited. New writes require
+a listed governorate code and Cairo timezone; the app never derives clinic time from
+the phone's timezone. Cairo's daylight-saving rules are applied by the timezone database.
+
+Foreground location distinguishes denied/blocked permission, disabled services,
+insufficient accuracy and timeout. It accepts only fresh, sufficiently accurate
+positions and removes subscriptions on completion, timeout or leaving the screen.
+Clinic placement requires a more accurate position than distance search; the map
+opens after a successful clinic fix so the doctor can check the pin. A governorate
+or manual map location remains available when GPS fails. Emulator testing requires
+an injected location; the emulator cannot infer the laptop's physical coordinates.
+
+The green capsule/check logo replaces the earlier blue icon. A native splash uses
+the same mark and colour, held until fonts load; session loading continues with the
+same brand without an artificial delay. Editable SVG sources and a PNG rendering
+script are committed. Install a newly built native APK for the icon/splash changes.
+
+Update the API and app together. An older app does not send the required governorate.
+Existing volumes upgrade through Flyway; do not reset a database to apply V17.
 
 ## Approved redesign and doctor discovery (0.5.0)
 
@@ -39,18 +79,18 @@ nearest-branch ranking happen before pagination. Concurrent attempts to claim a
 branch ID cannot overwrite another doctor's practice. Public projections omit
 email, licence number and clinical relationships. Changes are audited.
 
-| API                                                                                       | Purpose                                                                                |
-| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `GET /api/doctor-directory?specialty=&area=&name=&latitude=&longitude=&limit=20&offset=0` | Authenticated directory; `{items, hasMore}`, paired coordinates optional.              |
-| `GET /api/doctor-directory/specialties`                                                   | Specialties of currently visible doctors with published clinics.                       |
-| `GET /api/doctor-directory/{doctorUserId}`                                                | Public professional projection and published branches; hidden/unavailable returns 404. |
-| `GET /api/my-practice`                                                                    | Verified approved doctor's own visibility, name, specialty, bio and all branches.      |
-| `PUT /api/my-practice/visibility`                                                         | `{visible: boolean}`; explicit profile opt-in.                                         |
-| `PUT /api/my-practice/profile`                                                            | `{bio: string or null}`; cannot change reviewed credentials.                           |
-| `PUT /api/my-practice/clinics/{clientGeneratedUUID}`                                      | Complete branch + `revision` (0 for new); atomic branch/hour save.                     |
-| `DELETE /api/my-practice/clinics/{id}?revision=N`                                         | Owner-only deletion of the loaded revision.                                            |
+| API                                                                                                    | Purpose                                                                                |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `GET /api/doctor-directory?specialty=&governorate=&area=&name=&latitude=&longitude=&limit=20&offset=0` | Authenticated directory; `{items, hasMore}`, paired coordinates optional.              |
+| `GET /api/doctor-directory/specialties`                                                                | Specialties of currently visible doctors with published clinics.                       |
+| `GET /api/doctor-directory/{doctorUserId}`                                                             | Public professional projection and published branches; hidden/unavailable returns 404. |
+| `GET /api/my-practice`                                                                                 | Verified approved doctor's own visibility, name, specialty, bio and all branches.      |
+| `PUT /api/my-practice/visibility`                                                                      | `{visible: boolean}`; explicit profile opt-in.                                         |
+| `PUT /api/my-practice/profile`                                                                         | `{bio: string or null}`; cannot change reviewed credentials.                           |
+| `PUT /api/my-practice/clinics/{clientGeneratedUUID}`                                                   | Complete branch + `revision` (0 for new); atomic branch/hour save.                     |
+| `DELETE /api/my-practice/clinics/{id}?revision=N`                                                      | Owner-only deletion of the loaded revision.                                            |
 
-Clinic writes contain `name`, `area`, `address`, `phone`, `latitude`, `longitude`,
+Clinic writes contain `name`, `governorate`, `area`, `address`, `phone`, `latitude`, `longitude`,
 `timezone`, `published`, `revision`, and `hours: [{day, from, to}]` (ISO Monday=1,
 24-hour wire times). A day has one interval. Coordinates/timezone and 1–7 distinct
 working days are mandatory. Equal start/end is invalid; end before start means
@@ -191,11 +231,11 @@ committed to GitHub. A fresh clone can rebuild it using
 [the preview instructions](mobile_preview.md). This checkpoint includes both ARM64 and
 x86_64 native libraries; use `adb -e` to select an emulator when a phone is also attached.
 
-The verified APK produced for this checkpoint is **60,360,606 bytes** (57.6 MiB),
-version **0.5.0** (Android version code 5), ARM64/x86_64, built on 20 November 2026. SHA-256:
+The verified APK produced for this checkpoint is **59,130,504 bytes** (56.4 MiB),
+version **0.6.0** (Android version code 6), ARM64/x86_64, built on 21 November 2026. SHA-256:
 
 ```text
-714f7e1a48eef2c5110c0c3d439bd1a937719890073ccb0584a80e7c4ee3ab9f
+9323a9e1af4d67e794d598a307741d6e14b848c73d802acba5306cea69b5a5f4
 ```
 
 Its certificate matches the previous local preview, so `adb install -r` can update
@@ -205,7 +245,7 @@ backup/debugging, 16 KB ZIP and all 44 native libraries' ELF LOAD/RELRO checks. 
 Android 7 Java-time backport and private reminder receiver/restoration actions are
 present. These checks do not establish delivery or behavior on a physical device.
 Metadata and checksum files sit beside the APK. The native alignment report is
-`.local-build/redesign-apk-elf.json`; its APK hash binds it to this artifact.
+`.local-build/egypt-apk-elf.json`; its APK hash binds it to this artifact.
 
 Register separate test accounts. Verify email through Mailpit. A doctor needs operator
 approval and accepted patient consent; there are no default administrator credentials.
@@ -213,18 +253,24 @@ Use [the authentication guide](auth_frontend_guide.md) for that workflow.
 
 ## Verification and limits
 
-Current automated evidence: TypeScript passed; **67 mobile tests**, **167 Java tests**
+Current automated evidence: TypeScript passed; **74 mobile tests**, **170 Java tests**
 and both Android/iOS Hermes exports passed. Native recurrence verification passed
 **743 assertions**. The Java suite ran on a fresh disposable PostgreSQL 14 cluster,
 including migration, authorization and directory concurrency/privacy checks.
 
 The browser review renders actual React Native components using isolated fictional
-API/storage adapters. Its **45 snapshots** cover existing clinical journeys, directory
+API/storage adapters. Its **49 snapshots** cover existing clinical journeys, directory
 list/map selection, independent branches, private profile preview, Arabic/English,
 320px widths and doubled browser text, with no runtime exceptions. It does not replace
-native or real-server testing. The exported Android/iOS runtime maps contain 2,269 source
+native or real-server testing. The exported Android/iOS runtime maps contain 2,287 source
 entries and exclude review adapters and the documented build-tool advisory packages.
 Linux bundle compilation does not establish an iOS native build or iPhone behavior.
+
+The exact APK also passed targeted Android API 35 emulator journeys against the
+isolated real API: location denial, services off, nearest-branch selection from an
+injected GPS fix, and saving a GPS-positioned private clinic. Cairo timezone was
+preserved while the phone was configured for Asia/Amman. These tests used fictional
+records and do not establish physical GPS accuracy.
 
 See [release evidence](production_readiness.md) for the native APK and isolated API
 checks. Physical Android/iOS, screen-reader and native font-scaling acceptance remain

@@ -51,7 +51,7 @@ The named database volume survives `down`. For an intentionally disposable local
 installation only, `docker compose down --volumes` deletes its database permanently.
 
 The redesigned first mobile version is implemented in `mobile/`; `product-design/` is
-the separate interactive reference. See [version 0.5.0 and installation](docs/mobile_first_version.md)
+the separate interactive reference. See [version 0.6.0 and installation](docs/mobile_first_version.md)
 and [doctor workspace, dose reports and Android alarm verification](docs/doctor_workspace_and_alarms.md).
 
 ## Mobile development

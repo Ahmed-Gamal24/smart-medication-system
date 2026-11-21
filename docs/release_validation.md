@@ -87,3 +87,19 @@ iPhone must continue to label its notification-only capability accurately.
   delivery, zoom/pan/pin interaction, correct external directions/dialer, attribution,
   TalkBack/VoiceOver and enlarged text. The public tile service is best effort;
   choose capacity/terms appropriate to the intended launch size.
+
+Additional 0.6.0 checks:
+
+- Choose a specialty during professional onboarding and in patient search. Neither
+  field accepts arbitrary typed values; Arabic and English labels retain the same code.
+- Choose an Egyptian governorate in search and clinic editing. Verify filter-before-page
+  behavior, independent branches and a previously unclassified legacy branch.
+- A phone configured for Asia/Amman still creates Cairo-time clinic hours. Test an
+  Egyptian DST boundary and preserve the intended local opening/closing times.
+- Use foreground location for both nearby search and clinic placement: precise fix,
+  declined/blocked permission, services off, stale cache, weak accuracy, timeout and
+  leaving/retrying the screen. Never save guessed coordinates as a successful GPS fix.
+- Cold-start the newly installed native APK. Verify the new launcher/adaptive icon,
+  native splash, font/session loading and offline restart without an Expo placeholder.
+- Review labeled medicine, prescription and doctor cards in Arabic/English with long
+  names and large system text; all instructions and additional medicines remain reachable.

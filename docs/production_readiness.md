@@ -4,6 +4,100 @@ This document tracks the implementation toward a tested backend, React Native ap
 and distributable release. Work continues through the stages below. A successful
 build alone does not mean that a live service or app-store submission is ready.
 
+## Egyptian clinic discovery and readable records — 0.6.0, 2026-11-21 (Cairo)
+
+Medicine and prescription cards now use labeled fields for the medicine, dosage,
+patient/doctor, specialty, diagnosis and dates. Medicine schedules retain AM/PM display
+and explicit frequency/day labels. Prescription previews show up to three medicines
+before opening the complete record. Doctor search cards separately identify the
+professional, specialty, clinic, governorate, district, address and approximate distance.
+Fields stack for narrow screens and large system fonts.
+
+A shared bilingual catalogue defines 37 selectable specialties and the 27 Egyptian
+governorates. Doctor applications normalize listed codes/known names to canonical
+specialty names; directory filters also recognize known legacy Arabic/English aliases.
+The mobile package contains a generated copy of the authoritative backend JSON;
+CI and tests reject drift. `/api/reference-data/egypt-care` is authenticated and
+available to pending doctors. Typed text can filter a list but cannot become an
+unlisted specialty or governorate value. Governorates were checked against the
+[official governorate map](https://www.presidency.eg/ar/مصر/خريطة-المحافظات/).
+
+V17 adds the governorate column/index/check and corrects clinic timezones to Cairo,
+keeping local opening/closing times. Exact legacy governorate names are backfilled;
+ambiguous districts and addresses remain untouched. Unclassified branches are excluded
+only when a specific governorate is selected and require classification on edit.
+The API rejects unlisted governorates and clinic timezones other than `Africa/Cairo`.
+Changing catalogue governorate codes also requires an additive constraint migration;
+never edit an applied migration. Existing clinical records are preserved.
+
+Foreground location now has a pure request coordinator, an Expo adapter and a shared
+screen hook. It distinguishes denial, blocked permission, disabled location, timeout
+and insufficient accuracy; settings actions are available where appropriate. It
+validates coordinates/age/accuracy, uses a fresh cached fix or a bounded high-accuracy
+subscription, and cleans up on completion, cancellation, timeout and late native setup.
+Clinic placement accepts at most 150 m / 60 seconds; distance search at most 1,500 m /
+5 minutes. A successful clinic fix opens the map for pin review. No background location
+permission or tracking service is introduced.
+
+The green capsule/check logo is supplied as editable SVG and generated PNGs. Native
+launcher/adaptive icon and splash use the same identity. `expo-splash-screen` holds the
+native splash until fonts are ready, and a matching React view covers session loading
+without a forced delay. A new native build is required; Expo Go and JavaScript-only
+updates cannot replace an installed application's native launcher/splash assets.
+
+Verification on the final source: **170 backend tests** passed on fresh isolated
+PostgreSQL 14; **74 mobile tests**, TypeScript and **743 native recurrence assertions**
+passed. Browser review captured **49 snapshots** with no runtime exceptions, including
+specialty/governorate dialogs, labeled cards, existing clinical journeys, Arabic/English,
+320px and doubled text. The harness waits for modal transitions before typing and
+captures non-password field diagnostics on failure. Both Android/iOS JavaScript exports
+passed; runtime inspection checked **2,287 source entries**. Build-tool dependency
+findings remain a separate release requirement.
+
+The universal native preview is **0.6.0**, Android version code **6**, package
+`dev.smartmedication.localpreview`, **59,130,504 bytes**, ARM64/x86_64, built on
+21 November 2026. SHA-256:
+
+```text
+9323a9e1af4d67e794d598a307741d6e14b848c73d802acba5306cea69b5a5f4
+```
+
+The artifact is `mobile/artifacts/smart-medication-local-preview.apk`, with adjacent
+checksum/build metadata and the existing preview signing certificate. API origin is
+`http://127.0.0.1:8080`; JavaScript is embedded and Metro is unnecessary. Signature,
+permission/transport/backup/debugging policy, packaged fonts, 16 KB ZIP alignment and
+**44 native libraries’ ELF LOAD/RELRO alignment** passed. Resource inspection resolves
+the optimized APK paths and verifies the new launcher icon, splash mark, theme and
+`#0b6354` native background. The actual native JavaScript source map has **1,148**
+entries, without browser-review code or the two checked advisory packages. R8 mapping
+and the native source map were retained privately in `.local-build/egypt-native-debug/`.
+The owner portal serves the same new mark; its resource bytes were verified over HTTP.
+
+An isolated existing V16 database was upgraded through V17 with fictional records.
+A clinic configured for `Asia/Amman` moved to Cairo, retained its opening/closing times
+and advanced its revision. An exact Giza governorate was backfilled; an ambiguous
+Nasr City district was preserved without a guessed classification. Evidence is in
+`.local-build/egypt-device-qa/migration-evidence.json`. No user database was changed.
+
+The exact APK was installed on a dedicated Android API 35 x86_64 emulator; its
+installed bytes matched the recorded SHA-256. Against the isolated real API, the
+patient opened the governorate list, excluded unclassified legacy branches with a
+Cairo filter, declined location permission and received an explicit explanation.
+An injected native GPS fix selected the expected nearest branch (QA Nasr City).
+Disabled phone location produced the services-off message and settings action.
+The doctor used native foreground location, reviewed the map and saved the new
+clinic with the expected coordinates, Cairo governorate and unpublished status.
+The phone timezone was deliberately `Asia/Amman`; the stored clinic remained
+`Africa/Cairo`. Synthetic accounts/records only were used.
+
+Native evidence is retained privately in `.local-build/egypt-device-qa/`, including
+screenshots and the artifact/migration/location JSON reports. Initial emulator
+cold-boot Messages/SystemUI stalls were cleared before these journeys; these results
+do not establish launch performance or physical-phone GPS accuracy. This emulator
+uses 4 KB pages; 16 KB compatibility here is artifact verification, not execution on
+a 16 KB device. Physical Android GPS/permissions, native splash transitions on devices,
+iOS native builds and screen-reader acceptance remain release checks.
+
 ## Approved mobile redesign and doctor discovery — 2026-11-20 (Cairo)
 
 Version 0.5.0 implements the approved `product-design/next/` direction in the real

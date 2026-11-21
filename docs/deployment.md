@@ -8,8 +8,12 @@ for each release. Keep production records and secrets outside the checkout.
 ## Database and credentials
 
 Use a maintained PostgreSQL release and provider backups/PITR. The test matrix covers
-14.24 and 18.6; PostgreSQL 14 approaches end of support in November 2026. Do not point
-production at the local development Compose database. Upgrade existing databases
+PostgreSQL 14 and 18. PostgreSQL 14 reached end of support on **12 November 2026**;
+use a supported major such as PostgreSQL 18 with its current minor updates for a new
+deployment. See the [official support policy](https://www.postgresql.org/support/versioning/).
+The latest local 0.6.0 verification used disposable PostgreSQL 14; run the full current
+suite and restore drill against the chosen production version before release. Do not
+point production at the local development Compose database. Upgrade existing databases
 through a tested dump/restore or provider major-version procedure, never by changing
 a container tag on an existing data directory.
 

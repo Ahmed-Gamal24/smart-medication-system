@@ -2382,14 +2382,14 @@
       ]
     },
     {
-      "name": "Doctor directory and clinics (0.5.0)",
+      "name": "Doctor directory and Egyptian clinics (0.6.0)",
       "item": [
         {
-          "name": "Find visible doctors",
+          "name": "Egyptian specialties and governorates",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/doctor-directory?area=&specialty=&name=&limit=20&offset=0",
+            "url": "{{baseUrl}}/api/reference-data/egypt-care",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2400,7 +2400,27 @@
                 }
               ]
             },
-            "description": "Any authenticated account. One doctor per item; clinic is the nearest matching branch and clinics contains every matching published branch on this result. Optional latitude and longitude must be supplied together."
+            "description": "Authenticated catalogue. Choose specialty.code for professional applications/search and governorate.code for clinic writes/search. Includes Arabic/English labels and Africa/Cairo timezone."
+          },
+          "response": []
+        },
+        {
+          "name": "Find visible doctors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctor-directory?governorate=&area=&specialty=&name=&limit=20&offset=0",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Choose specialty and governorate values from /api/reference-data/egypt-care. Filters and branch ranking apply before doctor pagination. Optional area remains a legacy literal substring filter; the app uses governorate selection."
           },
           "response": []
         },
@@ -2553,10 +2573,10 @@
                 }
               ]
             },
-            "description": "Set clinicId to a new UUID for creation and revision=0. Subsequent edits use the returned revision. 409 means reload instead of overwriting. A timeout may mean the prior save completed; inspect My practice before resending. One interval per weekday; closes before opens means next day. New clinics default private in the mobile UI.",
+            "description": "Approved owner only. A listed governorate code and Africa/Cairo timezone are required. revision=0 creates a new branch; use the loaded revision for edits. Stale writes return 409. A new branch should remain unpublished until explicitly enabled.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Example branch\",\n  \"area\": \"Cairo\",\n  \"address\": \"Example address\",\n  \"phone\": \"+201000000000\",\n  \"latitude\": 30.0444,\n  \"longitude\": 31.2357,\n  \"timezone\": \"Africa/Cairo\",\n  \"published\": false,\n  \"revision\": 0,\n  \"hours\": [\n    {\n      \"day\": 1,\n      \"from\": \"17:00\",\n      \"to\": \"21:00\"\n    }\n  ]\n}",
+              "raw": "{\n  \"name\": \"Example branch\",\n  \"area\": \"Nasr City\",\n  \"address\": \"Example address\",\n  \"phone\": \"+201000000000\",\n  \"latitude\": 30.0444,\n  \"longitude\": 31.2357,\n  \"timezone\": \"Africa/Cairo\",\n  \"published\": false,\n  \"revision\": 0,\n  \"hours\": [\n    {\n      \"day\": 1,\n      \"from\": \"17:00\",\n      \"to\": \"21:00\"\n    }\n  ],\n  \"governorate\": \"cairo\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
