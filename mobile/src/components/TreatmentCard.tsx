@@ -3,89 +3,52 @@ import { View } from 'react-native';
 import { useApp } from '../AppContext';
 import { displayDate } from '../core/dates';
 import type { Treatment } from '../core/types';
-import { Button, Card, Copy, styles } from './ui';
-
+import { Button, Card, Copy, StatusBadge, palette, useWords } from './ui';
+import { DetailRow, MedicineSummary } from './RecordDetails';
+import { specialtyLabel } from '../reference/catalog';
 export function TreatmentCard({ treatment: rx }: { treatment: Treatment }) {
-  const { t, language } = useApp();
+  const { t, language } = useApp(),
+    w = useWords();
   const [expanded, setExpanded] = useState(false);
-  const weekdays =
-    language === 'ar'
-      ? ['الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']
-      : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const status =
-    rx.status === 'active' || rx.status === 'completed' || rx.status === 'cancelled'
-      ? t(rx.status)
-      : rx.status;
   return (
     <Card>
-      <Copy>{rx.diagnosis || t('treatment')}</Copy>
-      <Copy muted>
-        {rx.patientName} · {rx.doctorName}
-      </Copy>
-      <Copy>{status}</Copy>
-      <Copy muted>
-        {t('start')}: {displayDate(rx.startDate, language)}
-      </Copy>
-      <Copy muted>
-        {t('end')}: {rx.endDate ? displayDate(rx.endDate, language) : t('noEndDate')}
-      </Copy>
-      <Copy>
+      <StatusBadge status={rx.status} />
+      <DetailRow label={w('Patient', 'المريض')} value={rx.patientName} />
+      <DetailRow
+        label={rx.source === 'personal' ? w('Source', 'المصدر') : w('Doctor', 'الطبيب')}
+        value={rx.source === 'personal' ? w('Personal reminder', 'تذكير شخصي') : rx.doctorName}
+      />
+      {rx.doctorSpecialty && (
+        <DetailRow
+          label={w('Specialty', 'التخصص')}
+          value={specialtyLabel(rx.doctorSpecialty, language)}
+        />
+      )}
+      <DetailRow label={t('diagnosis')} value={rx.diagnosis || t('notProvided')} />
+      <DetailRow label={t('start')} value={displayDate(rx.startDate, language)} />
+      <DetailRow
+        label={t('end')}
+        value={rx.endDate ? displayDate(rx.endDate, language) : t('noEndDate')}
+      />
+      <Copy bold>
         {t('medicationCount')}: {rx.medications.length}
       </Copy>
-      {!expanded &&
-        rx.medications.map((drug) => (
-          <Copy muted key={drug.id}>
-            {drug.drugName} · {drug.dosage}
-            {!drug.active ? ' · ' + t('inactive') : ''}
-          </Copy>
-        ))}
+      {rx.medications.map((drug) => (
+        <View
+          key={drug.id}
+          style={{ padding: 14, borderRadius: 14, backgroundColor: palette.paper }}
+        >
+          <MedicineSummary drug={drug} showInstructions={expanded} />
+          {!drug.active && <StatusBadge status="inactive" />}
+        </View>
+      ))}
       <Button
         secondary
         title={t(expanded ? 'hideDetails' : 'showDetails')}
         expanded={expanded}
-        onPress={() => setExpanded((value) => !value)}
+        onPress={() => setExpanded(!expanded)}
       />
-      {expanded && (
-        <>
-          {rx.notes && (
-            <>
-              <Copy>{t('treatmentNotes')}</Copy>
-              <Copy muted>{rx.notes}</Copy>
-            </>
-          )}
-          {rx.medications.map((drug) => (
-            <View key={drug.id} style={{ gap: 8 }}>
-              <View style={styles.divider} />
-              <Copy>
-                {drug.drugName} · {drug.dosage}
-              </Copy>
-              {!drug.active && <Copy muted>{t('inactive')}</Copy>}
-              {drug.instructions && (
-                <>
-                  <Copy>{t('instructions')}</Copy>
-                  <Copy muted>{drug.instructions}</Copy>
-                </>
-              )}
-              {drug.schedules.map((slot) => (
-                <View key={slot.id} style={{ gap: 4 }}>
-                  <Copy muted>
-                    {t(slot.frequency)}
-                    {slot.frequency !== 'as_needed' ? ' · ' + slot.time.slice(0, 5) : ''}
-                  </Copy>
-                  {slot.frequency === 'as_needed' && <Copy muted>{t('asNeededBody')}</Copy>}
-                  {slot.days.length > 0 && (
-                    <Copy muted>
-                      {slot.days
-                        .map((day) => weekdays[day - 1])
-                        .join(language === 'ar' ? '، ' : ', ')}
-                    </Copy>
-                  )}
-                </View>
-              ))}
-            </View>
-          ))}
-        </>
-      )}
+      {expanded && rx.notes && <DetailRow label={t('treatmentNotes')} value={rx.notes} />}
     </Card>
   );
 }

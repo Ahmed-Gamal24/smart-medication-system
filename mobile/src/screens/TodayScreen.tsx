@@ -201,10 +201,14 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
             </Pressable>
           )}
         </View>
+        <Copy muted style={primary ? { color: palette.white } : undefined}>
+          {w('Medicine name', 'اسم الدواء')}
+        </Copy>
         <Copy heading style={primary ? { color: palette.white } : { fontSize: 22 }}>
           {dose.drugName}
         </Copy>
         <Copy bold style={primary ? { color: palette.white } : undefined}>
+          {w('Dosage: ', 'الجرعة: ')}
           {dose.dosage}
         </Copy>
         {dose.instructions && (

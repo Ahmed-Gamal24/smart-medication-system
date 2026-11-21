@@ -1,3 +1,4 @@
+import { MedicineSummary } from '../components/RecordDetails';
 import React from 'react';
 import { View } from 'react-native';
 import { useApp } from '../AppContext';
@@ -105,25 +106,16 @@ export function PatientScreen({
         )}
         <View style={{ borderRadius: 18, overflow: 'hidden' }}>
           {medicines.map(({ rx, drug }) => (
-            <MenuRow
-              key={drug.id}
-              icon="pill"
-              title={drug.drugName}
-              detail={
-                drug.dosage +
-                ' · ' +
-                drug.schedules
-                  .map((slot) =>
-                    slot.frequency === 'as_needed'
-                      ? t('as_needed')
-                      : displayTime(slot.time, language),
-                  )
-                  .join(' · ')
-              }
-              onPress={() =>
-                navigate('medicine', { ...context, prescriptionId: rx.id, medicationId: drug.id })
-              }
-            />
+            <Card key={drug.id}>
+              <MedicineSummary drug={drug} />
+              <Button
+                quiet
+                title={w('Medicine details', 'تفاصيل الدواء')}
+                onPress={() =>
+                  navigate('medicine', { ...context, prescriptionId: rx.id, medicationId: drug.id })
+                }
+              />
+            </Card>
           ))}
         </View>
         <Paging page={treatments} />
