@@ -90,7 +90,7 @@ const click = async (label) => {
   await evaluate(
     `(()=>{const el=Array.from(document.querySelectorAll('[role="button"],[role="tab"],[role="radio"]')).find(el=>el.getAttribute('aria-label')===${JSON.stringify(label)}||el.innerText===${JSON.stringify(label)});el.scrollIntoView({block:'center'});el.click();})()`,
   );
-  await new Promise((resolve) => setTimeout(resolve, 250));
+  await new Promise((resolve) => setTimeout(resolve, 400));
 };
 const fill = async (label, text) => {
   await waitFor(
@@ -502,7 +502,14 @@ try {
   await writeFile(
     path.join(output, 'failure.json'),
     JSON.stringify(
-      { error: String(error), errors, text: await visibleText().catch(() => null) },
+      {
+        error: String(error),
+        errors,
+        text: await visibleText().catch(() => null),
+        fields: await evaluate(
+          `Array.from(document.querySelectorAll('input:not([type="password"]),textarea')).map(el=>({label:el.getAttribute('aria-label'),value:el.value}))`,
+        ).catch(() => []),
+      },
       null,
       2,
     ),
