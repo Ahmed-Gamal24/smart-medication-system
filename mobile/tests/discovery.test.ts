@@ -12,6 +12,7 @@ import type { ClinicWrite } from '../src/features/discovery/types.ts';
 const valid: ClinicWrite = {
   name: 'عيادة المهندسين',
   area: 'Giza 100%',
+  governorate: 'giza',
   address: 'Street 5',
   phone: '+20 100 000 0000',
   latitude: 30.0444,
@@ -25,7 +26,8 @@ test('directory filters encode literal text and paired coordinates without carry
   const path = directoryPath(
     {
       name: 'أحمد & عمر',
-      specialty: 'Internal medicine',
+      specialty: 'internal-medicine',
+      governorate: 'giza',
       area: 'Giza 100%',
       location: { latitude: 30, longitude: 31 },
     },
@@ -34,6 +36,8 @@ test('directory filters encode literal text and paired coordinates without carry
   const query = new URL('https://test.invalid' + path).searchParams;
   assert.equal(query.get('name'), 'أحمد & عمر');
   assert.equal(query.get('area'), 'Giza 100%');
+  assert.equal(query.get('governorate'), 'giza');
+  assert.equal(query.get('specialty'), 'internal-medicine');
   assert.equal(query.get('offset'), '20');
   assert.equal(query.get('latitude'), '30');
   assert.equal(query.get('longitude'), '31');
@@ -68,6 +72,9 @@ test('clinic coordinates require finite actual values and timezone/contact valid
     { name: ' ' },
     { phone: 'javascript:alert(1)' },
     { timezone: 'Not/AZone' },
+    { timezone: 'Asia/Amman' },
+    { governorate: 'Cairo' },
+    { governorate: '' },
     { latitude: NaN },
   ])
     assert.equal(validClinic({ ...valid, ...change }), false);

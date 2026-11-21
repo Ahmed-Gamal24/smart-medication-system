@@ -1,3 +1,5 @@
+import { DetailRow } from '../../../components/RecordDetails';
+import { governorateLabel } from '../../../reference/catalog';
 import React from 'react';
 import { Linking, View } from 'react-native';
 import { useApp } from '../../../AppContext';
@@ -12,12 +14,17 @@ export function ClinicCard({ clinic, selected = false }: { clinic: Clinic; selec
   return (
     <Card>
       {selected && <Copy bold>{w('Selected clinic', 'العيادة المختارة')}</Copy>}
-      <Copy bold>{clinic.name}</Copy>
-      <Copy>{clinic.area}</Copy>
-      <Copy muted>{clinic.address}</Copy>
-      <Copy muted>
-        {w('Clinic hours', 'مواعيد العيادة')} · {clinic.timezone}
-      </Copy>
+      <DetailRow label={w('Clinic', 'العيادة')} value={clinic.name} />
+      {clinic.governorate && (
+        <DetailRow
+          label={w('Governorate', 'المحافظة')}
+          value={governorateLabel(clinic.governorate, language)}
+        />
+      )}
+      <DetailRow label={w('District', 'الحي / المدينة')} value={clinic.area} />
+      <DetailRow label={w('Address', 'العنوان')} value={clinic.address} />
+      <DetailRow label={w('Phone', 'هاتف العيادة')} value={clinic.phone} />
+      <Copy muted>{w('Clinic hours · Cairo time', 'مواعيد العيادة · توقيت القاهرة')}</Copy>
       {clinic.hours.map((hour) => (
         <View key={hour.day} style={{ gap: 4 }}>
           <Copy>

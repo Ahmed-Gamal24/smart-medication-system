@@ -1,3 +1,4 @@
+import { EGYPT_TIMEZONE, GOVERNORATES } from '../../reference/catalog.ts';
 import type { DoctorListing, ClinicWrite, Coordinates, DirectoryFilters } from './types';
 
 export function directoryPath(filters: DirectoryFilters, offset = 0): string {
@@ -5,6 +6,7 @@ export function directoryPath(filters: DirectoryFilters, offset = 0): string {
     name: filters.name.trim(),
     specialty: filters.specialty.trim(),
     area: filters.area.trim(),
+    governorate: filters.governorate || '',
     limit: '20',
     offset: String(offset),
   });
@@ -25,6 +27,8 @@ export function validCoordinates(value: Coordinates): boolean {
 /** Pure validation shared by the editor and tests. Server remains authoritative. */
 export function validClinic(value: ClinicWrite): boolean {
   if (
+    !GOVERNORATES.some((option) => option.code === value.governorate) ||
+    value.timezone !== EGYPT_TIMEZONE ||
     !value.name.trim() ||
     value.name.length > 120 ||
     !value.area.trim() ||

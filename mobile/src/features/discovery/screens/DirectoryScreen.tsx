@@ -1,5 +1,12 @@
+import { DoctorResultCard } from '../components/DoctorResultCard';
 import React, { useState } from 'react';
-import { SpecialtyPicker } from '../components/SpecialtyPicker';
+import { SelectionField } from '../../../components/SelectionField';
+import {
+  GOVERNORATES,
+  SPECIALTIES,
+  governorateLabel,
+  specialtyLabel,
+} from '../../../reference/catalog';
 import { useApp } from '../../../AppContext';
 import {
   Button,
@@ -17,23 +24,28 @@ import {
 import { useResource } from '../../../components/useResource';
 import type { Navigate } from '../../../core/navigation';
 import { directoryPath, displayClinic } from '../model';
-import { currentLocation } from '../location';
+import { useDeviceLocation } from '../useDeviceLocation';
 import type { DirectoryFilters, DirectoryPage } from '../types';
 import { ClinicMap } from '../components/ClinicMap';
 
 export function DirectoryScreen({ navigate }: { navigate: Navigate }) {
-  const { t } = useApp(),
+  const { t, language } = useApp(),
     w = useWords(),
     { busy, run } = useAction();
-  const [draft, setDraft] = useState<DirectoryFilters>({ name: '', specialty: '', area: '' });
+  const [draft, setDraft] = useState<DirectoryFilters>({
+    name: '',
+    specialty: '',
+    area: '',
+    governorate: '',
+  });
   const [filters, setFilters] = useState(draft),
     [offset, setOffset] = useState(0),
     [view, setView] = useState<'list' | 'map'>('list');
-  const [locationNotice, setLocationNotice] = useState('');
+  const geo = useDeviceLocation('search');
   const [showFilters, setShowFilters] = useState(false);
   const result = useResource<DirectoryPage>(directoryPath(filters, offset));
-  const specialties = useResource<string[]>('/api/doctor-directory/specialties');
   const apply = (value: DirectoryFilters) => {
+    geo.cancel();
     setSelected(undefined);
     setFilters(value);
     setOffset(0);
@@ -65,12 +77,12 @@ export function DirectoryScreen({ navigate }: { navigate: Navigate }) {
         secondary
         icon="search"
         expanded={showFilters}
-        title={w('Choose specialty and area', 'اختيار التخصص والمنطقة')}
+        title={w('Choose specialty and governorate', 'اختيار التخصص والمحافظة')}
         onPress={() => setShowFilters(!showFilters)}
       />
       <Copy muted>
-        {filters.specialty || w('All specialties', 'كل التخصصات')} ·{' '}
-        {filters.area || w('All areas', 'كل المناطق')}
+        {specialtyLabel(filters.specialty, language) || w('All specialties', 'كل التخصصات')} ·{' '}
+        {governorateLabel(filters.governorate, language) || w('All governorates', 'كل المحافظات')}
         {filters.name ? ' · ' + filters.name : ''}
       </Copy>
       {showFilters && (
@@ -81,15 +93,18 @@ export function DirectoryScreen({ navigate }: { navigate: Navigate }) {
             maxLength={255}
             onChangeText={(name) => setDraft({ ...draft, name })}
           />
-          <Field
-            label={w('Area or address', 'المنطقة أو العنوان')}
-            value={draft.area}
-            maxLength={120}
-            onChangeText={(area) => setDraft({ ...draft, area })}
+          <SelectionField
+            label={w('Governorate', 'المحافظة')}
+            options={GOVERNORATES}
+            value={draft.governorate || ''}
+            emptyLabel={w('All governorates', 'كل المحافظات')}
+            onChange={(governorate) => setDraft({ ...draft, governorate })}
           />
-          <SpecialtyPicker
-            options={specialties.data ?? []}
+          <SelectionField
+            label={w('Specialty', 'التخصص')}
+            options={SPECIALTIES}
             value={draft.specialty}
+            emptyLabel={w('All specialties', 'كل التخصصات')}
             onChange={(specialty) => setDraft({ ...draft, specialty })}
           />
           <Button
@@ -109,31 +124,11 @@ export function DirectoryScreen({ navigate }: { navigate: Navigate }) {
         disabled={busy}
         onPress={() =>
           run(async () => {
-            setLocationNotice(
-              w(
-                'Locating… You can also search by area.',
-                'جارٍ تحديد الموقع… تقدر تبحث بالمنطقة أيضًا.',
-              ),
-            );
-            const location = await currentLocation().catch(() => null);
-            if (!location) {
-              setLocationNotice(
-                w(
-                  'Location unavailable. Enter an area to continue.',
-                  'الموقع غير متاح. اكتب المنطقة للمتابعة.',
-                ),
-              );
-              return;
-            }
+            const location = await geo.locate();
+            if (!location) return;
             const next = { ...draft, location };
             setDraft(next);
             apply(next);
-            setLocationNotice(
-              w(
-                'Sorted by distance from your selected location.',
-                'الترتيب حسب المسافة من موقعك المختار.',
-              ),
-            );
           })
         }
       />
@@ -145,11 +140,18 @@ export function DirectoryScreen({ navigate }: { navigate: Navigate }) {
             const next = { ...draft, location: undefined };
             setDraft(next);
             apply(next);
-            setLocationNotice('');
+            geo.clear();
           }}
         />
       )}
-      {!!locationNotice && <Notice>{locationNotice}</Notice>}
+      {!!geo.message && <Notice>{geo.message}</Notice>}
+      {geo.needsSettings && (
+        <Button
+          secondary
+          title={w('Open location settings', 'فتح إعدادات الموقع')}
+          onPress={geo.openSettings}
+        />
+      )}
       <Choices
         options={['list', 'map'] as const}
         value={view}
@@ -189,31 +191,13 @@ export function DirectoryScreen({ navigate }: { navigate: Navigate }) {
         (doctor) => {
           const clinic = displayClinic(doctor, view, activePin);
           return (
-            <Card key={doctor.id}>
-              <Copy bold>{doctor.name}</Copy>
-              <Copy>{doctor.specialty}</Copy>
-              <Copy muted>
-                {clinic.name} · {clinic.area}
-              </Copy>
-              <Copy muted>{clinic.address}</Copy>
-              {doctor.distanceKm !== null && view === 'list' && (
-                <Copy muted>
-                  {doctor.distanceKm < 1
-                    ? w('Less than 1 km', 'أقل من كيلومتر')
-                    : doctor.distanceKm.toFixed(1) + ' ' + w('km away', 'كم تقريبًا')}
-                </Copy>
-              )}
-              <Copy muted>
-                {doctor.clinicCount} {w('matching clinic(s)', 'عيادة مطابقة')}
-              </Copy>
-              <Button
-                secondary
-                title={w('Doctor and clinic details', 'الطبيب وتفاصيل العيادة')}
-                onPress={() =>
-                  navigate('doctor-public', { doctorId: doctor.id, clinicId: clinic.id })
-                }
-              />
-            </Card>
+            <DoctorResultCard
+              key={doctor.id}
+              doctor={doctor}
+              clinic={clinic}
+              showDistance={view === 'list'}
+              onOpen={() => navigate('doctor-public', { doctorId: doctor.id, clinicId: clinic.id })}
+            />
           );
         },
       )}

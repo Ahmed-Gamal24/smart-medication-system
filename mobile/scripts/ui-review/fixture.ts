@@ -122,6 +122,7 @@ const clinics: any[] = [
     id: '55555555-5555-4555-8555-555555555551',
     name: 'عيادة المهندسين',
     area: 'المهندسين',
+    governorate: 'giza',
     address: 'عنوان تجريبي · Fictional address',
     phone: '+201000000001',
     latitude: 30.053,
@@ -135,6 +136,7 @@ const clinics: any[] = [
     id: '55555555-5555-4555-8555-555555555552',
     name: 'عيادة مدينة نصر',
     area: 'مدينة نصر',
+    governorate: 'cairo',
     address: 'عنوان تجريبي آخر',
     phone: '+201000000002',
     latitude: 30.055,
@@ -229,7 +231,11 @@ globalThis.fetch = async (input: any, options?: RequestInit) => {
   if (path === '/api/doctor-directory/specialties') return result(['قلب وأوعية دموية', 'باطنة']);
   if (path === '/api/doctor-directory') {
     const matching = clinics.filter(
-      (c) => c.published && (c.area + ' ' + c.address).includes(url.searchParams.get('area') || ''),
+      (c) =>
+        c.published &&
+        (c.area + ' ' + c.address).includes(url.searchParams.get('area') || '') &&
+        (!url.searchParams.get('governorate') ||
+          c.governorate === url.searchParams.get('governorate')),
     );
     return result({
       items:
@@ -237,7 +243,9 @@ globalThis.fetch = async (input: any, options?: RequestInit) => {
         matching.length &&
         (!url.searchParams.get('name') || 'د. عمر حسن'.includes(url.searchParams.get('name')!)) &&
         (!url.searchParams.get('specialty') ||
-          url.searchParams.get('specialty') === 'قلب وأوعية دموية')
+          ['cardiology', 'Cardiology', 'قلب وأوعية دموية'].includes(
+            url.searchParams.get('specialty')!,
+          ))
           ? [
               {
                 id: directoryDoctor,

@@ -15,12 +15,14 @@ import {
   useAction,
   useWords,
 } from '../../../components/ui';
+import { SelectionField } from '../../../components/SelectionField';
+import { EGYPT_TIMEZONE, GOVERNORATES } from '../../../reference/catalog';
 import { CalendarField } from '../../../components/CalendarField';
 import { useResource } from '../../../components/useResource';
 import { ApiError, UserFacingError } from '../../../core/client';
 import { normalizeDigits } from '../../../core/treatment';
 import type { RouteParams } from '../../../core/navigation';
-import { currentLocation } from '../location';
+import { useDeviceLocation } from '../useDeviceLocation';
 import { validClinic } from '../model';
 import type { ClinicWrite, Practice } from '../types';
 import { ClinicMap } from '../components/ClinicMap';
@@ -33,11 +35,12 @@ export function ClinicEditorScreen({ clinicId, onDone }: RouteParams & { onDone:
   const [value, setValue] = useState<ClinicWrite>({
     name: '',
     area: '',
+    governorate: '',
     address: '',
     phone: '',
     latitude: NaN,
     longitude: NaN,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo',
+    timezone: EGYPT_TIMEZONE,
     published: false,
     revision: 0,
     hours: [],
@@ -45,8 +48,8 @@ export function ClinicEditorScreen({ clinicId, onDone }: RouteParams & { onDone:
   const [conflict, setConflict] = useState(false);
   const [loaded, setLoaded] = useState(!clinicId),
     [showMap, setShowMap] = useState(false),
-    [manual, setManual] = useState(false),
-    [locationNotice, setLocationNotice] = useState('');
+    [manual, setManual] = useState(false);
+  const geo = useDeviceLocation('clinic');
   const [latitude, setLatitude] = useState(''),
     [longitude, setLongitude] = useState('');
   useEffect(() => {
@@ -54,7 +57,7 @@ export function ClinicEditorScreen({ clinicId, onDone }: RouteParams & { onDone:
     const clinic = practice.data.clinics.find((c) => c.id === id);
     if (clinic) {
       const { id: _id, ...draft } = clinic;
-      setValue(draft);
+      setValue({ ...draft, governorate: draft.governorate ?? '', timezone: EGYPT_TIMEZONE });
       setLatitude(String(clinic.latitude));
       setLongitude(String(clinic.longitude));
       setLoaded(true);
@@ -130,8 +133,15 @@ export function ClinicEditorScreen({ clinicId, onDone }: RouteParams & { onDone:
           editable={!busy}
           onChangeText={(next) => field('name', next)}
         />
+        <SelectionField
+          label={w('Governorate', 'المحافظة')}
+          options={GOVERNORATES}
+          value={value.governorate}
+          onChange={(next) => field('governorate', next)}
+          disabled={busy}
+        />
         <Field
-          label={w('Area / city', 'المنطقة / المدينة')}
+          label={w('District / city', 'الحي / المدينة')}
           value={value.area}
           maxLength={120}
           editable={!busy}
@@ -174,22 +184,22 @@ export function ClinicEditorScreen({ clinicId, onDone }: RouteParams & { onDone:
           disabled={busy}
           onPress={() =>
             run(async () => {
-              const point = await currentLocation().catch(() => null);
+              const point = await geo.locate();
               if (point) {
                 coordinates(point);
-                setLocationNotice('');
-                setShowMap(false);
-              } else
-                setLocationNotice(
-                  w(
-                    'Location unavailable. Choose the clinic on the map or enter coordinates.',
-                    'الموقع غير متاح. حدد العيادة على الخريطة أو أدخل الإحداثيات.',
-                  ),
-                );
+                setShowMap(true);
+              }
             })
           }
         />
-        {!!locationNotice && <Copy muted>{locationNotice}</Copy>}
+        {!!geo.message && <Copy muted>{geo.message}</Copy>}
+        {geo.needsSettings && (
+          <Button
+            secondary
+            title={w('Open location settings', 'فتح إعدادات الموقع')}
+            onPress={geo.openSettings}
+          />
+        )}
         <Button
           secondary
           icon="map"
@@ -318,13 +328,12 @@ export function ClinicEditorScreen({ clinicId, onDone }: RouteParams & { onDone:
             </View>
           );
         })}
-        <Field
-          label={w('Clinic timezone', 'التوقيت المحلي للعيادة')}
-          value={value.timezone}
-          editable={!busy}
-          onChangeText={(next) => field('timezone', next)}
-          hint="Africa/Cairo"
-        />
+        <Copy muted>
+          {w(
+            'Clinic times use Cairo time (Egypt), including daylight saving.',
+            'المواعيد بتوقيت القاهرة — مصر، مع مراعاة التوقيت الصيفي تلقائيًا.',
+          )}
+        </Copy>
       </Card>
       <Card>
         <Row>

@@ -1,3 +1,5 @@
+import { DetailRow } from '../../../components/RecordDetails';
+import { specialtyLabel } from '../../../reference/catalog';
 import React from 'react';
 import { useApp } from '../../../AppContext';
 import { Busy, Copy, Empty, Notice, Page, useWords } from '../../../components/ui';
@@ -8,7 +10,7 @@ import { ClinicCard } from '../components/ClinicCard';
 import { ClinicMap } from '../components/ClinicMap';
 import { ApiError } from '../../../core/client';
 export function PublicDoctorScreen({ doctorId, clinicId, preview = false }: RouteParams) {
-  const { t } = useApp(),
+  const { t, language } = useApp(),
     w = useWords();
   const doctor = useResource<PublicDoctor>(
     doctorId && !preview ? '/api/doctor-directory/' + doctorId : null,
@@ -58,8 +60,11 @@ export function PublicDoctorScreen({ doctorId, clinicId, preview = false }: Rout
                   )}
             </Notice>
           )}
-          <Copy heading>{data.name}</Copy>
-          <Copy bold>{data.specialty}</Copy>
+          <DetailRow label={w('Doctor', 'الطبيب')} value={data.name} />
+          <DetailRow
+            label={w('Specialty', 'التخصص')}
+            value={specialtyLabel(data.specialty, language)}
+          />
           {!!data.bio && <Copy>{data.bio}</Copy>}
           <Notice>
             {w(

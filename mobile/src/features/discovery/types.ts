@@ -3,6 +3,7 @@ export type ClinicHours = { day: number; from: string; to: string };
 export type Clinic = Coordinates & {
   id: string;
   name: string;
+  governorate: string | null;
   area: string;
   address: string;
   phone: string;
@@ -11,7 +12,7 @@ export type Clinic = Coordinates & {
   revision: number;
   hours: ClinicHours[];
 };
-export type ClinicWrite = Omit<Clinic, 'id'>;
+export type ClinicWrite = Omit<Clinic, 'id' | 'governorate'> & { governorate: string };
 export type Practice = {
   visible: boolean;
   name: string;
@@ -40,5 +41,6 @@ export type DirectoryFilters = {
   name: string;
   specialty: string;
   area: string;
+  governorate?: string;
   location?: Coordinates;
 };

@@ -317,7 +317,9 @@ try {
     await waitFor('document.body.innerText.includes("2. Your professional details")');
     await snapshot('doctor-professional-details-en-small');
     await fill('Professional licence number', 'FICTIONAL-123');
-    await fill('Specialty', 'Fictional specialty');
+    await click('Choose from the list');
+    await snapshot('doctor-specialty-picker-en');
+    await click('Cardiology');
     await click('Send for review');
     await waitFor('document.body.innerText.includes("Application received")');
     assert.equal((await visibleText()).includes('Welcome back'), false);
@@ -336,14 +338,30 @@ try {
     'One list card per doctor with multiple clinics',
   );
   await snapshot('patient-directory-ar');
-  await click('اختيار التخصص والمنطقة');
-  await fill('المنطقة أو العنوان', 'غير موجود');
+  await click('اختيار التخصص والمحافظة');
+  await click('كل المحافظات');
+  await snapshot('patient-governorate-picker-ar');
+  await click('أسوان');
   await click('عرض الأطباء');
   await waitFor('document.body.innerText.includes("لا يوجد أطباء مطابقون")');
   await snapshot('patient-directory-empty-ar');
-  await click('اختيار التخصص والمنطقة');
-  await fill('المنطقة أو العنوان', '');
+  await click('اختيار التخصص والمحافظة');
+  await click('أسوان');
+  await click('كل المحافظات');
   await click('عرض الأطباء');
+  await click('اختيار التخصص والمحافظة');
+  assert.equal(
+    await evaluate(
+      `!!document.querySelector('input[aria-label="التخصص"],input[aria-label="المحافظة"]')`,
+    ),
+    false,
+    'Reference values are choices, never free-form inputs',
+  );
+  await click('كل التخصصات');
+  await snapshot('patient-specialty-picker-ar');
+  await click('قلب وأوعية دموية');
+  await click('عرض الأطباء');
+  await waitFor('document.body.innerText.includes("عيادة المهندسين")');
   await click('خريطة');
   await waitFor(`!!document.querySelector('iframe[title="خريطة العيادات"]')`);
   let mapFrame, childSession;
@@ -426,7 +444,10 @@ try {
   );
   await click('إضافة عيادة');
   await fill('اسم العيادة', 'عيادة جديدة');
-  await fill('المنطقة / المدينة', 'القاهرة');
+  await click('اختار من القائمة');
+  await snapshot('doctor-governorate-picker-ar');
+  await click('القاهرة');
+  await fill('الحي / المدينة', 'مدينة نصر');
   await fill('العنوان بالتفصيل', 'عنوان تجريبي');
   await fill('هاتف العيادة', '+201000000003');
   await click('إدخال الإحداثيات يدويًا');
@@ -445,7 +466,7 @@ try {
   );
   await navigate('patient', 'en', 320);
   await click('Find a doctor');
-  await waitFor('document.body.innerText.includes("matching clinic")');
+  await waitFor('document.body.innerText.includes("matching branches")');
   await snapshot('patient-directory-en-small');
   await navigate('patient', 'ar', 320, 2);
   await click('ابحث عن طبيب');
