@@ -1,4 +1,4 @@
-<!-- Current increment: mobile 0.5.0. Approved reference: product-design/next. -->
+<!-- Current increment: mobile 0.6.0. Approved reference: product-design/next. -->
 
 # دواك — Dawak mobile · 0.5.0
 
@@ -246,3 +246,39 @@ workflow generates verified APK/checksum/metadata artifacts without store creden
 Run `./ops/smoke_mobile_api.sh` from the repository root (Node 24, Java 21, Docker) to
 repeat the actual mobile client clinical journey against its own disposable API/database.
 It does not use your local PostgreSQL database or contact real email/push providers.
+
+## Egyptian selections, record cards and startup (0.6.0)
+
+Professional onboarding and doctor discovery use the same selectable specialty codes.
+Clinic editing and directory search use the 27 Egyptian governorates. A district and
+full street address remain separate fields. New clinic writes require `governorate`;
+the server fixes the timezone to `Africa/Cairo`, including Egyptian DST. V17 preserves
+legacy address text and backfills only exact governorate names; unclassified older
+branches need a governorate selected on their next save.
+
+The source catalogue is `../src/main/resources/reference-data/egypt-care.json`.
+After an intentional catalogue edit run `node scripts/reference/sync-catalog.mjs`.
+CI and tests check that the packaged offline JSON matches it. Existing known Arabic
+and English specialty aliases resolve to the same code; new applications are stored
+with canonical specialty names. Labels follow the selected app language.
+
+Foreground location uses a bounded, cancellable subscription. Fresh cached fixes are
+accepted only within 60 seconds / 150 metres for clinic placement or 5 minutes /
+1,500 metres for nearby search. Invalid/stale/low-accuracy fixes are rejected, late
+subscriptions are removed, and denial, disabled services and timeout have distinct
+messages. App/system settings can be opened when appropriate. The clinic map opens
+after a successful fix so the doctor can check the pin. No background location is used.
+An emulator must have a test location set; its default location is not the laptop's GPS.
+
+`RecordDetails.tsx` provides explicit medicine/dosage/time/source fields and switches
+to stacked fields for narrow screens or large system text. Prescription previews show
+up to three labeled medicines and link to the complete record. Doctor result cards
+separate specialty, clinic, governorate, district, address and approximate distance.
+
+The editable brand original is `assets/brand/dawak-mark.svg`. Run
+`python3 scripts/brand/render.py` with ImageMagick installed to regenerate committed
+PNG assets; it is not required for normal builds. Native splash configuration uses
+`expo-splash-screen` and the same green capsule/check mark. The splash is held until
+fonts load, then session initialization uses the same identity without an artificial
+delay. Icon/splash changes require a new native APK; Metro or Expo Go cannot replace
+the icon and native launch resources of an installed older APK.

@@ -44,6 +44,7 @@ export function SelectionField({
       <Copy bold>{label}</Copy>
       <Button
         secondary
+        expanded={open}
         icon="next"
         title={selected?.[language] || emptyLabel || w('Choose from the list', 'اختار من القائمة')}
         disabled={disabled}

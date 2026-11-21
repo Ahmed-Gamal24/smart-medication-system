@@ -1,10 +1,14 @@
-import React from 'react';
-import { Image, Text, View, StyleSheet } from 'react-native';
+import React, { useEffect } from 'react';
+import * as SplashScreen from 'expo-splash-screen';
+import { BrandLoading } from './src/components/BrandLoading';
+import { Text, View, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import { AppProvider } from './src/AppContext';
 import { AppShell } from './src/application/AppShell';
 import { palette } from './src/design/theme';
+// Keep the native brand visible until fonts are ready; never wait on an API response.
+void SplashScreen.preventAutoHideAsync().catch(() => {});
 export default function App() {
   const [loaded, error] = useFonts({
     SMArabic: require('./assets/fonts/NotoSansArabicUI-Regular.ttf'),
@@ -12,6 +16,9 @@ export default function App() {
     SMLatin: require('./assets/fonts/NotoSans-Regular.ttf'),
     SMLatinBold: require('./assets/fonts/NotoSans-Bold.ttf'),
   });
+  useEffect(() => {
+    if (loaded || error) void SplashScreen.hideAsync().catch(() => {});
+  }, [loaded, error]);
   if (error)
     return (
       <View style={layout.center}>
@@ -20,17 +27,7 @@ export default function App() {
         </Text>
       </View>
     );
-  if (!loaded)
-    return (
-      <View style={layout.center}>
-        <Image
-          source={require('./assets/dawak-icon.png')}
-          style={{ width: 96, height: 96, borderRadius: 24, marginBottom: 16 }}
-          accessible={false}
-        />
-        <Text>Dawak · دواك</Text>
-      </View>
-    );
+  if (!loaded) return <BrandLoading />;
   return (
     <SafeAreaProvider>
       <AppProvider>

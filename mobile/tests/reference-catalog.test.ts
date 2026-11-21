@@ -28,6 +28,6 @@ test('Arabic and English spellings resolve to one stable specialty selection', (
   for (const value of ['باطنه', 'باطنة', 'internal-medicine', 'Internal medicine'])
     assert.equal(referenceOption(SPECIALTIES, value)?.code, 'internal-medicine');
   assert.equal(specialtyLabel('Cardiology', 'ar'), 'قلب وأوعية دموية');
-  assert.equal(referenceOption(SPECIALTIES,'أمراض القلب')?.code,'cardiology');
+  assert.equal(referenceOption(SPECIALTIES, 'أمراض القلب')?.code, 'cardiology');
   assert.equal(referenceOption(SPECIALTIES, 'not a specialty'), undefined);
 });

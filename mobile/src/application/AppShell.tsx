@@ -1,3 +1,4 @@
+import { BrandLoading } from '../components/BrandLoading';
 import Constants from 'expo-constants';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -118,12 +119,7 @@ export function AppShell() {
     });
     return () => listener.remove();
   }, [navigation, owner]);
-  if (!ready)
-    return (
-      <View style={layout.center}>
-        <Busy />
-      </View>
-    );
+  if (!ready) return <BrandLoading fontsReady/>;
   const verified = user?.emailVerified ?? session?.emailVerified;
   const { key: _routeKey, ...routeParams } = route;
   const props = { ...routeParams, navigate };
