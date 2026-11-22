@@ -93,7 +93,7 @@ test('logout during refresh cannot restore the signed-out session', async () => 
   assert.equal(await storage.get('session'), null);
 });
 
-test('an ambiguous refresh network failure clears credentials instead of replaying a consumed token', async () => {
+test('an ambiguous patient refresh preserves offline identity and never replays a consumed token', async () => {
   let refreshes = 0;
   const { client } = await authenticated(async (url) => {
     if (String(url).endsWith('/auth/refresh')) {
@@ -105,7 +105,8 @@ test('an ambiguous refresh network failure clears credentials instead of replayi
   await assert.rejects(client.request('/private'), ApiError);
   await assert.rejects(client.request('/private'), ApiError);
   assert.equal(refreshes, 1);
-  assert.equal(client.current(), null);
+  assert.equal(client.current()?.reauthenticationRequired, true);
+  assert.equal(client.current()?.userId, session.userId);
 });
 
 test('a permanent confirmation rejection remains visible for review, while network failures remain pending', async () => {
@@ -249,4 +250,41 @@ test('an old unauthorized response cannot start refresh during a new login', asy
   await login;
   assert.equal(client.current()?.userId, 'patient-two');
   assert.equal(JSON.parse((await storage.get('session'))!).userId, 'patient-two');
+});
+
+test('a failed reauthentication leaves the marked patient identity and local credentials available offline', async () => {
+  const storage = new MemoryStorage();
+  await storage.set('session', JSON.stringify({ ...session, reauthenticationRequired: true }));
+  const changed: (Session | null)[] = [];
+  const api = new ApiClient({
+    baseURL: 'https://api.example.com',
+    storage,
+    changed: (value) => changed.push(value),
+    fetcher: async () => {
+      throw new TypeError('Offline');
+    },
+  });
+  await api.restore();
+  await assert.rejects(api.authenticate('/auth/login', {}), ApiError);
+  assert.equal(api.current()?.reauthenticationRequired, true);
+  assert.equal(api.current()?.userId, session.userId);
+  assert.equal(changed.includes(null), false);
+  assert.equal(JSON.parse((await storage.get('session'))!).reauthenticationRequired, true);
+});
+
+test('a successful reauthentication replaces the marked session without an intermediate sign-out', async () => {
+  const storage = new MemoryStorage();
+  await storage.set('session', JSON.stringify({ ...session, reauthenticationRequired: true }));
+  const changed: (Session | null)[] = [];
+  const api = new ApiClient({
+    baseURL: 'https://api.example.com',
+    storage,
+    changed: (value) => changed.push(value),
+    fetcher: async () => reply({ ...session, accessToken: 'new' }),
+  });
+  await api.restore();
+  await api.authenticate('/auth/login', {});
+  assert.equal(api.current()?.reauthenticationRequired, undefined);
+  assert.equal(api.current()?.accessToken, 'new');
+  assert.equal(changed.includes(null), false);
 });

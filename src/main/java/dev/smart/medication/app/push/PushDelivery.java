@@ -38,7 +38,8 @@ public class PushDelivery {
                         provider.send(
                                 token.get().token(),
                                 job.notification().toString(),
-                                token.get().language()));
+                                token.get().language(),
+                                token.get().type()));
             } catch (Exception ex) {
                 if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
                 outbox.result(

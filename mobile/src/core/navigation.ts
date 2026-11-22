@@ -1,5 +1,10 @@
 import type { Role } from './types';
 export type Destination =
+  | 'reauthenticate'
+  | 'discover'
+  | 'doctor-public'
+  | 'clinics'
+  | 'clinic-edit'
   | 'today'
   | 'treatment'
   | 'box'
@@ -24,6 +29,10 @@ export type Destination =
   | 'versions'
   | 'patient-code';
 export type RouteParams = {
+  relationId?: string;
+  doctorId?: string;
+  preview?: boolean;
+  clinicId?: string;
   patientId?: string;
   patientName?: string;
   prescriptionId?: string;
@@ -43,7 +52,7 @@ export function rootDestinations(role: Role): Destination[] {
     : role === 'caregiver'
       ? ['patients', 'inbox', 'account']
       : role === 'patient'
-        ? ['today', 'treatment', 'account']
+        ? ['today', 'treatment', 'discover', 'account']
         : role === 'doctor_pending'
           ? ['professional', 'account']
           : ['account'];

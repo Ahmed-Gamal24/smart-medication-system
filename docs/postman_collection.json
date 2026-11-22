@@ -3,7 +3,7 @@
     "_postman_id": "c1a2b3d4-e5f6-7890-abcd-ef0123456789",
     "name": "Smart Medication API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Current authentication, clinical, push and hardware contracts. Start with a fresh development account, verify email via Mailpit, and use role-appropriate tokens. Never export live tokens or credentials. Administrative requests use a private tunnel in production. See auth_frontend_guide.md and hardware_protocol.md. Generic legacy CRUD endpoints remain available under their existing paths; prefer atomic treatments and canonical dose confirmations. Version 0.2.0 adds personal medicines, visits, saved treatment versions, full recurrence plans and canonical dose reports; see mobile_first_version.md. Version 0.2.1 adds direct doctor intent registration as doctor_pending; see auth_frontend_guide.md."
+    "description": "Current authentication, clinical, push and hardware contracts. Start with a fresh development account, verify email via Mailpit, and use role-appropriate tokens. Never export live tokens or credentials. Administrative requests use a private tunnel in production. See auth_frontend_guide.md and hardware_protocol.md. Generic legacy CRUD endpoints remain available under their existing paths; prefer atomic treatments and canonical dose confirmations. Version 0.2.0 adds personal medicines, visits, saved treatment versions, full recurrence plans and canonical dose reports; see mobile_first_version.md. Version 0.2.1 adds direct doctor intent registration as doctor_pending; see auth_frontend_guide.md. Version 0.5.0 adds opt-in approved-doctor discovery and owner-managed multiple clinics; see mobile_first_version.md."
   },
   "variable": [
     {
@@ -139,6 +139,16 @@
     {
       "key": "doctorEmail",
       "value": "doctor@example.com",
+      "type": "string"
+    },
+    {
+      "key": "clinicId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clinicRevision",
+      "value": "0",
       "type": "string"
     }
   ],
@@ -1786,13 +1796,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"token\": \"ExpoPushToken[replaceWithRealDeviceToken]\",\n  \"platform\": \"android\"\n}",
+              "raw": "{\n  \"token\": \"ExpoPushToken[replaceWithRealDeviceToken]\",\n  \"platform\": \"android\",\n  \"medicationEnabled\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "For local alarms/care request push use medicationEnabled=false. Omit or set true only for remote medication delivery. Requires a real provider token, enabled backend and verified email."
           },
           "response": []
         },
@@ -1838,6 +1849,80 @@
                   "type": "string"
                 }
               ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Pending doctor requests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctor-patient-relations/pending",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Patient-owned count and latestId. Directory visibility and clinical consent remain independent."
+          },
+          "response": []
+        },
+        {
+          "name": "Open one doctor request",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctor-patient-relations/{{relationId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Resolve a request from a patient-owned notification doctorRelationId. Review current status and explicitly accept/reject using the relationship update endpoint."
+          },
+          "response": []
+        },
+        {
+          "name": "Keep care push and disable remote medication alerts",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/push-devices/preferences",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Updates only the authenticated session registrations. Keeps care request notifications eligible while local medication alarms are in use.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"medicationEnabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "response": []
@@ -2366,6 +2451,233 @@
               }
             },
             "description": "Verified owning patient. Visit date cannot be in the future in the patient timezone. A linked prescription must belong to the same patient. Preserve exact eventId and payload on retry. This is patient-reported attendance, not a verified clinical signature."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Doctor directory and Egyptian clinics (0.6.0)",
+      "item": [
+        {
+          "name": "Egyptian specialties and governorates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reference-data/egypt-care",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Authenticated catalogue. Choose specialty.code for professional applications/search and governorate.code for clinic writes/search. Includes Arabic/English labels and Africa/Cairo timezone."
+          },
+          "response": []
+        },
+        {
+          "name": "Find visible doctors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctor-directory?governorate=&area=&specialty=&name=&limit=20&offset=0",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Choose specialty and governorate values from /api/reference-data/egypt-care. Filters and branch ranking apply before doctor pagination. Optional area remains a legacy literal substring filter; the app uses governorate selection."
+          },
+          "response": []
+        },
+        {
+          "name": "Visible specialties",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctor-directory/specialties",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Currently published specialties only."
+          },
+          "response": []
+        },
+        {
+          "name": "Public doctor profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctor-directory/{{doctorId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "doctorId is the doctor user UUID, not doctor_profiles.id. Hidden or inactive doctors return 404."
+          },
+          "response": []
+        },
+        {
+          "name": "My practice",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/my-practice",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Verified approved doctor only; visibility, name, reviewed specialty, bio and all own branches. The app can privately preview published branches even while directory visibility is off."
+          },
+          "response": []
+        },
+        {
+          "name": "Choose public visibility",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/my-practice/visibility",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Explicit doctor opt-in. Clinics also need published=true.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"visible\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Edit public introduction",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/my-practice/profile",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Reviewed specialty/license cannot be edited here.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bio\": \"Professional introduction\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Save clinic and visiting hours",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/my-practice/clinics/{{clinicId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Approved owner only. A listed governorate code and Africa/Cairo timezone are required. revision=0 creates a new branch; use the loaded revision for edits. Stale writes return 409. A new branch should remain unpublished until explicitly enabled.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Example branch\",\n  \"area\": \"Nasr City\",\n  \"address\": \"Example address\",\n  \"phone\": \"+201000000000\",\n  \"latitude\": 30.0444,\n  \"longitude\": 31.2357,\n  \"timezone\": \"Africa/Cairo\",\n  \"published\": false,\n  \"revision\": 0,\n  \"hours\": [\n    {\n      \"day\": 1,\n      \"from\": \"17:00\",\n      \"to\": \"21:00\"\n    }\n  ],\n  \"governorate\": \"cairo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete loaded clinic revision",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/my-practice/clinics/{{clinicId}}?revision={{clinicRevision}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Owner only. Set clinicRevision to the loaded version. Stale deletes return 409."
           },
           "response": []
         }

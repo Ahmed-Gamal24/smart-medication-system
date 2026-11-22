@@ -1,0 +1,34 @@
+-- Egyptian clinics keep their local wall-clock hours and use Cairo DST rules.
+-- Existing district/address strings are preserved; only exact governorate names are backfilled.
+ALTER TABLE doctor_clinics ADD COLUMN governorate varchar(40);
+UPDATE doctor_clinics SET governorate='cairo' WHERE lower(trim(area)) IN (lower('Cairo'),'القاهرة');
+UPDATE doctor_clinics SET governorate='giza' WHERE lower(trim(area)) IN (lower('Giza'),'الجيزة');
+UPDATE doctor_clinics SET governorate='alexandria' WHERE lower(trim(area)) IN (lower('Alexandria'),'الإسكندرية');
+UPDATE doctor_clinics SET governorate='qalyubia' WHERE lower(trim(area)) IN (lower('Qalyubia'),'القليوبية');
+UPDATE doctor_clinics SET governorate='dakahlia' WHERE lower(trim(area)) IN (lower('Dakahlia'),'الدقهلية');
+UPDATE doctor_clinics SET governorate='sharqia' WHERE lower(trim(area)) IN (lower('Sharqia'),'الشرقية');
+UPDATE doctor_clinics SET governorate='gharbia' WHERE lower(trim(area)) IN (lower('Gharbia'),'الغربية');
+UPDATE doctor_clinics SET governorate='monufia' WHERE lower(trim(area)) IN (lower('Monufia'),'المنوفية');
+UPDATE doctor_clinics SET governorate='beheira' WHERE lower(trim(area)) IN (lower('Beheira'),'البحيرة');
+UPDATE doctor_clinics SET governorate='kafr-el-sheikh' WHERE lower(trim(area)) IN (lower('Kafr El Sheikh'),'كفر الشيخ');
+UPDATE doctor_clinics SET governorate='damietta' WHERE lower(trim(area)) IN (lower('Damietta'),'دمياط');
+UPDATE doctor_clinics SET governorate='port-said' WHERE lower(trim(area)) IN (lower('Port Said'),'بورسعيد');
+UPDATE doctor_clinics SET governorate='ismailia' WHERE lower(trim(area)) IN (lower('Ismailia'),'الإسماعيلية');
+UPDATE doctor_clinics SET governorate='suez' WHERE lower(trim(area)) IN (lower('Suez'),'السويس');
+UPDATE doctor_clinics SET governorate='north-sinai' WHERE lower(trim(area)) IN (lower('North Sinai'),'شمال سيناء');
+UPDATE doctor_clinics SET governorate='south-sinai' WHERE lower(trim(area)) IN (lower('South Sinai'),'جنوب سيناء');
+UPDATE doctor_clinics SET governorate='red-sea' WHERE lower(trim(area)) IN (lower('Red Sea'),'البحر الأحمر');
+UPDATE doctor_clinics SET governorate='matrouh' WHERE lower(trim(area)) IN (lower('Matrouh'),'مطروح');
+UPDATE doctor_clinics SET governorate='new-valley' WHERE lower(trim(area)) IN (lower('New Valley'),'الوادي الجديد');
+UPDATE doctor_clinics SET governorate='faiyum' WHERE lower(trim(area)) IN (lower('Faiyum'),'الفيوم');
+UPDATE doctor_clinics SET governorate='beni-suef' WHERE lower(trim(area)) IN (lower('Beni Suef'),'بني سويف');
+UPDATE doctor_clinics SET governorate='minya' WHERE lower(trim(area)) IN (lower('Minya'),'المنيا');
+UPDATE doctor_clinics SET governorate='asyut' WHERE lower(trim(area)) IN (lower('Asyut'),'أسيوط');
+UPDATE doctor_clinics SET governorate='sohag' WHERE lower(trim(area)) IN (lower('Sohag'),'سوهاج');
+UPDATE doctor_clinics SET governorate='qena' WHERE lower(trim(area)) IN (lower('Qena'),'قنا');
+UPDATE doctor_clinics SET governorate='luxor' WHERE lower(trim(area)) IN (lower('Luxor'),'الأقصر');
+UPDATE doctor_clinics SET governorate='aswan' WHERE lower(trim(area)) IN (lower('Aswan'),'أسوان');
+UPDATE doctor_clinics SET timezone='Africa/Cairo', revision=revision+1, updated_at=now() WHERE timezone<>'Africa/Cairo';
+ALTER TABLE doctor_clinics ADD CONSTRAINT doctor_clinics_egypt_timezone CHECK (timezone='Africa/Cairo');
+ALTER TABLE doctor_clinics ADD CONSTRAINT doctor_clinics_governorate CHECK (governorate IS NULL OR governorate IN ('cairo','giza','alexandria','qalyubia','dakahlia','sharqia','gharbia','monufia','beheira','kafr-el-sheikh','damietta','port-said','ismailia','suez','north-sinai','south-sinai','red-sea','matrouh','new-valley','faiyum','beni-suef','minya','asyut','sohag','qena','luxor','aswan'));
+CREATE INDEX idx_clinics_governorate_published ON doctor_clinics(governorate, doctor_user_id) WHERE published;

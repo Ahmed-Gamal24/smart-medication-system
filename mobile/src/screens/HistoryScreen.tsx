@@ -67,6 +67,35 @@ function DoseBreakdown({ counts }: { counts: DoseCounts }) {
     </View>
   );
 }
+function DoseBar({ counts }: { counts: DoseCounts }) {
+  const total = counts.taken + counts.late + counts.missed + counts.skipped;
+  if (!total) return null;
+  return (
+    <Row
+      style={{
+        height: 12,
+        borderRadius: 6,
+        overflow: 'hidden',
+        gap: 2,
+        flexWrap: 'nowrap',
+        marginVertical: 4,
+      }}
+    >
+      {(
+        [
+          ['taken', palette.accent],
+          ['late', '#a76227'],
+          ['missed', '#697b74'],
+          ['skipped', '#bc655e'],
+        ] as const
+      ).map(([key, color]) =>
+        counts[key] > 0 ? (
+          <View key={key} style={{ flex: counts[key], height: 12, backgroundColor: color }} />
+        ) : null,
+      )}
+    </Row>
+  );
+}
 function RecordedCount({ counts, large = false }: { counts: DoseCounts; large?: boolean }) {
   const w = useWords();
   const summary = countsSummary(counts);
@@ -170,9 +199,10 @@ export function HistoryScreen({
       )}
       {report.data && !details && (
         <>
-          <Card style={{ borderTopWidth: 4, borderTopColor: palette.accent }}>
+          <Card style={{ backgroundColor: palette.soft, borderWidth: 0 }}>
             <Copy bold>{w('This period at a glance', 'ملخص الفترة')}</Copy>
             <RecordedCount counts={report.data.summary} large />
+            <DoseBar counts={report.data.summary} />
             <DoseBreakdown counts={report.data.summary} />
             <Copy muted>
               {w('Awaiting outcome', 'لم تُحسم بعد')} {report.data.summary.pending} ·{' '}
@@ -224,7 +254,11 @@ export function HistoryScreen({
                 {item.endDate ? displayDate(item.endDate, language) : t('noEndDate')}
               </Copy>
               <RecordedCount counts={item.counts} />
-              <DoseBreakdown counts={item.counts} />
+              <DoseBar counts={item.counts} />
+              <Copy muted>
+                {w('Unconfirmed', 'بدون تأكيد')}: {item.counts.missed} ·{' '}
+                {w('Recorded not taken', 'مسجّلة لم تُؤخذ')}: {item.counts.skipped}
+              </Copy>
               <Button
                 secondary
                 title={w('View dose details', 'عرض تفاصيل الجرعات')}

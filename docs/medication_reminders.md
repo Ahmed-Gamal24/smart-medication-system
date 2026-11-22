@@ -1,6 +1,6 @@
 # Continuing medication reminders
 
-Implementation revision: 6 November 2026. This changes the API-connected React Native
+Implementation revision: 20 November 2026. This changes the API-connected React Native
 application; `product-design/` remains a separate visual reference.
 
 The previous implementation scheduled individual pending occurrences within 24 hours
@@ -17,7 +17,8 @@ The response contains:
 
 - `patientId`, patient IANA `timezone`, and `generatedAt`.
 - The complete patient-selected active timed `rules`: schedule ID, time, frequency, ISO weekdays,
-  start date, inclusive effective end date, and the earliest permitted instant.
+  start date, inclusive effective end date, earliest permitted instant, medicine name and dosage.
+  The last two fields identify the medicine during an unlocked native intake confirmation.
 - `dismissals` for recently accepted taken/late/skipped dates, preserving later repeats.
 - An iOS projection: `iosNotifications`, `iosRepeats`, and `iosRequiresPush`.
 
@@ -39,7 +40,8 @@ APK/development client; this module is not available in Expo Go or old installed
 After opt-in, notification permission and Alarms & reminders access:
 
 1. Save the minimal rule snapshot atomically in app-private, non-backed-up storage.
-   It contains no medicine names, diagnoses, authentication tokens or API credentials.
+   It contains medicine names and dosages for the unlocked intake review, but no diagnoses,
+   authentication tokens or API credentials. Names and dosages remain hidden on the lock screen.
 2. Compute the next eligible instant for every rule and arm **one** exact
    alarm-clock event for the earliest instant. This avoids scheduling hundreds of future alarms.
 3. At delivery, the native receiver marks the local date handled, schedules the next
@@ -56,7 +58,7 @@ After opt-in, notification permission and Alarms & reminders access:
    disabling or binding another account removes the saved plan and notifications.
 
 Version 0.4.0 loops the phone's alarm sound with vibration for up to two minutes.
-Full-screen private Stop / Snooze / Open Dawak controls are used when allowed by the
+Full-screen private Taken / Stop / Snooze / Open Dawak controls are used when allowed by the
 OS. Android 14+ has a separate full-screen access setting; activation opens it when
 needed and Settings reports its status. Without that access, notification controls
 remain available while audio rings. Five-minute snoozes persist separately, never
@@ -69,6 +71,63 @@ remain controlled by the phone; no overlay permission or forced volume change is
 A late alarm more than 60 minutes old is not presented as a current reminder. This
 is notification staleness handling, not guidance on when a medicine may be taken.
 A notification does not create a dose confirmation or prove ingestion.
+
+## Confirming intake from the Android alarm
+
+The alarm screen and alarm notification offer **I took my medicine** separately from
+Stop and five-minute Snooze. Intake requires dismissing the device keyguard. The native
+review shows medicine name, dosage and scheduled time. One dose is preselected; a group
+of simultaneous medicines starts with none selected. The patient selects only medicines
+actually taken and presses **Confirm taken**. There is no blanket confirmation of all
+medicines, and neither Stop nor Snooze creates a record. Test alarms cannot record intake.
+Older saved plans without medicine details ask for an online refresh instead of presenting
+an unidentified dose confirmation.
+
+The selection is atomically written to a separate, private, non-backed-up native outbox
+before stopping sound or reporting success. A full outbox or storage failure reports failure.
+This works without React Native running or an internet connection. Each entry keeps its
+patient ID, schedule ID, local date, original scheduled instant, event ID and actual tap time.
+No authentication credentials are copied into native alarm storage. The native UI states
+that the record is saved on this phone, not already shared with the doctor or caregiver.
+Unselected medicines remain unconfirmed; confirming stops the current sound. Tomorrow's
+recurrences remain armed. Locally confirmed dates survive plan refresh before sending.
+
+On the next authenticated foreground opening, the mobile app imports these entries into
+its existing secure, per-account offline confirmation queue. It acknowledges the native
+copy only after the secure copy is durable. Sending runs from any screen, on foreground
+and periodically while the app is active, rather than depending on Today being mounted.
+**This is foreground synchronization, not a guarantee of background network delivery.**
+Disabling reminders or signing out stops alarms but preserves unsent confirmations for
+the original account. Switching accounts cannot send or erase another patient's records.
+The native outbox accepts at most 40 entries per account and 200 per installation; the
+secure queue retains its existing 40-entry limit and review controls.
+
+`POST /api/dose-occurrences/confirm-alarm` accepts `scheduleId`, `localDate`,
+`scheduledAt`, `eventId`, and `takenAt`. It requires the verified patient owner, resolves
+or materializes the canonical occurrence, rejects a changed scheduled instant, and uses
+the existing transactional confirmation, event deduplication and audit path. The original
+intake time determines taken/late classification; sync time does not replace it. Existing
+seven-day acceptance limits still apply. Stale, conflicting or expired records remain
+visible for review in Today rather than being reported as synchronized. A queued alarm
+confirmation suppresses a duplicate Today action for the same schedule and local date.
+No database migration is required.
+
+Physical-device acceptance for this change:
+
+1. Install the new APK and update the API. Refresh reminders online so saved rules
+   contain medicine details. Enable notifications, exact alarms and the desired
+   full-screen access; verify the phone's alarm volume.
+2. Set a near-future test medicine dose, disconnect networking and background the
+   app. At the alarm, verify Stop and Snooze remain distinct. Try intake while the
+   phone is locked: cancelling unlock must reveal no medicine names or record intake.
+3. Unlock, review the medicine, confirm intake and verify sound stops. For two
+   medicines at the same instant, select one only. Open Today while still offline:
+   the imported confirmation must show as waiting to send, without another Take action.
+4. Reconnect and foreground Dawak on any screen. Check one canonical confirmation
+   with the original tap time in dose history; repeat foreground/retry and confirm
+   no additional dose record appears. Check the unselected medicine stays unconfirmed
+   and tomorrow's reminders remain scheduled.
+
 
 ## iOS
 
@@ -109,7 +168,8 @@ switching. Notification permissions are requested by an explicit user action.
 The saved schedule continues without daily opening. **Receiving a prescription change
 made elsewhere still requires opening online to sync that change.** An offline device
 cannot discover a remote stop, account deletion or changed prescription. Notifications
-therefore remain generic and open the current authenticated treatment view.
+therefore remain generic on the lock screen. The unlocked intake review identifies the saved
+medicine and dose; it is a snapshot, and cannot discover a remote treatment change while offline.
 
 Android force-stop, a powered-off device, revoked permissions/channels, OS/OEM battery
 policies and notification delays remain platform constraints. Android now uses bounded ringing alarms; iPhone still uses notifications. Neither

@@ -1,3 +1,6 @@
+import { OfflineNotice } from '../components/OfflineNotice';
+import { DetailRow, MedicineSummary } from '../components/RecordDetails';
+import { specialtyLabel } from '../reference/catalog';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useApp } from '../AppContext';
@@ -11,6 +14,7 @@ import {
   Field,
   MenuRow,
   Page,
+  palette,
   StatusBadge,
   useWords,
 } from '../components/ui';
@@ -69,6 +73,7 @@ export function TreatmentScreen({
   const medicineList = own && !record && view === 'medicines';
   return (
     <Page>
+      {treatments.offline && <OfflineNotice savedAt={treatments.savedAt} />}
       <Copy heading>
         {record
           ? w('Treatment record', 'السجل العلاجي')
@@ -158,17 +163,16 @@ export function TreatmentScreen({
       {medicineList
         ? medicines.map(({ rx, drug }) => (
             <Card key={drug.id}>
-              <Copy heading>{drug.drugName}</Copy>
-              <Copy bold>{drug.dosage}</Copy>
-              <Copy>
-                {drug.schedules
-                  .map((slot) =>
-                    slot.frequency === 'as_needed'
-                      ? t('as_needed')
-                      : displayTime(slot.time, language),
-                  )
-                  .join(' · ')}
-              </Copy>
+              <MedicineSummary
+                drug={drug}
+                source={{
+                  label: rx.source === 'personal' ? w('Source', 'المصدر') : w('Doctor', 'الطبيب'),
+                  value:
+                    rx.source === 'personal'
+                      ? w('Personal reminder', 'تذكير شخصي')
+                      : rx.doctorName || w('Not recorded', 'غير مسجّل'),
+                }}
+              />
               <Copy muted>
                 {rx.remindersEnabled
                   ? w('Included in my reminders', 'ضمن تذكيراتي')
@@ -176,9 +180,6 @@ export function TreatmentScreen({
                       'Reminders off · choose from the prescription',
                       'التذكيرات متوقفة · فعّلها من الروشتة',
                     )}
-              </Copy>
-              <Copy muted>
-                {rx.source === 'personal' ? w('Added by me', 'أضفته بنفسي') : rx.doctorName}
               </Copy>
               <Button
                 quiet
@@ -201,7 +202,6 @@ export function TreatmentScreen({
                 }}
               >
                 <View style={{ flex: 1, gap: 6 }}>
-                  <Copy muted>{displayDate(rx.startDate, language)}</Copy>
                   <StatusBadge status={rx.status} />
                 </View>
                 <PrescriptionActions treatment={rx} onChanged={treatments.reload} />
@@ -213,20 +213,51 @@ export function TreatmentScreen({
                     : w('Reminders off', 'التذكيرات متوقفة')}
                 </Copy>
               )}
+              <DetailRow
+                label={rx.source === 'personal' ? w('Source', 'المصدر') : w('Doctor', 'الطبيب')}
+                value={
+                  rx.source === 'personal'
+                    ? w('Personal reminder · patient reported', 'تذكير شخصي · أضافه المريض')
+                    : rx.doctorName
+                }
+              />
+              {rx.source !== 'personal' && (
+                <DetailRow
+                  label={w('Specialty', 'التخصص')}
+                  value={
+                    rx.doctorSpecialty
+                      ? specialtyLabel(rx.doctorSpecialty, language)
+                      : w('Not recorded', 'غير مسجّل')
+                  }
+                />
+              )}
+              <DetailRow
+                label={w('Diagnosis', 'التشخيص')}
+                value={rx.diagnosis || w('No diagnosis recorded', 'لا يوجد تشخيص مسجّل')}
+              />
+              <DetailRow
+                label={w('Prescription date', 'تاريخ الروشتة')}
+                value={displayDate(rx.startDate, language)}
+              />
               <Copy bold>
-                {rx.source === 'personal'
-                  ? w('Personal reminder · patient reported', 'تذكير شخصي · أضافه المريض')
-                  : rx.doctorName}
+                {w('Prescribed medicines', 'أدوية الروشتة')} ({rx.medications.length})
               </Copy>
-              {rx.source === 'doctor' && (
+              {rx.medications.slice(0, 3).map((drug) => (
+                <View
+                  key={drug.id}
+                  style={{ padding: 14, borderRadius: 14, backgroundColor: palette.paper }}
+                >
+                  <MedicineSummary drug={drug} compact />
+                </View>
+              ))}
+              {rx.medications.length > 3 && (
                 <Copy muted>
-                  {rx.doctorSpecialty || w('Specialty not recorded', 'التخصص غير مسجّل')}
+                  {w(
+                    `${rx.medications.length - 3} more medicine(s) in full details`,
+                    `${rx.medications.length - 3} أدوية أخرى في التفاصيل`,
+                  )}
                 </Copy>
               )}
-              <Copy>{rx.diagnosis || w('No diagnosis recorded', 'لا يوجد تشخيص مسجّل')}</Copy>
-              <Copy muted>
-                {rx.medications.map((drug) => drug.drugName + ' · ' + drug.dosage).join('\n')}
-              </Copy>
               <Button
                 quiet
                 title={w('Open full record', 'فتح السجل كاملًا')}
@@ -239,9 +270,7 @@ export function TreatmentScreen({
           <Copy bold>{w('Starts later', 'علاج يبدأ لاحقًا')}</Copy>
           {future.map(({ rx, drug }) => (
             <Card key={drug.id}>
-              <Copy bold>
-                {drug.drugName} · {drug.dosage}
-              </Copy>
+              <MedicineSummary drug={drug} />
               <Copy muted>
                 {w('Starts', 'البداية')}: {displayDate(rx.startDate, language)}
               </Copy>

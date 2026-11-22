@@ -11,5 +11,6 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
 
     List<Notification> findByUserId(UUID userId);
 
-    List<Notification> findByUserId(UUID userId, org.springframework.data.domain.Pageable window);
+    List<Notification> findByUserIdOrderByCreatedAtDescIdDesc(
+            UUID userId, org.springframework.data.domain.Pageable window);
 }

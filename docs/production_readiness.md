@@ -4,6 +4,337 @@ This document tracks the implementation toward a tested backend, React Native ap
 and distributable release. Work continues through the stages below. A successful
 build alone does not mean that a live service or app-store submission is ready.
 
+## Clinics, access-request notifications and offline care — 0.7.0, 2026-11-22 (Cairo)
+
+Clinic submissions normalize copied Arabic phone digits/direction marks, keep entered
+values on failure and show actionable field/permission/version/service errors instead
+of the generic Arabic “try again.” Tests save/edit Arabic clinics with multiple/overnight
+hours, and prove that directory search finds unlinked published doctors without granting
+medical-record access. The original generic failure alone did not establish which
+server/contract the user was running; rebuild the API and update the app together.
+
+V18 adds patient-owned doctor request notifications/direct relation references and a
+medication push preference on device registrations. Existing pending requests receive
+notices during upgrade. Acceptance/rejection resolves notices; delivery rechecks current
+consent state, request timestamp and doctor approval. The patient gets a request banner,
+bell count and direct review from notification taps. Android care and medication push
+channels are separate. Local medication alarms do not require deleting care registrations.
+Outside-app push still requires actual Expo/FCM/APNs credentials and an enabled reachable
+backend; the local preview explains when it is not configured. No actual provider push
+on a physical phone is claimed.
+
+Patient snapshots cover complete bounded treatment pages and full prescription children,
+protected and scoped to the account. A two-slot publication scheme preserves the previous
+copy after failed writes and tracks partial allocations for logout cleanup. Saved reads
+survive offline restarts and display synchronization time. Other roles/shared records
+are not cached. An ambiguous token-refresh failure preserves the offline patient identity
+and local alarms without replaying a potentially consumed refresh token. Reopening the
+same account also restores the persisted Android recurrence/snoozes before any network
+refresh, while actual OS permissions determine readiness. Force-stop still suppresses
+alarms until the app is opened again.
+
+Final backend source passed **175 tests** against a disposable PostgreSQL 14 cluster.
+**87 mobile tests**, TypeScript and **743 native recurrence assertions** passed.
+Browser review passed **54 snapshots**, including offline reloads and focused access
+request review/acceptance. Android/iOS JS exports and the **2,303-entry** runtime check
+passed on the final application source. The actual native source map contains **1,156**
+entries and passed the same runtime exclusions.
+
+The final universal local APK is **0.7.0 / Android 7**, **59,165,700 bytes**, built
+22 November 2026, ARM64/x86_64, with embedded `http://127.0.0.1:8080`. SHA-256:
+
+```text
+21ff76d1c8fffbcc25e29dd44eefdf65d362d61008986ec4a9013aaf6de73deb
+```
+
+It retains the previous preview certificate. Package/transport/permission/backup/debugging
+checks, packaged fonts and 16 KB ZIP checks passed. **44 native libraries** also passed
+ELF LOAD/RELRO alignment checks; the adjacent artifact report is bound to this APK hash.
+The build records base revision `096c3e1e0229141b3b05919c0fb6c1e5c6ccad08`, source hash
+`bc4cbe93c394b1dbd1d8c25746e5badd2c889e6c9e7a737efcccb4c943c9691b` and application
+hash `e8949a271490831b117cd583b5b6327988fc7fd0c75d6bdda676eb7e9893d845`.
+The native source map and R8 mapping were retained in `.local-build/care-fixes-release-native-debug/`.
+The final artifact's source fingerprints were checked against the working tree.
+
+A dedicated Android 15/API 35 AVD passed **85 native alarm assertions** against
+the exact Java module sources in a disposable QA package. Checks include secure
+lock-screen privacy, actual alarm-stream playback, snooze, explicit offline intake,
+bounded ringing and same-account rearming after simulated OS cancellation. Permissions
+were pregranted only in that QA package. Evidence is retained in
+`.local-build/care-fixes-device-qa/native-alarm/`. This does not establish physical
+speaker delivery, OEM behavior or an iPhone build.
+
+The isolated existing V17 synthetic database upgraded to V18, preserved its pending
+request and backfilled a notification with the correct relation reference. Evidence is
+`.local-build/care-fixes-device-qa/migration-evidence.json`; no user database was modified.
+The final APK was installed on that API 35 x86_64 AVD and its installed bytes matched
+SHA-256 `21ff76d1c8fffbcc25e29dd44eefdf65d362d61008986ec4a9013aaf6de73deb`.
+The real API found the published doctor before consent, rejected their clinical read,
+and accepted an Arabic clinic with multiple/overnight days. The native doctor used an
+injected GPS fix to create a private Cairo clinic; the API confirmed its coordinates/governorate and `Africa/Cairo` timezone while the phone
+was set to `Asia/Amman`. No physical GPS accuracy is claimed. The native patient
+journey found that doctor, opened the specific pending request and explicitly accepted it.
+After synchronization, the QA removed ADB API forwarding, disabled Wi-Fi/data,
+force-stopped and reopened the APK. Medicines, prescription lists and a previously
+unopened full record remained readable; the persisted future OS alarm was rearmed.
+The actual preview's ten-second test started its foreground service and an audio
+player on `USAGE_ALARM` without an API or network. This test used an emulator with
+no host audio output, so it verifies playback state, not a physical speaker.
+
+Evidence is retained under `.local-build/care-fixes-device-qa/`, including the
+installed-artifact, migration, real-API, clinic-GPS, patient-online, patient-offline and
+offline-alarm JSON reports and screenshots. `release-evidence.json` binds these to
+the APK metadata and tested backend JAR hash. The AVD uses **4 KB** pages; static
+16 KB alignment is separate from running on a 16 KB device. No real patient record, physical phone,
+iPhone build or provider-delivered push was used. Outside-app request delivery still
+requires actual provider configuration and physical-device acceptance.
+
+For contracts, update commands, exact offline limits and provider configuration, see
+[the 0.7 guide](clinic_requests_and_offline_care.md).
+
+## Egyptian clinic discovery and readable records — 0.6.0, 2026-11-21 (Cairo)
+
+Medicine and prescription cards now use labeled fields for the medicine, dosage,
+patient/doctor, specialty, diagnosis and dates. Medicine schedules retain AM/PM display
+and explicit frequency/day labels. Prescription previews show up to three medicines
+before opening the complete record. Doctor search cards separately identify the
+professional, specialty, clinic, governorate, district, address and approximate distance.
+Fields stack for narrow screens and large system fonts.
+
+A shared bilingual catalogue defines 37 selectable specialties and the 27 Egyptian
+governorates. Doctor applications normalize listed codes/known names to canonical
+specialty names; directory filters also recognize known legacy Arabic/English aliases.
+The mobile package contains a generated copy of the authoritative backend JSON;
+CI and tests reject drift. `/api/reference-data/egypt-care` is authenticated and
+available to pending doctors. Typed text can filter a list but cannot become an
+unlisted specialty or governorate value. Governorates were checked against the
+[official governorate map](https://www.presidency.eg/ar/مصر/خريطة-المحافظات/).
+
+V17 adds the governorate column/index/check and corrects clinic timezones to Cairo,
+keeping local opening/closing times. Exact legacy governorate names are backfilled;
+ambiguous districts and addresses remain untouched. Unclassified branches are excluded
+only when a specific governorate is selected and require classification on edit.
+The API rejects unlisted governorates and clinic timezones other than `Africa/Cairo`.
+Changing catalogue governorate codes also requires an additive constraint migration;
+never edit an applied migration. Existing clinical records are preserved.
+
+Foreground location now has a pure request coordinator, an Expo adapter and a shared
+screen hook. It distinguishes denial, blocked permission, disabled location, timeout
+and insufficient accuracy; settings actions are available where appropriate. It
+validates coordinates/age/accuracy, uses a fresh cached fix or a bounded high-accuracy
+subscription, and cleans up on completion, cancellation, timeout and late native setup.
+Clinic placement accepts at most 150 m / 60 seconds; distance search at most 1,500 m /
+5 minutes. A successful clinic fix opens the map for pin review. No background location
+permission or tracking service is introduced.
+
+The green capsule/check logo is supplied as editable SVG and generated PNGs. Native
+launcher/adaptive icon and splash use the same identity. `expo-splash-screen` holds the
+native splash until fonts are ready, and a matching React view covers session loading
+without a forced delay. A new native build is required; Expo Go and JavaScript-only
+updates cannot replace an installed application's native launcher/splash assets.
+
+Verification on the final source: **170 backend tests** passed on fresh isolated
+PostgreSQL 14; **74 mobile tests**, TypeScript and **743 native recurrence assertions**
+passed. Browser review captured **49 snapshots** with no runtime exceptions, including
+specialty/governorate dialogs, labeled cards, existing clinical journeys, Arabic/English,
+320px and doubled text. The harness waits for modal transitions before typing and
+captures non-password field diagnostics on failure. Both Android/iOS JavaScript exports
+passed; runtime inspection checked **2,287 source entries**. Build-tool dependency
+findings remain a separate release requirement.
+
+The universal native preview is **0.6.0**, Android version code **6**, package
+`dev.smartmedication.localpreview`, **59,130,504 bytes**, ARM64/x86_64, built on
+21 November 2026. SHA-256:
+
+```text
+9323a9e1af4d67e794d598a307741d6e14b848c73d802acba5306cea69b5a5f4
+```
+
+The artifact is `mobile/artifacts/smart-medication-local-preview.apk`, with adjacent
+checksum/build metadata and the existing preview signing certificate. API origin is
+`http://127.0.0.1:8080`; JavaScript is embedded and Metro is unnecessary. Signature,
+permission/transport/backup/debugging policy, packaged fonts, 16 KB ZIP alignment and
+**44 native libraries’ ELF LOAD/RELRO alignment** passed. Resource inspection resolves
+the optimized APK paths and verifies the new launcher icon, splash mark, theme and
+`#0b6354` native background. The actual native JavaScript source map has **1,148**
+entries, without browser-review code or the two checked advisory packages. R8 mapping
+and the native source map were retained privately in `.local-build/egypt-native-debug/`.
+The owner portal serves the same new mark; its resource bytes were verified over HTTP.
+
+An isolated existing V16 database was upgraded through V17 with fictional records.
+A clinic configured for `Asia/Amman` moved to Cairo, retained its opening/closing times
+and advanced its revision. An exact Giza governorate was backfilled; an ambiguous
+Nasr City district was preserved without a guessed classification. Evidence is in
+`.local-build/egypt-device-qa/migration-evidence.json`. No user database was changed.
+
+The exact APK was installed on a dedicated Android API 35 x86_64 emulator; its
+installed bytes matched the recorded SHA-256. Against the isolated real API, the
+patient opened the governorate list, excluded unclassified legacy branches with a
+Cairo filter, declined location permission and received an explicit explanation.
+An injected native GPS fix selected the expected nearest branch (QA Nasr City).
+Disabled phone location produced the services-off message and settings action.
+The doctor used native foreground location, reviewed the map and saved the new
+clinic with the expected coordinates, Cairo governorate and unpublished status.
+The phone timezone was deliberately `Asia/Amman`; the stored clinic remained
+`Africa/Cairo`. Synthetic accounts/records only were used.
+
+Native evidence is retained privately in `.local-build/egypt-device-qa/`, including
+screenshots and the artifact/migration/location JSON reports. Initial emulator
+cold-boot Messages/SystemUI stalls were cleared before these journeys; these results
+do not establish launch performance or physical-phone GPS accuracy. This emulator
+uses 4 KB pages; 16 KB compatibility here is artifact verification, not execution on
+a 16 KB device. Physical Android GPS/permissions, native splash transitions on devices,
+iOS native builds and screen-reader acceptance remain release checks.
+
+## Approved mobile redesign and doctor discovery — 2026-11-20 (Cairo)
+
+Version 0.5.0 implements the approved `product-design/next/` direction in the real
+React Native app. Shared theme tokens, the next-dose focus, compact patient treatment
+and report summaries are connected to existing treatment/consent/reminder contracts.
+Patients gain Find a doctor; approved doctors manage independent branches from My
+space. Search supports specialty, area/name and optional foreground location. The
+list returns one doctor card and the map displays every matching published branch
+on the current result page. Profile visibility and each branch's publication are
+independent, explicit opt-ins. Pending, hidden and inactive doctors are excluded.
+
+Flyway V16 is additive; it leaves prior migrations and clinical records intact.
+`discovery` separates controllers, validated contracts, transactional practice commands,
+consistent directory reads and batched JDBC persistence. Ownership, revisions,
+serialized practice changes and a guarded upsert prevent lost edits or cross-doctor
+branch replacement. Public projections exclude credentials/contact email and never
+grant clinical access. Legacy `/doctors` routes also enforce visibility, preserve
+consented clinician identity reads and limit licence numbers to owner/admin access.
+Complete weekday hours, overnight intervals, coordinates, IANA timezones and a
+20-branch capacity are validated. Changes are audited.
+
+The mobile shell now lives in `src/application/AppShell.tsx`; `App.tsx` loads fonts
+and providers. Consent gating is a separate component. Discovery has its own typed
+models, pure validation/branch selection, optional location adapter, sandboxed map
+adapters and screens. Leaflet is pinned and bundled locally with its BSD licence;
+no CDN scripts run in the map. Messages are restricted to known branch IDs or valid
+coordinates, labels are escaped, and the map cannot navigate to arbitrary pages.
+OpenStreetMap tiles use an identifiable native User-Agent, HTTP caching and visible
+attribution. There is no background location, tile prefetch or offline map package.
+Maps are online and best effort; list, address and external directions remain usable
+if tiles fail. [OSMF usage policy](https://operations.osmfoundation.org/policies/tiles/)
+applies to this public tile service.
+
+Validation so far: **167 backend tests** passed against fresh isolated PostgreSQL 14,
+including ownership, stale writes, concurrent branch-ID claims, filtering before
+pagination, nearest branch selection, opt-in privacy, suspended/pending doctors,
+capacity, professional introduction and hours/coordinate validation. **67 mobile core
+tests**, TypeScript and **743 native recurrence assertions** passed. The complete
+browser review captured **45 screens** with no runtime exceptions, including existing
+clinical journeys and new map/clinic flows, Arabic/English, 320px and doubled text.
+The map review checks one list card versus multiple actual map markers and preserves
+the tapped branch in public details. Browser data is fictional and does not establish
+native permission, phone delivery or physical-device acceptance. A regression test
+also covers list cards using the server-ranked nearest branch even when map pin order
+differs. Both Android and iOS JavaScript bundles compile; Linux does not validate an
+Xcode build or an iPhone.
+
+See [mobile scope, migration and API contracts](mobile_first_version.md). No production
+services, user databases or external cloud resources were changed by this implementation.
+
+### Native artifact — verified 2026-11-21 (Cairo)
+
+The universal local preview is version **0.5.0**, Android version code **5**, package
+`dev.smartmedication.localpreview`, **60,360,606 bytes**, ARM64/x86_64. Its SHA-256 is:
+
+```text
+714f7e1a48eef2c5110c0c3d439bd1a937719890073ccb0584a80e7c4ee3ab9f
+```
+
+The file is `mobile/artifacts/smart-medication-local-preview.apk`; checksum and JSON
+metadata sit beside it. The embedded API origin is `http://127.0.0.1:8080`, with
+JavaScript bundled for operation without Metro. It retains the earlier local signing
+certificate. Permission/transport/backup/debugging policy, packaged fonts, 16 KB ZIP
+alignment and **44 native libraries’ ELF LOAD/RELRO alignment** passed. Both mobile
+source fingerprints were recomputed after the final commits and match the recorded
+build inputs. The APK copied back from the QA emulator has the same SHA-256.
+
+This local preview requires an updated API with V16. It is not a signed store release.
+The existing Docker stack was not redeployed; Docker Desktop was unavailable. The
+verification server used an isolated native PostgreSQL 14 cluster, its own port and
+fictional identities. The existing local PostgreSQL database was not modified.
+
+The final APK ran without Metro on the dedicated **Android API 35 x86_64** QA emulator
+(4 KB native pages), against the final JAR and schema **V16** through an ADB reverse.
+Actual API-backed journeys passed:
+
+- Patient login, real personal dose, area-filtered doctor search, native WebView map
+  with online OpenStreetMap tiles/pins, and the selected branch's hours and contact controls.
+  Doctor prescriptions remained reminder opt-in; opening discovery did not grant access.
+- Approved doctor login, private preview while hidden, and absence from patient search
+  while hidden. A native edit advanced only the intended clinic to revision 2 and
+  preserved the other branch exactly. A third branch created in the native editor
+  persisted its hours as a private draft; patients continued to see only two branches.
+- Consented caregiver login, linked patient overview and the real dose-report response.
+  The sparse fictional fixture did not establish adherence-measurement accuracy.
+- Native Arabic settings, followed by an Arabic caregiver patient-list smoke check at
+  Android system font scale **1.3**. The language/session survived activity recreation.
+
+Private screenshots, seed scope, APK/JAR hashes and assertions are retained in ignored
+`.local-build/redesign-device-qa/final-evidence.json` and its neighbouring files. These
+are emulator smoke checks, not physical-device, screen-reader, full large-text,
+performance, 16 KB-device or iPhone acceptance. No new alarm-delivery, SMTP or cloud
+acceptance is inferred from these UI checks.
+
+## Intake confirmation from the Android alarm — 2026-11-20 (Cairo)
+
+The native alarm now offers **I took my medicine** in addition to Stop and Snooze.
+A device-unlocked review identifies the medicine, dosage and scheduled time before
+explicit confirmation. Simultaneous medicines are selected individually, starting
+with none selected. Stop, Snooze, a cancelled unlock and test alarms never confirm
+intake. The alarm screen can save a confirmation without opening the React Native
+application or connecting to the API.
+
+A separate atomic native outbox retains the original event ID and intake time until
+imported into the existing secure per-account queue. Disabling alarms/signing out
+preserves unsent dose history for that account. Shared records synchronize on the
+next authenticated foreground opening, and periodically while the app is active,
+from any screen. This does not provide background network delivery while the app
+is closed. A changed schedule, authorization failure or expired offline record
+cannot silently become a successful shared record. See the
+[reminder behavior and API contract](medication_reminders.md#confirming-intake-from-the-android-alarm).
+
+The additive API endpoint resolves a schedule/local-date confirmation to the canonical
+occurrence, checks the expected instant and uses the existing locked, idempotent dose
+confirmation/audit transaction. No database migration or native-stored credentials
+are added. The private plan now includes medicine names and dosages; the lock-screen
+view remains generic. Both the updated API and a new native APK are needed.
+
+Verification: **158 Java tests** passed against a fresh disposable PostgreSQL 14
+cluster, including the new native-alarm API cases; **60 mobile tests**, TypeScript
+checks and **743 native recurrence assertions** passed. A dedicated Android 15/API 35
+AVD passed **82 native alarm assertions**, including actual alarm-stream playback,
+secure lock-screen privacy, the native unlock/intake path without React or a network
+sender, an empty selection, selecting one of two medicines, original intake timestamps,
+account isolation, outbox retention, Arabic review/cancel/stop and the full two-minute
+timeout. The harness compiles the exact Java module sources into a disposable QA APK;
+its permissions are pregranted. Early runs were blocked by a System UI ANR in the
+emulator and a test unlock shortcut; the successful run uses the actual intake unlock
+flow. Evidence: `.local-build/flow-alarm-device/alarm-qa.json`, screenshots and audio
+capture. Physical phone/OEM acceptance remains outstanding. iOS still uses the existing
+notification path and does not gain this Android intake UI.
+
+The rebuilt universal preview is `mobile/artifacts/smart-medication-local-preview.apk`
+(59,647,322 bytes), SHA-256
+`fd330bfafb6c41bbdfcbade8388261694f651ed3a736dae9072ec59ce5c941c5`. It retains the existing preview identity and signing
+certificate, contains arm64-v8a/x86_64 and targets the local forwarded API
+`http://127.0.0.1:8080`. Signature, native transport/permission/backup policy, embedded
+JS, architecture and 16 KB ZIP checks passed. All **44 native libraries** passed ELF
+LOAD/RELRO alignment checks. The final APK hash and both build-input fingerprints
+were checked against the current mobile sources. The dedicated QA AVD was stopped.
+
+This APK was built and verified; it was not installed on a physical phone in this
+checkpoint. Rebuild/restart the API as well as installing the APK, then open Dawak
+online once to refresh saved medicine details before testing offline intake. The
+existing local Docker service was not redeployed during this checkpoint (Docker
+Desktop was unavailable); the API was compiled/tested against an isolated local
+PostgreSQL cluster. No production database or user records were changed. This is
+still a local test build, not a store-signed or publicly deployed release.
+
 ## Patient-focused doctor workspace and Android medication alarms — 2026-11-08 (Cairo)
 
 Mobile 0.4.0 removes the doctor's global Prescriptions tab. Prescriptions remain in

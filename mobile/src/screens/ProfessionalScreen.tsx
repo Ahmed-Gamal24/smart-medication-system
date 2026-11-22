@@ -1,3 +1,5 @@
+import { SelectionField } from '../components/SelectionField';
+import { SPECIALTIES, referenceOption, specialtyLabel } from '../reference/catalog';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { useApp } from '../AppContext';
@@ -30,7 +32,7 @@ type Application = {
 };
 
 export function ProfessionalScreen({ navigate }: { navigate: Navigate }) {
-  const { api, session, user, reloadUser, t } = useApp(),
+  const { api, session, user, reloadUser, t, language } = useApp(),
     w = useWords();
   const { busy, run } = useAction();
   const verified = user?.emailVerified ?? session?.emailVerified;
@@ -46,7 +48,7 @@ export function ProfessionalScreen({ navigate }: { navigate: Navigate }) {
     if (!data || hydrated.current === data.id + ':' + data.revision) return;
     hydrated.current = data.id + ':' + data.revision;
     setLicense(data.licenseNumber === 'verification-required' ? '' : data.licenseNumber);
-    setSpecialty(data.specialty === 'verification-required' ? '' : data.specialty);
+    setSpecialty(referenceOption(SPECIALTIES, data.specialty)?.code ?? '');
     setHospital(data.hospitalName ?? '');
     setBio(data.bio ?? '');
   }, [application.data]);
@@ -55,7 +57,8 @@ export function ProfessionalScreen({ navigate }: { navigate: Navigate }) {
   const data = application.data;
   const send = () =>
     run(async () => {
-      if (!license.trim() || !specialty.trim()) throw new UserFacingError(t('completeFields'));
+      if (!license.trim() || !referenceOption(SPECIALTIES, specialty))
+        throw new UserFacingError(t('completeFields'));
       const epoch = api.epoch(),
         converting = session?.role !== 'doctor_pending';
       await api.request('/api/doctor-applications', 'POST', {
@@ -145,7 +148,7 @@ export function ProfessionalScreen({ navigate }: { navigate: Navigate }) {
                         'تم استلام طلبك — في انتظار المراجعة',
                       )}
               </Notice>
-              <Copy>{w('Specialty: ', 'التخصص: ') + data.specialty}</Copy>
+              <Copy>{w('Specialty: ', 'التخصص: ') + specialtyLabel(data.specialty, language)}</Copy>
               <Copy>{w('Licence number: ', 'رقم الترخيص: ') + data.licenseNumber}</Copy>
               {data.reviewReason && <Copy>{data.reviewReason}</Copy>}
               <Copy muted>
@@ -193,11 +196,12 @@ export function ProfessionalScreen({ navigate }: { navigate: Navigate }) {
                 onChangeText={setLicense}
                 maxLength={255}
               />
-              <Field
+              <SelectionField
                 label={t('specialty')}
+                options={SPECIALTIES}
                 value={specialty}
-                onChangeText={setSpecialty}
-                maxLength={255}
+                onChange={setSpecialty}
+                disabled={busy}
               />
               <Field
                 label={t('hospital')}
@@ -221,7 +225,7 @@ export function ProfessionalScreen({ navigate }: { navigate: Navigate }) {
               <Button
                 title={busy ? t('loading') : w('Send for review', 'إرسال الطلب للمراجعة')}
                 onPress={send}
-                disabled={busy || !license.trim() || !specialty.trim()}
+                disabled={busy || !license.trim() || !referenceOption(SPECIALTIES, specialty)}
               />
               {editing && (
                 <Button

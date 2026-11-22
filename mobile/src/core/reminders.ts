@@ -8,6 +8,8 @@ export type ReminderRule = {
   startDate: string;
   endDate: string | null;
   notBefore: string;
+  drugName?: string;
+  dosage?: string;
 };
 export type ReminderPlan = {
   patientId: string;

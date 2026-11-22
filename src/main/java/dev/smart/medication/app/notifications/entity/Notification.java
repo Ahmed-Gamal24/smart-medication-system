@@ -1,23 +1,21 @@
 package dev.smart.medication.app.notifications.entity;
 
-import java.time.OffsetDateTime;
-import java.util.UUID;
-
-import org.hibernate.annotations.UuidGenerator;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.UuidGenerator;
+
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
 @Entity
 @Table(name = "notifications")
 public class Notification {
 
-    @Id
-    @UuidGenerator
-    private UUID id;
+    @Id @UuidGenerator private UUID id;
 
     @Column(name = "user_id", nullable = false)
     private UUID userId;
@@ -64,6 +62,20 @@ public class Notification {
 
     @Column(name = "read_at")
     private OffsetDateTime readAt;
+
+    @Column(name = "doctor_relation_id")
+    private UUID doctorRelationId;
+
+    @Column(name = "relation_requested_at", insertable = false, updatable = false)
+    private OffsetDateTime relationRequestedAt;
+
+    public UUID getDoctorRelationId() {
+        return doctorRelationId;
+    }
+
+    public void setDoctorRelationId(UUID value) {
+        doctorRelationId = value;
+    }
 
     public UUID getId() {
         return id;

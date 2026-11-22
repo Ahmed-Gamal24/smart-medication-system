@@ -201,12 +201,14 @@ test('without a remote provider, oversized iOS courses clear stale local alarms 
   assert.equal(s.values.has('reminders-patient'), false);
   assert.ok(s.calls.includes('clear'));
 });
-test('moving from remote to local unregisters this session before arming to avoid duplicate channels', async () => {
+test('moving from remote to local disables medication push while retaining care request delivery', async () => {
   const s = setup();
   await s.api.authenticate('/auth/login', {});
   s.values.set('push-patient', 'true');
   await s.sync.sync('title', 'body', true);
-  assert.ok(s.calls.indexOf('DELETE /api/push-devices') < s.calls.indexOf('configure:patient'));
+  assert.ok(
+    s.calls.indexOf('PUT /api/push-devices/preferences') < s.calls.indexOf('configure:patient'),
+  );
   assert.equal(s.values.has('push-patient'), false);
   await s.sync.disable();
   assert.equal(s.values.has('reminders-patient'), false);

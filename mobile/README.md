@@ -1,5 +1,6 @@
-<!-- Current increment: mobile 0.4.0. See ../docs/doctor_workspace_and_alarms.md for doctor search, specialty cards, simplified reports and Android alarm behavior. -->
-# دواك — Dawak mobile · 0.4.0
+<!-- Current increment: mobile 0.7.0. Approved reference: product-design/next. -->
+
+# دواك — Dawak mobile · 0.5.0
 
 The launcher, app header, loading view and account communication use the Dawak
 identity. The bundled icon is [dawak-icon.png](assets/dawak-icon.png); generation
@@ -10,7 +11,7 @@ in the prescription review and medicine details. API schedules and reminder plan
 retain their existing 24-hour values in the patient's treatment timezone.
 
 React Native / Expo SDK 58 with TypeScript. The actual app now implements the
-`product-design/` visual direction with three main destinations per approved care role, Arabic/English,
+`product-design/next/` visual direction, with role-specific navigation, Arabic/English,
 bundled fonts, large controls and patient-scoped clinical tasks. The old `design/` export
 has been removed. See [first-version scope, APIs and installation](../docs/mobile_first_version.md).
 
@@ -20,6 +21,40 @@ Doctors can read a selected patient's organized record and create a complete pre
 in three steps, editing each medicine and its times together. Caregivers can request
 access and read accepted patient records/reports. Account, inbox, optional hardware and
 native reminder/security handling remain connected to the Java API.
+
+## Doctor discovery and multiple clinics (0.5.0)
+
+Patients have **Today / My medicines / Find a doctor / My space**. Search by area,
+reviewed specialty or doctor name. Location is optional and requested only after a
+button tap; denied/unavailable location leaves manual search available. Results show
+one card per doctor; the interactive map shows every matching published branch on
+that results page. Distance is a straight-line estimate, not travel time.
+
+Approved doctors use **My space → My clinics and public profile** to edit their
+professional introduction, preview their profile privately, manage up to 20 independent clinics and opt into search.
+Each branch has a phone, address, coordinates, timezone and weekday opening/closing
+times. New clinics start unpublished. Overnight hours explicitly finish the next day.
+Global profile visibility and per-clinic publication must both be enabled. Pending,
+inactive and hidden doctors never appear. Viewing a directory entry does not share
+patient records or book an appointment.
+
+Maps use locally bundled Leaflet 1.9.4 (BSD licence in
+`src/features/discovery/map/Leaflet.LICENSE`) and HTTPS OpenStreetMap raster tiles.
+Native WebView identifies itself as Dawak, uses its HTTP cache, and never requests
+prefetch/offline tile packs. Only visible map tiles are requested. Attribution is
+visible. [OSMF tile policy](https://operations.osmfoundation.org/policies/tiles/) applies;
+the public tile service is best effort. Map failure keeps the clinic list, address,
+phone and external directions available. Coordinates used for nearby sorting are
+sent to the API for that search, not written to the patient's profile.
+
+Architecture: `App.tsx` only loads fonts/providers; `src/application/AppShell.tsx`
+owns navigation; `components/PatientAccess.tsx` guards consent; `design/theme.ts`
+owns shared tokens. `features/discovery/` contains typed models, pure validation,
+optional location, map adapters and its own screens. Existing treatment, secure
+session, pending-write and alarm modules remain the business-logic boundaries.
+The web map adapter exists for isolated layout QA; the product remains a native app.
+Regenerate the bundled renderer after an intentional Leaflet update with
+`node scripts/maps/vendor-leaflet.mjs` and rerun map-escaping/bridge tests.
 
 ## Patient QR, prescription reminders and PDF sharing
 
@@ -41,7 +76,7 @@ native reminder/security handling remain connected to the Java API.
   for the receiving app; exports older than 24 hours are cleaned on the next share, and
   the OS can clear its cache. A recipient's shared copy is outside the app's control.
 - Install the new APK/development build: QR rendering and PDF printing/sharing add native
-  dependencies. Deploy the Java backend with Flyway **V15** at the same time. Existing
+  dependencies. Deploy the Java backend with Flyway **V16** at the same time. Existing
   doctor prescriptions become unselected; completed history and personal plans remain.
   Open the updated app online to replace an older device reminder snapshot. A phone
   that stays offline cannot receive a server-side opt-out until it reconnects.
@@ -211,3 +246,71 @@ workflow generates verified APK/checksum/metadata artifacts without store creden
 Run `./ops/smoke_mobile_api.sh` from the repository root (Node 24, Java 21, Docker) to
 repeat the actual mobile client clinical journey against its own disposable API/database.
 It does not use your local PostgreSQL database or contact real email/push providers.
+
+## Egyptian selections, record cards and startup (0.6.0)
+
+Professional onboarding and doctor discovery use the same selectable specialty codes.
+Clinic editing and directory search use the 27 Egyptian governorates. A district and
+full street address remain separate fields. New clinic writes require `governorate`;
+the server fixes the timezone to `Africa/Cairo`, including Egyptian DST. V17 preserves
+legacy address text and backfills only exact governorate names; unclassified older
+branches need a governorate selected on their next save.
+
+The source catalogue is `../src/main/resources/reference-data/egypt-care.json`.
+After an intentional catalogue edit run `node scripts/reference/sync-catalog.mjs`.
+CI and tests check that the packaged offline JSON matches it. Existing known Arabic
+and English specialty aliases resolve to the same code; new applications are stored
+with canonical specialty names. Labels follow the selected app language.
+
+Foreground location uses a bounded, cancellable subscription. Fresh cached fixes are
+accepted only within 60 seconds / 150 metres for clinic placement or 5 minutes /
+1,500 metres for nearby search. Invalid/stale/low-accuracy fixes are rejected, late
+subscriptions are removed, and denial, disabled services and timeout have distinct
+messages. App/system settings can be opened when appropriate. The clinic map opens
+after a successful fix so the doctor can check the pin. No background location is used.
+An emulator must have a test location set; its default location is not the laptop's GPS.
+
+`RecordDetails.tsx` provides explicit medicine/dosage/time/source fields and switches
+to stacked fields for narrow screens or large system text. Prescription previews show
+up to three labeled medicines and link to the complete record. Doctor result cards
+separate specialty, clinic, governorate, district, address and approximate distance.
+
+The editable brand original is `assets/brand/dawak-mark.svg`. Run
+`python3 scripts/brand/render.py` with ImageMagick installed to regenerate committed
+PNG assets; it is not required for normal builds. Native splash configuration uses
+`expo-splash-screen` and the same green capsule/check mark. The splash is held until
+fonts load, then session initialization uses the same identity without an artificial
+delay. Icon/splash changes require a new native APK; Metro or Expo Go cannot replace
+the icon and native launch resources of an installed older APK.
+
+## Offline patient care and doctor requests (0.7.0)
+
+The patient app automatically synchronizes all bounded treatment pages, including
+complete prescription details, into account-scoped protected storage. A two-slot
+manifest keeps the previous complete snapshot readable during failed writes. Reads
+are restricted to the signed-in patient's own medicines, prescriptions, profile and
+cached same-day occurrences. Saved data is labeled with its last synchronization time;
+new prescriptions and changes on other devices require reconnection. Settings offers
+an explicit saved-copy refresh. Signing out removes the saved copy and local alarms.
+
+An ambiguous refresh-token network failure keeps the patient offline identity and
+local alarms. It never replays the potentially consumed refresh token; a separate
+sign-in is required to resume network synchronization. Explicit credential rejection
+still ends the session. Previously configured Android local alarms remain scheduled
+without internet; initial synchronization and notification/exact-alarm access are
+required. iOS finite courses that exceed local notification capacity still require
+remote delivery, so they cannot be promised offline alarm coverage.
+
+Doctor access requests create patient-owned notifications. Pending requests are
+visible from a banner/bell, and tapping a phone notification opens the exact request
+for explicit acceptance or rejection. Both cold and warm taps resolve the notification
+through the API; a payload alone cannot grant access. Care request push is independent
+of remote medication delivery and uses its own Android channel. Enable it from Alerts.
+
+Outside-app delivery requires an EAS project ID in the build, `GOOGLE_SERVICES_JSON`
+pointing to the Android Firebase client file for that application ID, valid platform push
+credentials and a reachable backend with `PUSH_ENABLED=true` and jobs enabled. The
+local preview has no invented provider credentials: when unavailable the UI explains
+that limitation and keeps requests visible inside the app. Update backend through
+Flyway V18 together with the 0.7 app; do not reset the database. See
+[clinic, request and offline-care verification](../docs/clinic_requests_and_offline_care.md).

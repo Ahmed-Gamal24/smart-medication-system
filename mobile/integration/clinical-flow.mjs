@@ -101,7 +101,7 @@ const d = await doctor.authenticate('/auth/register', {
 await doctor.publicRequest('/auth/verify-email', { token: actionToken(d.userId, 'verify_email') });
 const application = await doctor.request('/api/doctor-applications', 'POST', {
   licenseNumber: 'HTTP-' + suffix,
-  specialty: 'Development only',
+  specialty: 'Internal medicine',
 });
 await doctor.clear();
 await operator.authenticate('/auth/login', {

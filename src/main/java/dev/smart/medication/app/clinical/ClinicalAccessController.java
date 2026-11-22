@@ -54,6 +54,16 @@ public class ClinicalAccessController {
         return relations.own(q, status);
     }
 
+    @GetMapping("/doctor-patient-relations/pending")
+    public DoctorPatientRelations.PendingRequests pendingRequests() {
+        return relations.pendingRequests();
+    }
+
+    @GetMapping("/doctor-patient-relations/{id}")
+    public DoctorPatientRelations.Relation relation(@PathVariable UUID id) {
+        return relations.one(id);
+    }
+
     @PutMapping("/doctor-patient-relations/{id}")
     public DoctorPatientRelations.Relation respond(
             @PathVariable UUID id, @Valid @RequestBody DoctorPatientRelations.Respond request) {

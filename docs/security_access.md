@@ -66,3 +66,17 @@ TEST_DATABASE_URL at a development or production database. The full test command
 and migration adoption process are in [README](../README.md). The CI workflows check
 Java 21/PostgreSQL 14 and 18 and the Expo TypeScript/tests/Android export; they do not
 deploy or publish the application.
+
+## Doctor directory and legacy profiles (0.5.0)
+
+Directory discovery is authenticated and returns only active approved doctors who
+explicitly enabled visibility and have a published clinic. Public projections omit
+licence numbers, email and patient relationships. Profile visibility and each
+branch's publication are independent choices. Clinical consent remains separate.
+
+The legacy `/doctors` listing and profile reads also enforce visibility. Own profiles,
+administrative reads and an accepted patient's linked clinician identity remain
+accessible. Removing that relationship removes this exception. Licence numbers are
+returned only to the profile owner or an administrator, including on legacy routes.
+The mobile treatment record continues to show its existing prescriber attribution
+without requiring a public-directory lookup.

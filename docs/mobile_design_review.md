@@ -3,9 +3,9 @@
 The initial Claude export in `design/` was reviewed and later replaced at the owner's
 request. That old directory has now been deleted; its earlier review is superseded.
 
-The current visual reference is [product-design/HANDOFF.md](../product-design/HANDOFF.md).
+The current visual reference is [product-design/next/](../product-design/next/).
 The actual React Native implementation is in `mobile/`. See
-[version 0.2.0 scope and validation](mobile_first_version.md) for working journeys,
+[version 0.5.0 scope and validation](mobile_first_version.md) for working journeys,
 API changes, test evidence and remaining physical-device/release work.
 
 Browser screenshots demonstrate layout and scripted interactions with fictional data.

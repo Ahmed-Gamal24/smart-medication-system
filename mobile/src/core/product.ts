@@ -1,5 +1,6 @@
 import type { DoseCounts, Occurrence, QueuedConfirmation, Treatment } from './types.ts';
 import { addDays } from './dates.ts';
+import { matchesConfirmation } from './alarmConfirmations.ts';
 export function medicationEnd(
   rx: Treatment,
   drug: Treatment['medications'][number],
@@ -28,7 +29,7 @@ export function doseEligibility(dose: Occurrence, queued: QueuedConfirmation[], 
     Number.isFinite(instant) &&
     instant <= now &&
     instant >= now - 7 * 86400000 &&
-    !queued.some((item) => item.occurrenceId === dose.id)
+    !queued.some((item) => matchesConfirmation(item, dose))
   );
 }
 export function countsSummary(counts: DoseCounts) {
@@ -48,12 +49,12 @@ export function groupDoses(doses: Occurrence[], queued: QueuedConfirmation[], no
       (dose) =>
         ['pending', 'missed'].includes(dose.status) &&
         !doseEligibility(dose, queued, now) &&
-        !queued.some((item) => item.occurrenceId === dose.id),
+        !queued.some((item) => matchesConfirmation(item, dose)),
     ),
     recorded: sorted.filter(
       (dose) =>
         !['pending', 'missed'].includes(dose.status) ||
-        queued.some((item) => item.occurrenceId === dose.id),
+        queued.some((item) => matchesConfirmation(item, dose)),
     ),
   };
 }

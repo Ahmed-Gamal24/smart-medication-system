@@ -1,5 +1,6 @@
+import { OfflineNotice } from '../components/OfflineNotice';
 import React, { useEffect, useState } from 'react';
-import { Alert, AppState, View } from 'react-native';
+import { Alert, AppState, Pressable, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useApp } from '../AppContext';
 import {
@@ -16,15 +17,27 @@ import {
   useAction,
   useWords,
 } from '../components/ui';
+import { Icon } from '../design/icons';
 import { useResource } from '../components/useResource';
 import { ApiError } from '../core/client';
 import { displayDate, localDate } from '../core/dates';
 import { groupDoses } from '../core/product';
-import { cancelDoseReminder } from '../platform/reminders';
+import { matchesConfirmation } from '../core/alarmConfirmations';
 import type { Navigate } from '../core/navigation';
 import type { Occurrence, PatientProfile, QueuedConfirmation } from '../core/types';
 export function TodayScreen({ navigate }: { navigate: Navigate }) {
-  const { api, queue, session, user, t, language, report, refreshReminders } = useApp(),
+  const {
+      api,
+      queue,
+      session,
+      user,
+      t,
+      language,
+      report,
+      refreshReminders,
+      syncConfirmations,
+      confirmationRevision,
+    } = useApp(),
     w = useWords(),
     { busy, run } = useAction();
   const [queued, setQueued] = useState<QueuedConfirmation[]>([]),
@@ -42,19 +55,7 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
   const syncQueue = async () => {
     const owner = target,
       epoch = api.epoch();
-    await queue.flush(
-      owner,
-      async (item) => {
-        const result = await api.request<Occurrence>(
-          '/api/dose-occurrences/' + item.occurrenceId + '/confirm',
-          'POST',
-          item.body,
-        );
-        if (api.epoch() === epoch) await cancelDoseReminder(result).catch(() => {});
-        return result;
-      },
-      () => api.current()?.userId === owner && api.epoch() === epoch,
-    );
+    await syncConfirmations();
     if (api.current()?.userId === owner && api.epoch() === epoch) {
       setQueued(await queue.list(owner));
       doses.reload();
@@ -66,27 +67,26 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
     queue
       .list(target)
       .then((items) => {
-        if (active) setQueued(items);
+        if (active) {
+          setQueued(items);
+          doses.reload();
+        }
       })
       .catch(report);
+    return () => {
+      active = false;
+    };
+  }, [target, confirmationRevision]);
+  useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        tick((n) => n + 1);
-        syncQueue().catch(report);
-      }
+      if (state === 'active') tick((n) => n + 1);
     });
     const timer = setInterval(() => tick((n) => n + 1), 60000);
     return () => {
-      active = false;
       subscription.remove();
       clearInterval(timer);
     };
   }, [target]);
-  useEffect(() => {
-    if (!queued.some((item) => !item.failureStatus)) return;
-    const timer = setTimeout(() => syncQueue().catch(report), 30000);
-    return () => clearTimeout(timer);
-  }, [queued]);
   const record = (dose: Occurrence, status: 'taken' | 'skipped') =>
     run(async () => {
       const epoch = api.epoch();
@@ -125,18 +125,96 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
       timeZone: dose.timezone,
     });
   const doseCard = (dose: Occurrence, action = false, primary = false) => {
-    const pending = queued.find((item) => item.occurrenceId === dose.id);
+    const pending = queued.find((item) => matchesConfirmation(item, dose));
     return (
       <Card
         key={dose.id}
-        style={primary ? { borderTopWidth: 4, borderTopColor: palette.accent } : undefined}
+        style={
+          primary
+            ? {
+                backgroundColor: palette.accentDark,
+                borderColor: palette.accentDark,
+                padding: 22,
+                gap: 16,
+              }
+            : undefined
+        }
       >
-        <Copy bold style={{ color: palette.accent, fontSize: 25 }}>
-          {time(dose)}
+        <View
+          style={{
+            flexDirection: language === 'ar' ? 'row-reverse' : 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+          }}
+        >
+          <Copy
+            bold
+            style={{ color: primary ? palette.white : palette.accent, fontSize: primary ? 38 : 25 }}
+          >
+            {time(dose)}
+          </Copy>
+          {action && (
+            <Pressable
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={w('Dose options', 'خيارات الجرعة')}
+              style={{
+                minWidth: 48,
+                minHeight: 48,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              onPress={() =>
+                Alert.alert(
+                  dose.drugName,
+                  w('Choose an action for this dose.', 'اختار الإجراء الخاص بالجرعة دي.'),
+                  [
+                    { text: t('cancel'), style: 'cancel' },
+                    {
+                      text: w('Medicine instructions', 'تعليمات الدواء'),
+                      onPress: () =>
+                        navigate('medicine', {
+                          prescriptionId: dose.prescriptionId,
+                          medicationId: dose.medicationId,
+                        }),
+                    },
+                    {
+                      text: t('doseSkipped'),
+                      onPress: () =>
+                        Alert.alert(
+                          t('doseSkipped'),
+                          w(
+                            'This records that you did not take this dose.',
+                            'ده هيسجّل إنك لم تتناول الجرعة دي.',
+                          ),
+                          [
+                            { text: t('cancel'), style: 'cancel' },
+                            { text: t('record'), onPress: () => record(dose, 'skipped') },
+                          ],
+                        ),
+                    },
+                  ],
+                )
+              }
+            >
+              <Icon name="more" color={primary ? palette.white : palette.accent} />
+            </Pressable>
+          )}
+        </View>
+        <Copy muted style={primary ? { color: palette.white } : undefined}>
+          {w('Medicine name', 'اسم الدواء')}
         </Copy>
-        <Copy heading>{dose.drugName}</Copy>
-        <Copy bold>{dose.dosage}</Copy>
-        {dose.instructions && <Copy>{dose.instructions}</Copy>}
+        <Copy heading style={primary ? { color: palette.white } : { fontSize: 22 }}>
+          {dose.drugName}
+        </Copy>
+        <Copy bold style={primary ? { color: palette.white } : undefined}>
+          {w('Dosage: ', 'الجرعة: ')}
+          {dose.dosage}
+        </Copy>
+        {dose.instructions && (
+          <Copy style={primary ? { color: palette.white } : undefined}>{dose.instructions}</Copy>
+        )}
         <StatusBadge
           status={dose.status}
           label={
@@ -151,51 +229,40 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
           <>
             <Button
               icon="check"
+              light={primary}
               title={t('doseTaken')}
               onPress={() => record(dose, 'taken')}
               disabled={busy}
             />
+          </>
+        )}
+        {!action && (
+          <>
             <Button
-              quiet
-              title={t('doseSkipped')}
-              disabled={busy}
+              secondary={primary}
+              quiet={!primary}
+              title={w('Medicine instructions', 'تعليمات الدواء')}
               onPress={() =>
-                Alert.alert(
-                  t('doseSkipped'),
-                  w(
-                    'This records that you did not take this dose.',
-                    'ده هيسجّل إنك لم تتناول الجرعة دي.',
-                  ) +
-                    '\n' +
-                    dose.drugName,
-                  [
-                    { text: t('cancel'), style: 'cancel' },
-                    { text: t('record'), onPress: () => record(dose, 'skipped') },
-                  ],
-                )
+                navigate('medicine', {
+                  prescriptionId: dose.prescriptionId,
+                  medicationId: dose.medicationId,
+                })
               }
             />
           </>
         )}
-        <Button
-          quiet
-          title={w('Medicine instructions', 'تعليمات الدواء')}
-          onPress={() =>
-            navigate('medicine', {
-              prescriptionId: dose.prescriptionId,
-              medicationId: dose.medicationId,
-            })
-          }
-        />
       </Card>
     );
   };
   return (
     <Page>
+      {(doses.offline || profiles.offline) && (
+        <OfflineNotice savedAt={doses.savedAt || profiles.savedAt} />
+      )}
       <Copy muted>
         {w('Hello', 'أهلًا')} {user?.fullName?.split(' ')[0] || ''}
       </Copy>
-      <Copy heading>{w('Today’s medicines', 'أدوية النهارده')}</Copy>
+      <Copy heading>{w('A little care, every day.', 'يومك، خطوة بخطوة.')}</Copy>
       <Copy muted>
         {displayDate(today, language)} · {timezone}
       </Copy>
@@ -245,7 +312,10 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
       {!!doses.error && (
         <Empty
           title={t('connection')}
-          body={w('Reconnect to load your current doses.', 'اتصل بالإنترنت لعرض الجرعات الحالية.')}
+          body={w(
+            'Saved local alarms keep working. You can read saved medicines and prescriptions in My medicines; reconnect to refresh today’s shared dose history.',
+            'المنبهات المحلية المحفوظة مستمرة. تقدر تشوف أدويتك وروشتاتك في «أدويتي»، واتصل بالإنترنت لتحديث سجل جرعات النهارده.',
+          )}
           action={t('tryAgain')}
           onPress={doses.reload}
         />

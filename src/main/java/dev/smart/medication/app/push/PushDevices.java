@@ -25,12 +25,15 @@ public class PushDevices {
                     @Size(max = 512)
                     @Pattern(regexp = "(?:Expo|Exponent)PushToken\\[[A-Za-z0-9_-]{16,256}\\]")
                     String token,
-            @NotBlank @Pattern(regexp = "android|ios") String platform) {
+            @NotBlank @Pattern(regexp = "android|ios") String platform,
+            Boolean medicationEnabled) {
         @Override
         public String toString() {
             return "PushRegistration[REDACTED]";
         }
     }
+
+    public record Preferences(boolean medicationEnabled) {}
 
     public record Device(UUID id, String platform, OffsetDateTime lastUsedAt, boolean active) {}
 
@@ -70,7 +73,7 @@ public class PushDevices {
                 Boolean.TRUE.equals(
                         jdbc.queryForObject(
                                 "select exists(select 1 from push_registrations where token_hash=?"
-                                    + " and user_id=?)",
+                                        + " and user_id=?)",
                                 Boolean.class,
                                 hash,
                                 current.id()));
@@ -99,18 +102,19 @@ public class PushDevices {
                         hash);
         jdbc.update(
                 """
-                update push_registrations set bound_at=case when user_id<>? then now() else bound_at end,
-                  user_id=?,session_id=?,token_ciphertext=?,platform=?,is_active=true,last_used_at=now() where id=?
-                """,
+update push_registrations set bound_at=case when user_id<>? then now() else bound_at end,
+  user_id=?,session_id=?,token_ciphertext=?,platform=?,medication_enabled=?,is_active=true,last_used_at=now() where id=?
+""",
                 current.id(),
                 current.id(),
                 current.get().sessionId(),
                 cipher.encrypt(request.token(), id),
                 request.platform(),
+                !Boolean.FALSE.equals(request.medicationEnabled()),
                 id);
         jdbc.update(
                 "delete from push_jobs where registration_id=? and notification_id in(select id"
-                    + " from notifications where user_id<>?)",
+                        + " from notifications where user_id<>?)",
                 id,
                 current.id());
         return own().stream().filter(device -> device.id().equals(id)).findFirst().orElseThrow();
@@ -119,13 +123,22 @@ public class PushDevices {
     public List<Device> own() {
         return jdbc.query(
                 "select id,platform,last_used_at,is_active from push_registrations where user_id=?"
-                    + " order by last_used_at desc limit 10",
+                        + " order by last_used_at desc limit 10",
                 (row, n) ->
                         new Device(
                                 row.getObject(1, UUID.class),
                                 row.getString(2),
                                 row.getObject(3, OffsetDateTime.class),
                                 row.getBoolean(4)),
+                current.id());
+    }
+
+    public void preferences(Preferences value) {
+        jdbc.update(
+                "update push_registrations set medication_enabled=? where session_id=? and"
+                        + " user_id=?",
+                value.medicationEnabled(),
+                current.get().sessionId(),
                 current.id());
     }
 

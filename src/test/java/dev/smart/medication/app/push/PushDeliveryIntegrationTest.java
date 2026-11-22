@@ -45,7 +45,7 @@ class PushDeliveryIntegrationTest {
         }
 
         @Override
-        public Result send(String token, String notification, String language) {
+        public Result send(String token, String notification, String language, String type) {
             sends++;
             return next;
         }
@@ -98,6 +98,50 @@ class PushDeliveryIntegrationTest {
                                 Integer.class,
                                 id))
                 .isEqualTo(1);
+    }
+
+    @Test
+    void localMedicationModeKeepsCareUpdatesAndStopsRemoteDoseReminders() throws Exception {
+        bind(user);
+        call("PUT", "/api/push-devices/preferences", Map.of("medicationEnabled", false), user, 204);
+        UUID reminder = notification(id(user), "reminder");
+        UUID care = notification(id(user), "system");
+        delivery.flush();
+        assertThat(provider.sends).isEqualTo(1);
+        assertThat(state(care)).isEqualTo("awaiting_receipt");
+        assertThat(
+                        jdbc.queryForObject(
+                                "select count(*) from push_jobs where notification_id=?",
+                                Integer.class,
+                                reminder))
+                .isZero();
+        assertThat(call("GET", "/api/push-devices", null, user, 200).size()).isEqualTo(1);
+    }
+
+    @Test
+    void resolvedDoctorRequestIsRecheckedBeforeTransmission() throws Exception {
+        bind(user);
+        UUID doctor = id(other), relation = UUID.randomUUID(), notification = UUID.randomUUID();
+        jdbc.update("update users set role='doctor' where id=?", doctor);
+        jdbc.update(
+                "insert into doctor_patient_relations(id,doctor_user_id,patient_user_id)"
+                        + " values(?,?,?)",
+                relation,
+                doctor,
+                id(user));
+        jdbc.update(
+                "insert into"
+                    + " notifications(id,user_id,type,title,message,doctor_relation_id,relation_requested_at,created_at)"
+                    + " select"
+                    + " ?,patient_user_id,'doctor_request','Request','Request',id,requested_at,now()"
+                    + " from doctor_patient_relations where id=?",
+                notification,
+                relation);
+        outbox.enqueue();
+        jdbc.update("update doctor_patient_relations set status='rejected' where id=?", relation);
+        delivery.flush();
+        assertThat(provider.sends).isZero();
+        assertThat(state(notification)).isEqualTo("cancelled");
     }
 
     @Test
@@ -170,14 +214,15 @@ class PushDeliveryIntegrationTest {
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
-    void caregiverConsentAndPrescriptionChoiceAreRecheckedAfterAnAlertWasQueued(boolean disablePrescription) throws Exception {
+    void caregiverConsentAndPrescriptionChoiceAreRecheckedAfterAnAlertWasQueued(
+            boolean disablePrescription) throws Exception {
         JsonNode caregiver = register("caregiver");
         bind(caregiver);
         UUID doctor = UUID.randomUUID();
         users.add(doctor);
         jdbc.update(
                 "insert into users(id,full_name,email,password_hash,role) values(?,'Push test"
-                    + " doctor',?,'test','doctor')",
+                        + " doctor',?,'test','doctor')",
                 doctor,
                 doctor + "@example.com");
         UUID prescription = UUID.randomUUID(),
@@ -186,13 +231,13 @@ class PushDeliveryIntegrationTest {
                 occurrence = UUID.randomUUID();
         jdbc.update(
                 "insert into prescriptions(id,doctor_id,patient_id,start_date,reminders_enabled)"
-                    + " values(?,?,?,current_date,true)",
+                        + " values(?,?,?,current_date,true)",
                 prescription,
                 doctor,
                 id(user));
         jdbc.update(
                 "insert into medications(id,prescription_id,drug_name,dosage,created_at,updated_at)"
-                    + " values(?,?,'Private medication','5 mg',now(),now())",
+                        + " values(?,?,'Private medication','5 mg',now(),now())",
                 medication,
                 prescription);
         jdbc.update(
@@ -220,17 +265,19 @@ class PushDeliveryIntegrationTest {
         UUID notification = notification(id(caregiver), "caregiver_alert");
         jdbc.update(
                 "insert into dose_notification_events(occurrence_id,user_id,kind,notification_id)"
-                    + " values(?,?,'caregiver_alert',?)",
+                        + " values(?,?,'caregiver_alert',?)",
                 occurrence,
                 id(caregiver),
                 notification);
         outbox.enqueue();
         if (disablePrescription) {
             // Simulate a queued/in-flight alert observing a later prescription opt-out.
-            jdbc.update("update prescriptions set reminders_enabled=false where id=?", prescription);
-        } else jdbc.update(
-                "update caregiver_relations set status='revoked' where caregiver_user_id=?",
-                id(caregiver));
+            jdbc.update(
+                    "update prescriptions set reminders_enabled=false where id=?", prescription);
+        } else
+            jdbc.update(
+                    "update caregiver_relations set status='revoked' where caregiver_user_id=?",
+                    id(caregiver));
         delivery.flush();
         assertThat(provider.sends).isZero();
         assertThat(state(notification)).isEqualTo("cancelled");
@@ -272,6 +319,20 @@ class PushDeliveryIntegrationTest {
                         json, base + "/send", base + "/receipts", "test-provider-secret");
         try {
             assertThat(adapter.send(token, UUID.randomUUID().toString()).ok()).isTrue();
+            assertThat(
+                            adapter.send(
+                                            token,
+                                            UUID.randomUUID().toString(),
+                                            "ar",
+                                            "doctor_request")
+                                    .ok())
+                    .isTrue();
+            assertThat(json.readTree(received.getLast()).get("title").asText())
+                    .isEqualTo("طلب مشاركة من طبيب");
+            assertThat(json.readTree(received.getLast()).get("data").has("notificationId"))
+                    .isTrue();
+            assertThat(json.readTree(received.getLast()).get("channelId").asText())
+                    .isEqualTo("care-requests");
             assertThat(adapter.receipt("ticket").error()).isEqualTo("DeviceNotRegistered");
             assertThat(received.getFirst())
                     .doesNotContain("Private medication")
@@ -291,7 +352,7 @@ class PushDeliveryIntegrationTest {
         assertThat(
                         jdbc.queryForObject(
                                 "select count(*) from push_jobs j join notifications n on"
-                                    + " n.id=j.notification_id where n.user_id=?",
+                                        + " n.id=j.notification_id where n.user_id=?",
                                 Integer.class,
                                 id(user)))
                 .isEqualTo(200);
@@ -299,7 +360,7 @@ class PushDeliveryIntegrationTest {
         assertThat(
                         jdbc.queryForObject(
                                 "select count(*) from push_jobs j join notifications n on"
-                                    + " n.id=j.notification_id where n.user_id=?",
+                                        + " n.id=j.notification_id where n.user_id=?",
                                 Integer.class,
                                 id(user)))
                 .isEqualTo(205);
@@ -309,8 +370,8 @@ class PushDeliveryIntegrationTest {
         UUID id = UUID.randomUUID();
         jdbc.update(
                 "insert into notifications(id,user_id,type,title,message,created_at)"
-                    + " values(?,?,?,'Private medication details','Private medication"
-                    + " details',now())",
+                        + " values(?,?,?,'Private medication details','Private medication"
+                        + " details',now())",
                 id,
                 user,
                 kind);

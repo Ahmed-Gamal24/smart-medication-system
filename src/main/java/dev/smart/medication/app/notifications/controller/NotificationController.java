@@ -67,6 +67,7 @@ public class NotificationController {
         response.setUserId(notification.getUserId());
         response.setDoseRecordId(notification.getDoseRecordId());
         response.setType(notification.getType());
+        response.setDoctorRelationId(notification.getDoctorRelationId());
         response.setTitle(notification.getTitle());
         response.setBody(notification.getBody());
         response.setMessage(notification.getMessage());

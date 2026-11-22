@@ -32,7 +32,7 @@ const rx = {
   medications: [medication],
 } as unknown as Treatment;
 test('each role has three simple roots while patient context stays nested', () => {
-  assert.deepEqual(rootDestinations('patient'), ['today', 'treatment', 'account']);
+  assert.deepEqual(rootDestinations('patient'), ['today', 'treatment', 'discover', 'account']);
   assert.deepEqual(rootDestinations('doctor'), ['patients', 'account']);
   assert.deepEqual(rootDestinations('caregiver'), ['patients', 'inbox', 'account']);
   assert.deepEqual(rootDestinations('doctor_pending'), ['professional', 'account']);

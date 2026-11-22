@@ -1,12 +1,124 @@
-# First mobile version — 0.4.0
+# First mobile version — 0.7.0
 
-Implementation checkpoint, 6 November 2026 (Cairo). The live mobile application is
+Implementation checkpoint, 22 November 2026 (Cairo). The live mobile application is
 React Native/Expo in `mobile/`. Its screens implement the visual direction in
-`product-design/`; that directory remains a separate browser prototype with fictional
+`product-design/next/`; that directory remains a separate browser prototype with fictional
 data. The earlier `design/` export was removed at the owner's request.
 
 This is an internal test version. Public launch still requires the device and
 operational acceptance in [release validation](release_validation.md).
+
+## Clinics, request notifications and offline reads (0.7.0)
+
+Clinic saves keep input and expose validation/permission/version failures, with Arabic
+phone normalization. Discovery includes published approved doctors across the system;
+prior medical consent is not required. Patients get explicit doctor request review,
+pending indicators and owner-authorized navigation from a phone notification.
+
+A patient synchronizes complete prescriptions to protected local storage and can read
+them after reopening offline. The saved copy shows its synchronization time, and Settings
+offers an explicit refresh. Previously enabled Android alarms continue locally; reopening
+restores the cached recurrence without a server refresh. New prescriptions and external
+changes require reconnection. Force-stop and permission restrictions still apply.
+
+Upgrade the backend through **V18** alongside the app. Outside-app request push needs a
+real EAS project/platform credentials and enabled backend; the local preview states when
+unavailable. See [the behavior, contracts and update guide](clinic_requests_and_offline_care.md).
+
+## Egyptian selections and clearer records (0.6.0)
+
+Medicine cards explicitly label the medicine, dosage, dose times and source.
+Prescriptions label the doctor, specialty, diagnosis and date; previews show up to
+three separate medicine summaries before linking to the complete record. These
+fields stack on narrow screens and at large system text sizes. Doctor search cards
+separate the doctor/specialty, branch, governorate, district, address and distance.
+
+Professional applications and patient searches use the same selectable specialty
+catalogue. Arabic/English display labels map to stable selection codes; aliases on
+older known specialty names remain searchable. Governorate selection uses all 27
+Egyptian governorates. District and full address remain separate details. The
+catalogue API is `GET /api/reference-data/egypt-care` (authenticated, including pending
+doctors); the mobile copy is packaged for offline selection and checked against the
+backend resource in CI.
+
+Flyway **V17** adds `doctor_clinics.governorate`, backfills exact known governorate
+names from legacy `area` values and corrects clinic timezones to `Africa/Cairo` while
+preserving opening/closing wall-clock times. It does not infer governorates from
+ambiguous district names or coordinates. Older unclassified branches remain visible
+in unfiltered search but need a governorate selected when edited. New writes require
+a listed governorate code and Cairo timezone; the app never derives clinic time from
+the phone's timezone. Cairo's daylight-saving rules are applied by the timezone database.
+
+Foreground location distinguishes denied/blocked permission, disabled services,
+insufficient accuracy and timeout. It accepts only fresh, sufficiently accurate
+positions and removes subscriptions on completion, timeout or leaving the screen.
+Clinic placement requires a more accurate position than distance search; the map
+opens after a successful clinic fix so the doctor can check the pin. A governorate
+or manual map location remains available when GPS fails. Emulator testing requires
+an injected location; the emulator cannot infer the laptop's physical coordinates.
+
+The green capsule/check logo replaces the earlier blue icon. A native splash uses
+the same mark and colour, held until fonts load; session loading continues with the
+same brand without an artificial delay. Editable SVG sources and a PNG rendering
+script are committed. Install a newly built native APK for the icon/splash changes.
+
+Update the API and app together. An older app does not send the required governorate.
+Existing volumes upgrade through Flyway; do not reset a database to apply V17.
+
+## Approved redesign and doctor discovery (0.5.0)
+
+The approved `product-design/next/` direction is now connected to the real API:
+shared green/cream tokens, a focused next-dose card, compact current treatment in
+patient records, readable report summaries and role-specific navigation. Patients
+retain both medicine/prescription views and gain **Find a doctor**. Doctors retain
+patient-scoped prescribing and gain **My clinics and public profile** in My space.
+
+Patients search by specialty, name or area, optionally sort by foreground location,
+switch between list and actual interactive map, and open the selected clinic's
+hours, phone and directions. Each approved, active, opted-in doctor has one result
+card and any number of matching branch pins. The selected branch remains first
+when opening the public profile. These actions do not share health information or
+create appointments.
+
+Doctors can privately preview their profile before publishing it. The preview uses
+only their own approved identity and published branches, with a clear hidden/visible
+notice. Doctors manage independent clinic addresses, real coordinates, contact numbers,
+timezones and weekday hours. Overnight intervals are supported. Global discovery
+visibility and each branch's publication are separate opt-ins; a new branch is a
+private draft. Stale edits return 409 with a reload path instead of overwriting a
+newer revision. Pending doctors and other users cannot manage practices.
+
+Flyway **V16** adds directory visibility, `doctor_clinics` and `doctor_clinic_hours`;
+existing baseline/migrations and clinical records are preserved. The Spring module
+`discovery` separates HTTP contracts, transactional commands, read snapshots and JDBC
+persistence. Directory pages load clinic details/hours in batches; filtering and
+nearest-branch ranking happen before pagination. Concurrent attempts to claim a
+branch ID cannot overwrite another doctor's practice. Public projections omit
+email, licence number and clinical relationships. Changes are audited.
+
+| API                                                                                                    | Purpose                                                                                |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `GET /api/doctor-directory?specialty=&governorate=&area=&name=&latitude=&longitude=&limit=20&offset=0` | Authenticated directory; `{items, hasMore}`, paired coordinates optional.              |
+| `GET /api/doctor-directory/specialties`                                                                | Specialties of currently visible doctors with published clinics.                       |
+| `GET /api/doctor-directory/{doctorUserId}`                                                             | Public professional projection and published branches; hidden/unavailable returns 404. |
+| `GET /api/my-practice`                                                                                 | Verified approved doctor's own visibility, name, specialty, bio and all branches.      |
+| `PUT /api/my-practice/visibility`                                                                      | `{visible: boolean}`; explicit profile opt-in.                                         |
+| `PUT /api/my-practice/profile`                                                                         | `{bio: string or null}`; cannot change reviewed credentials.                           |
+| `PUT /api/my-practice/clinics/{clientGeneratedUUID}`                                                   | Complete branch + `revision` (0 for new); atomic branch/hour save.                     |
+| `DELETE /api/my-practice/clinics/{id}?revision=N`                                                      | Owner-only deletion of the loaded revision.                                            |
+
+Clinic writes contain `name`, `governorate`, `area`, `address`, `phone`, `latitude`, `longitude`,
+`timezone`, `published`, `revision`, and `hours: [{day, from, to}]` (ISO Monday=1,
+24-hour wire times). A day has one interval. Coordinates/timezone and 1–7 distinct
+working days are mandatory. Equal start/end is invalid; end before start means
+next day. Each practice supports up to 20 clinics. Distances are approximate
+straight-line kilometres, never an estimate of clinical quality.
+
+See [mobile setup, map implementation and architecture](../mobile/README.md).
+A new native APK/development build is required for foreground location and WebView.
+Update the backend before installing it; opening an older V15 server will not supply
+these new endpoints. Local Compose upgrades existing volumes through Flyway; do not
+delete a volume to apply this migration.
 
 ## Doctor workspace, readable reports and Android alarms (0.4.0)
 
@@ -40,14 +152,14 @@ and patient consent. This increment does not add public/admin self-approval.
 
 ## Implemented journeys
 
-| Role            | Main navigation                     | Working journeys                                                                                                                                                                                                                                                                       |
-| --------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Patient         | Today / My medicines / My space     | Read due/upcoming doses; record intake or a distinct skip; retain pending offline confirmations; add an existing medicine without a doctor; edit/archive a personal reminder; view instructions, treatment record, visits and saved versions; share own ID and approve/revoke access.  |
-| Approved doctor | Patients / My space | Request access; open an accepted patient's workspace; read current medicines with sources, health information and earlier prescriptions; read visits and dose reports; create a complete prescription in three steps. Each medicine's instructions and dose times are edited together. |
-| Caregiver       | Patients / Alerts / My space        | Request a patient by shared ID and relationship; await approval; read accepted records and reports; receive separately permitted alerts when the delivery provider is configured. Treatment and dose confirmations stay read-only.                                                     |
+| Role            | Main navigation                                 | Working journeys                                                                                                                                                                                                                                                                       |
+| --------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Patient         | Today / My medicines / Find a doctor / My space | Read due/upcoming doses; record intake or a distinct skip; retain pending offline confirmations; add an existing medicine without a doctor; edit/archive a personal reminder; view instructions, treatment record, visits and saved versions; share own ID and approve/revoke access.  |
+| Approved doctor | Patients / My space                             | Request access; open an accepted patient's workspace; read current medicines with sources, health information and earlier prescriptions; read visits and dose reports; create a complete prescription in three steps. Each medicine's instructions and dose times are edited together. |
+| Caregiver       | Patients / Alerts / My space                    | Request a patient by shared ID and relationship; await approval; read accepted records and reports; receive separately permitted alerts when the delivery provider is configured. Treatment and dose confirmations stay read-only.                                                     |
 
-The UI uses bundled Arabic/Latin fonts, the reference cobalt palette, labeled actions,
-large touch targets and three root destinations per role. Detail screens have Back
+The UI uses bundled Arabic/Latin fonts, the approved green/cream palette, labeled
+actions and large touch targets. Root destinations are tailored to each role. Detail screens have Back
 navigation. The selected patient's identity remains visible in clinical tasks. The
 prescribing action stays at the bottom of the doctor's patient workspace. Small
 screens and large native text sizes stack the workspace actions.
@@ -136,11 +248,11 @@ committed to GitHub. A fresh clone can rebuild it using
 [the preview instructions](mobile_preview.md). This checkpoint includes both ARM64 and
 x86_64 native libraries; use `adb -e` to select an emulator when a phone is also attached.
 
-The verified APK produced for this checkpoint is **58,115,918 bytes** (55.4 MiB),
-version **0.2.1**, ARM64/x86_64, built on 4 November 2026. SHA-256:
+The verified APK produced for this checkpoint is **59,165,700 bytes** (56.4 MiB),
+version **0.7.0** (Android version code 7), ARM64/x86_64, built on 22 November 2026. SHA-256:
 
 ```text
-10648a5231bb4e06ac1a0be3ce53d80a4ce7f388b8e429743d9552280a4e87dc
+21ff76d1c8fffbcc25e29dd44eefdf65d362d61008986ec4a9013aaf6de73deb
 ```
 
 Its certificate matches the previous local preview, so `adb install -r` can update
@@ -149,8 +261,8 @@ embedded JavaScript, all four bundled UI fonts, permission/transport policy, dis
 backup/debugging, 16 KB ZIP and all 44 native libraries' ELF LOAD/RELRO checks. The
 Android 7 Java-time backport and private reminder receiver/restoration actions are
 present. These checks do not establish delivery or behavior on a physical device.
-Metadata and checksum files sit beside the APK. Native source maps and the R8 mapping
-were retained privately under `.local-build/doctor-registration-debug/`.
+Metadata and checksum files sit beside the APK. The native alignment report is
+`mobile/artifacts/smart-medication-local-preview.apk.native-alignment.json`; its APK hash binds it to this artifact.
 
 Register separate test accounts. Verify email through Mailpit. A doctor needs operator
 approval and accepted patient consent; there are no default administrator credentials.
@@ -158,25 +270,28 @@ Use [the authentication guide](auth_frontend_guide.md) for that workflow.
 
 ## Verification and limits
 
-Current automated evidence: TypeScript passed; **45 mobile tests**, **140 Java tests**
-and both Android/iOS Hermes exports passed. Prior native recurrence verification
-passed **743 assertions**; recurrence code is unchanged in this increment.
-The Java suite ran on a disposable native PostgreSQL 14 cluster. The tested source
-matched all 204 current API source/build files. Native source-map checks excluded
-review fixtures, browser rendering packages and the documented build-tool advisory
-packages.
-The browser review renders the actual React Native components using isolated fictional
-API/storage adapters; it does not replace a native or real-server end-to-end test.
-The actual APK build source map was also checked: all 885 entries exclude browser
-review adapters and the documented build-tool advisory packages.
-The browser snapshots cover saves, caregiver requests, visits, consent loss, Arabic/English,
-320px widths and doubled browser text. Native OS font scaling still needs device QA.
+Current automated evidence: TypeScript passed; **87 mobile tests**, **175 Java tests**
+and both Android/iOS Hermes exports passed. Native recurrence verification passed
+**743 assertions**. The Java suite ran on a fresh disposable PostgreSQL 14 cluster,
+including migration, authorization and directory concurrency/privacy checks.
 
-The 0.2.1 universal APK was installed in place on the existing emulator. The live local
-API smoke check passed pending registration, Mailpit email proof, submission without
-logout and authorization guards, then erased its own synthetic account. See
-`ops/smoke_doctor_onboarding.mjs` and the [authentication guide](auth_frontend_guide.md).
-This does not establish all authenticated native journeys or real notification delivery.
+The browser review renders actual React Native components using isolated fictional
+API/storage adapters. Its **54 snapshots** cover existing clinical journeys, directory
+list/map selection, independent branches, private profile preview, Arabic/English,
+320px widths and doubled browser text, with no runtime exceptions. It does not replace
+native or real-server testing. The exported Android/iOS runtime maps contain 2,303 source
+entries and exclude review adapters and the documented build-tool advisory packages.
+Linux bundle compilation does not establish an iOS native build or iPhone behavior.
+
+The exact native Java sources passed **85 alarm assertions** in a disposable API 35
+QA package, including secure lock-screen privacy, actual alarm-stream playback,
+snooze/intake and saved-plan restoration after OS cancellation. Permissions were
+pregranted in that QA package. Final-APK/API evidence and the earlier 0.6 location
+checks are separately scoped in [release evidence](production_readiness.md).
+
+See [release evidence](production_readiness.md) for the native APK and isolated API
+checks. Physical Android/iOS, screen-reader and native font-scaling acceptance remain
+release requirements.
 
 Android scheduling survives normal app closure using the local native module.
 [Reminder behavior](medication_reminders.md) explains permission, reboot, force-stop,

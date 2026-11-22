@@ -38,14 +38,17 @@ public final class MedicationAlarmService extends Service {
     }
     @Override public IBinder onBind(Intent intent) { return null; }
     static PendingIntent open(Context c, String token) {
-        Intent intent = new Intent(c, MedicationAlarmActivity.class).putExtra("token", token)
-            .setData(Uri.parse("dawak-medication-alarm://" + token + "/open"))
+        return open(c, token, false);
+    }
+    private static PendingIntent open(Context c, String token, boolean confirm) {
+        Intent intent = new Intent(c, MedicationAlarmActivity.class).putExtra("token", token).putExtra("confirm", confirm)
+            .setData(Uri.parse("dawak-medication-alarm://" + token + (confirm ? "/confirm" : "/open")))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         android.os.Bundle options = null;
         if (Build.VERSION.SDK_INT >= 35)
             options = ActivityOptions.makeBasic().setPendingIntentCreatorBackgroundActivityStartMode(
                 ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle();
-        return PendingIntent.getActivity(c, 4109, intent,
+        return PendingIntent.getActivity(c, confirm ? 4113 : 4109, intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE, options);
     }
     private PendingIntent action(String action) {
@@ -72,6 +75,8 @@ public final class MedicationAlarmService extends Service {
                 .addAction(new Notification.Action.Builder(null, ReminderEngine.text(state, "Stop alarm", "إيقاف المنبّه"), action(ReminderEngine.STOP)).build());
             if (!state.optBoolean("test")) builder.addAction(new Notification.Action.Builder(null,
                 ReminderEngine.text(state, "Snooze 5 min", "غفوة ٥ دقائق"), action(ReminderEngine.POSTPONE)).build());
+            if (!state.optBoolean("test")) builder.addAction(new Notification.Action.Builder(null,
+                ReminderEngine.text(state, "I took my medicine", "أخذت الدواء"), open(this, token, true)).build());
             if (Build.VERSION.SDK_INT < 34 || ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).canUseFullScreenIntent())
                 builder.setFullScreenIntent(open, true);
             if (Build.VERSION.SDK_INT >= 29)

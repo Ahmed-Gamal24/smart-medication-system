@@ -72,31 +72,81 @@ class ClinicalApprovalIntegrationTest {
         for (int i = 0; i < 25; i++) {
             UUID user = UUID.randomUUID();
             accounts.add(user);
-            jdbc.update("insert into users(id,full_name,email,password_hash,role,email_verified)"
-                    + " values(?,?,?,'unused-test-hash','patient',true)",
-                    user, i == 0 ? "أحمد محمود 100%" : "Listed patient " + i, user + "@example.com");
-            jdbc.update("insert into doctor_patient_relations(id,doctor_user_id,patient_user_id,status,requested_at)"
-                    + " values(?,?,?,'accepted',now() + (? * interval '1 minute'))",
-                    UUID.randomUUID(), id(doctor), user, i);
+            jdbc.update(
+                    "insert into users(id,full_name,email,password_hash,role,email_verified)"
+                            + " values(?,?,?,'unused-test-hash','patient',true)",
+                    user,
+                    i == 0 ? "أحمد محمود 100%" : "Listed patient " + i,
+                    user + "@example.com");
+            jdbc.update(
+                    "insert into"
+                        + " doctor_patient_relations(id,doctor_user_id,patient_user_id,status,requested_at)"
+                        + " values(?,?,?,'accepted',now() + (? * interval '1 minute'))",
+                    UUID.randomUUID(),
+                    id(doctor),
+                    user,
+                    i);
         }
-        var first = call("GET", "/api/doctor-patient-relations?status=accepted&limit=20", null, doctor, 200).body();
+        var first =
+                call(
+                                "GET",
+                                "/api/doctor-patient-relations?status=accepted&limit=20",
+                                null,
+                                doctor,
+                                200)
+                        .body();
         assertThat(first.size()).isEqualTo(20);
         assertThat(first.toString()).doesNotContain("أحمد");
         String query = java.net.URLEncoder.encode("أحمد", java.nio.charset.StandardCharsets.UTF_8);
-        var found = call("GET", "/api/doctor-patient-relations?status=accepted&q=" + query + "&limit=20",
-                null, doctor, 200).body();
+        var found =
+                call(
+                                "GET",
+                                "/api/doctor-patient-relations?status=accepted&q="
+                                        + query
+                                        + "&limit=20",
+                                null,
+                                doctor,
+                                200)
+                        .body();
         assertThat(found.size()).isEqualTo(1);
         assertThat(found.get(0).get("patientName").asText()).isEqualTo("أحمد محمود 100%");
-        assertThat(call("GET", "/api/doctor-patient-relations?status=accepted&q=LISTED&offset=20&limit=20",
-                null, doctor, 200).body().size()).isEqualTo(4);
-        assertThat(call("GET", "/api/doctor-patient-relations?q=%25", null, doctor, 200).body().size()).isEqualTo(1);
+        assertThat(
+                        call(
+                                        "GET",
+                                        "/api/doctor-patient-relations?status=accepted&q=LISTED&offset=20&limit=20",
+                                        null,
+                                        doctor,
+                                        200)
+                                .body()
+                                .size())
+                .isEqualTo(4);
+        assertThat(
+                        call("GET", "/api/doctor-patient-relations?q=%25", null, doctor, 200)
+                                .body()
+                                .size())
+                .isEqualTo(1);
         jdbc.update("update users set full_name='Hidden person' where id=?", id(patient));
-        jdbc.update("insert into doctor_patient_relations(id,doctor_user_id,patient_user_id,status) values(?,?,?,'pending')",
-                UUID.randomUUID(), id(doctor), id(patient));
-        assertThat(call("GET", "/api/doctor-patient-relations?q=Hidden", null, doctor, 200).body().isEmpty()).isTrue();
-        jdbc.update("update doctor_patient_relations set status='revoked' where doctor_user_id=? and patient_user_id=?",
-                id(doctor), id(patient));
-        assertThat(call("GET", "/api/doctor-patient-relations?q=Hidden", null, doctor, 200).body().isEmpty()).isTrue();
+        jdbc.update(
+                "insert into doctor_patient_relations(id,doctor_user_id,patient_user_id,status)"
+                        + " values(?,?,?,'pending')",
+                UUID.randomUUID(),
+                id(doctor),
+                id(patient));
+        assertThat(
+                        call("GET", "/api/doctor-patient-relations?q=Hidden", null, doctor, 200)
+                                .body()
+                                .isEmpty())
+                .isTrue();
+        jdbc.update(
+                "update doctor_patient_relations set status='revoked' where doctor_user_id=? and"
+                        + " patient_user_id=?",
+                id(doctor),
+                id(patient));
+        assertThat(
+                        call("GET", "/api/doctor-patient-relations?q=Hidden", null, doctor, 200)
+                                .body()
+                                .isEmpty())
+                .isTrue();
         call("GET", "/api/doctor-patient-relations?q=Listed", null, patient, 403);
         call("GET", "/api/doctor-patient-relations?status=invalid", null, doctor, 400);
     }
@@ -108,14 +158,26 @@ class ClinicalApprovalIntegrationTest {
         assertThat(pending.get("emailVerified").asBoolean()).isFalse();
         assertThat(login(email(pending)).get("role").asText()).isEqualTo("doctor_pending");
         for (String table : List.of("doctor_profiles", "patient_profiles")) {
-            assertThat(jdbc.queryForObject(
-                    "select count(*) from " + table + " where user_id = ?",
-                    Integer.class, id(pending))).isZero();
+            assertThat(
+                            jdbc.queryForObject(
+                                    "select count(*) from " + table + " where user_id = ?",
+                                    Integer.class,
+                                    id(pending)))
+                    .isZero();
         }
         call("GET", "/api/doctor-applications/me", null, pending, 404);
-        call("POST", "/api/doctor-applications",
-                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Test"), pending, 403);
-        call("POST", "/api/doctor-patient-relations", Map.of("patientId", id(patient)), pending, 403);
+        call(
+                "POST",
+                "/api/doctor-applications",
+                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Cardiology"),
+                pending,
+                403);
+        call(
+                "POST",
+                "/api/doctor-patient-relations",
+                Map.of("patientId", id(patient)),
+                pending,
+                403);
         call("POST", "/patients", Map.of("userId", id(pending)), pending, 403);
         call("POST", "/prescriptions", prescription(pending), pending, 403);
     }
@@ -123,15 +185,33 @@ class ClinicalApprovalIntegrationTest {
     @Test
     void registeredDoctorCanSubmitWithoutLogoutButApprovalStillRevokesSessions() throws Exception {
         JsonNode pending = registerAs("doctor", true);
-        JsonNode application = call("POST", "/api/doctor-applications",
-                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Test"), pending, 201).body();
+        JsonNode application =
+                call(
+                                "POST",
+                                "/api/doctor-applications",
+                                Map.of(
+                                        "licenseNumber",
+                                        "test-" + UUID.randomUUID(),
+                                        "specialty",
+                                        "Cardiology"),
+                                pending,
+                                201)
+                        .body();
         call("GET", "/api/doctor-applications/me", null, pending, 200);
         call("GET", "/users", null, pending, 200);
         call("POST", "/prescriptions", prescription(pending), pending, 403);
-        call("POST", "/api/admin/doctor-applications/" + application.get("id").asText() + "/review",
-                review(application, "approved"), pending, 403);
-        call("POST", "/api/admin/doctor-applications/" + application.get("id").asText() + "/review",
-                review(application, "approved"), admin, 200);
+        call(
+                "POST",
+                "/api/admin/doctor-applications/" + application.get("id").asText() + "/review",
+                review(application, "approved"),
+                pending,
+                403);
+        call(
+                "POST",
+                "/api/admin/doctor-applications/" + application.get("id").asText() + "/review",
+                review(application, "approved"),
+                admin,
+                200);
         call("GET", "/users", null, pending, 401);
         JsonNode doctor = login(email(pending));
         assertThat(doctor.get("role").asText()).isEqualTo("doctor");
@@ -157,6 +237,77 @@ class ClinicalApprovalIntegrationTest {
     }
 
     @Test
+    void doctorRequestCreatesOnePatientNotificationAndAcceptanceResolvesIt() throws Exception {
+        var doctor = approve();
+        var relation =
+                call(
+                                "POST",
+                                "/api/doctor-patient-relations",
+                                Map.of("patientId", id(patient)),
+                                doctor,
+                                201)
+                        .body();
+        String relationId = relation.get("id").asText();
+        assertThat(
+                        call("GET", "/api/doctor-patient-relations/pending", null, patient, 200)
+                                .body()
+                                .get("count")
+                                .asInt())
+                .isEqualTo(1);
+        assertThat(
+                        call(
+                                        "GET",
+                                        "/api/doctor-patient-relations/pending",
+                                        null,
+                                        otherPatient,
+                                        200)
+                                .body()
+                                .get("count")
+                                .asInt())
+                .isZero();
+        call("GET", "/api/doctor-patient-relations/pending", null, doctor, 403);
+        var inbox = call("GET", "/api/notifications", null, patient, 200).body();
+        assertThat(inbox.size()).isEqualTo(1);
+        assertThat(inbox.get(0).get("type").asText()).isEqualTo("doctor_request");
+        assertThat(inbox.get(0).get("doctorRelationId").asText()).isEqualTo(relationId);
+        call(
+                "POST",
+                "/api/doctor-patient-relations",
+                Map.of("patientId", id(patient)),
+                doctor,
+                409);
+        assertThat(call("GET", "/api/notifications", null, patient, 200).body().size())
+                .isEqualTo(1);
+        call(
+                "GET",
+                "/api/notifications/" + inbox.get(0).get("id").asText(),
+                null,
+                otherPatient,
+                403);
+        call("GET", "/api/doctor-patient-relations/" + relationId, null, otherPatient, 404);
+        call("GET", "/api/doctor-patient-relations/" + relationId, null, patient, 200);
+        call(
+                "PUT",
+                "/api/doctor-patient-relations/" + relationId,
+                Map.of("status", "accepted"),
+                patient,
+                200);
+        assertThat(
+                        call("GET", "/api/notifications", null, patient, 200)
+                                .body()
+                                .get(0)
+                                .get("read")
+                                .asBoolean())
+                .isTrue();
+        assertThat(
+                        call("GET", "/api/doctor-patient-relations/pending", null, patient, 200)
+                                .body()
+                                .get("count")
+                                .asInt())
+                .isZero();
+    }
+
+    @Test
     void approvalStillRequiresPatientAcceptanceAndRevocationRemovesAccess() throws Exception {
         JsonNode doctor = approve();
         call("POST", "/prescriptions", prescription(doctor), doctor, 403);
@@ -175,8 +326,12 @@ class ClinicalApprovalIntegrationTest {
         call("PUT", path, Map.of("status", "accepted"), patient, 200);
         JsonNode prescription =
                 call("POST", "/prescriptions", prescription(doctor), doctor, 201).body();
-        assertThat(jdbc.queryForObject("select reminders_enabled from prescriptions where id=?", Boolean.class,
-                UUID.fromString(prescription.get("id").asText()))).isFalse();
+        assertThat(
+                        jdbc.queryForObject(
+                                "select reminders_enabled from prescriptions where id=?",
+                                Boolean.class,
+                                UUID.fromString(prescription.get("id").asText())))
+                .isFalse();
         call("GET", "/prescriptions/" + prescription.get("id").asText(), null, doctor, 200);
         call("PUT", path, Map.of("status", "revoked"), patient, 200);
         call("GET", "/prescriptions/" + prescription.get("id").asText(), null, doctor, 403);
@@ -190,7 +345,7 @@ class ClinicalApprovalIntegrationTest {
         call(
                 "POST",
                 "/api/doctor-applications",
-                Map.of("licenseNumber", "changed-" + UUID.randomUUID(), "specialty", "Changed"),
+                Map.of("licenseNumber", "changed-" + UUID.randomUUID(), "specialty", "Neurology"),
                 pending,
                 201);
         call(
@@ -239,13 +394,27 @@ class ClinicalApprovalIntegrationTest {
 
     @Test
     void patientReportedVisitsAlsoPreventConversionToProfessionalAccount() throws Exception {
-        call("POST", "/api/patient-visits",
-                Map.of("eventId", UUID.randomUUID(), "visitedOn",
+        call(
+                "POST",
+                "/api/patient-visits",
+                Map.of(
+                        "eventId",
+                        UUID.randomUUID(),
+                        "visitedOn",
                         java.time.LocalDate.now(java.time.ZoneId.of("Africa/Cairo")).toString(),
-                        "reportedDoctor", "Synthetic reported doctor"), applicant, 200);
-        call("POST", "/api/doctor-applications",
-                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Test"), applicant, 409);
-        assertThat(jdbc.queryForObject("select role from users where id = ?", String.class, id(applicant)))
+                        "reportedDoctor",
+                        "Synthetic reported doctor"),
+                applicant,
+                200);
+        call(
+                "POST",
+                "/api/doctor-applications",
+                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Cardiology"),
+                applicant,
+                409);
+        assertThat(
+                        jdbc.queryForObject(
+                                "select role from users where id = ?", String.class, id(applicant)))
                 .isEqualTo("patient");
     }
 
@@ -255,7 +424,7 @@ class ClinicalApprovalIntegrationTest {
         call(
                 "POST",
                 "/api/doctor-applications",
-                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Test"),
+                Map.of("licenseNumber", "test-" + UUID.randomUUID(), "specialty", "Cardiology"),
                 applicant,
                 409);
         assertThat(
@@ -283,7 +452,7 @@ class ClinicalApprovalIntegrationTest {
                                         "licenseNumber",
                                         "corrected-" + UUID.randomUUID(),
                                         "specialty",
-                                        "Test"),
+                                        "Cardiology"),
                                 pending,
                                 201)
                         .body();
@@ -307,6 +476,25 @@ class ClinicalApprovalIntegrationTest {
         return doctor;
     }
 
+    @Test
+    void specialtySelectionIsCanonicalAndRejectsUnknownFreeText() throws Exception {
+        call(
+                "POST",
+                "/api/doctor-applications",
+                Map.of("licenseNumber", "CATALOG-QA", "specialty", "invented"),
+                applicant,
+                400);
+        JsonNode application =
+                call(
+                                "POST",
+                                "/api/doctor-applications",
+                                Map.of("licenseNumber", "CATALOG-QA", "specialty", "قلب"),
+                                applicant,
+                                201)
+                        .body();
+        assertThat(application.get("specialty").asText()).isEqualTo("Cardiology");
+    }
+
     private JsonNode apply() throws Exception {
         return call(
                         "POST",
@@ -315,7 +503,7 @@ class ClinicalApprovalIntegrationTest {
                                 "licenseNumber",
                                 "license-" + UUID.randomUUID(),
                                 "specialty",
-                                "Test"),
+                                "Cardiology"),
                         applicant,
                         201)
                 .body();

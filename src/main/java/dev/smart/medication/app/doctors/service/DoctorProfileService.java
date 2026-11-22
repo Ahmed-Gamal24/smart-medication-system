@@ -26,14 +26,17 @@ public class DoctorProfileService {
     }
 
     public List<DoctorProfile> getAllDoctorProfiles() {
-        return doctorProfileRepository.findApproved(
+        return doctorProfileRepository.findVisible(
+                current.id(),
+                current.hasRole("admin"),
                 dev.smart.medication.app.common.ListWindow.request());
     }
 
     public DoctorProfile getDoctorProfileById(UUID id) {
         DoctorProfile value =
                 doctorProfileRepository.findApprovedById(id).orElseThrow(AccessPolicy::notFound);
-        current.get();
+        CurrentUser.require(
+                doctorProfileRepository.visibleTo(id, current.id(), current.hasRole("admin")));
         return value;
     }
 

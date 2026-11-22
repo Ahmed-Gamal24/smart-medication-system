@@ -5,11 +5,13 @@ export class UserFacingError extends Error {}
 export class ApiError extends Error {
   status: number;
   retryAfter: number;
-  constructor(status: number, message: string, retryAfter = 0) {
+  fields: string[];
+  constructor(status: number, message: string, retryAfter = 0, fields: string[] = []) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.retryAfter = retryAfter;
+    this.fields = fields;
   }
 }
 
@@ -65,11 +67,19 @@ export class ApiClient {
     }
   }
   async authenticate(path: '/auth/login' | '/auth/register', body: unknown): Promise<Session> {
+    // A failed explicit reauthentication must not erase the patient's offline identity,
+    // cached records or alarms. Network reads remain blocked until a new sign-in succeeds.
+    const retained =
+      path === '/auth/login' &&
+      this.session?.role === 'patient' &&
+      this.session.reauthenticationRequired
+        ? this.session
+        : null;
     const generation = ++this.generation;
-    this.session = null;
+    this.session = retained;
     this.refreshing = null;
-    this.changed(null);
-    await this.persist(null, generation);
+    this.changed(retained);
+    await this.persist(retained, generation);
     const session = await this.send<Session>(path, 'POST', body);
     if (generation !== this.generation) throw new ApiError(401, 'Sign in again.');
     await this.persist(session, generation);
@@ -103,6 +113,11 @@ export class ApiClient {
     const before = this.session,
       generation = this.generation;
     if (!before) throw new ApiError(401, 'Sign in to continue.');
+    if (before.reauthenticationRequired)
+      throw new ApiError(
+        0,
+        'Sign in again to synchronize. Saved patient records remain available.',
+      );
     try {
       const result = await this.send<T>(path, method, body, before.accessToken);
       if (generation !== this.generation)
@@ -139,8 +154,16 @@ export class ApiClient {
         this.changed(session);
         return session;
       } catch (error) {
-        // Delivery of a refresh request can be ambiguous after a network failure. Do not replay it.
-        if (generation === this.generation) await this.clear();
+        // Do not replay an ambiguously consumed refresh token. Keep the offline patient identity
+        // and local alarms; a separate sign-in is required to resume network synchronization.
+        if (generation === this.generation) {
+          if (error instanceof ApiError && error.status === 0 && before.role === 'patient') {
+            const offline = { ...before, reauthenticationRequired: true };
+            await this.persist(offline, generation);
+            this.session = offline;
+            this.changed(offline);
+          } else await this.clear();
+        }
         throw error;
       }
     })();
@@ -167,6 +190,7 @@ export class ApiClient {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       if (!response.ok) {
+        let fields: string[] = [];
         let detail =
           response.status >= 500
             ? 'The service is temporarily unavailable.'
@@ -175,6 +199,8 @@ export class ApiClient {
           try {
             const problem = await response.json();
             if (typeof problem.detail === 'string') detail = problem.detail;
+            if (problem.errors && typeof problem.errors === 'object')
+              fields = Object.keys(problem.errors).slice(0, 30);
           } catch {
             /* No diagnostics are shown to users. */
           }
@@ -183,6 +209,7 @@ export class ApiClient {
           response.status,
           detail,
           Number(response.headers.get('Retry-After')) || 0,
+          fields,
         );
       }
       if (response.status === 204) return undefined as T;

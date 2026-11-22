@@ -58,7 +58,9 @@ export class ReminderSync {
       }
       if ((await this.storage.get('push-' + session.userId)) === 'true') {
         if (!current()) return 'stale';
-        await this.api.request('/api/push-devices', 'DELETE');
+        await this.api.request('/api/push-devices/preferences', 'PUT', {
+          medicationEnabled: false,
+        });
         await this.storage.remove('push-' + session.userId);
       }
       if (!current()) return 'stale';
@@ -77,7 +79,9 @@ export class ReminderSync {
       if (!session || this.api.epoch() !== epoch) return;
       // If remote revoke fails, report failure instead of claiming that remote delivery stopped.
       if ((await this.storage.get('push-' + session.userId)) === 'true')
-        await this.api.request('/api/push-devices', 'DELETE');
+        await this.api.request('/api/push-devices/preferences', 'PUT', {
+          medicationEnabled: false,
+        });
       if (this.api.epoch() !== epoch) return;
       await this.delivery.clear();
       await this.storage.remove('reminders-' + session.userId);

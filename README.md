@@ -51,7 +51,7 @@ The named database volume survives `down`. For an intentionally disposable local
 installation only, `docker compose down --volumes` deletes its database permanently.
 
 The redesigned first mobile version is implemented in `mobile/`; `product-design/` is
-the separate interactive reference. See [version 0.4.0 and installation](docs/mobile_first_version.md)
+the separate interactive reference. See [version 0.7.0 and installation](docs/mobile_first_version.md)
 and [doctor workspace, dose reports and Android alarm verification](docs/doctor_workspace_and_alarms.md).
 
 ## Mobile development
@@ -123,3 +123,25 @@ operator identity, privacy/retention terms, provider credentials, physical devic
 and signed store builds must be completed before public launch. See the [deployment and recovery runbook](docs/deployment.md) and
 [hardware protocol](docs/hardware_protocol.md). Current implementation,
 verification and remaining work are tracked in [production_readiness.md](docs/production_readiness.md).
+
+Clinic submission, global discovery, request notifications and offline patient care are
+described in the [0.7 update and verification guide](docs/clinic_requests_and_offline_care.md).
+
+## Git workflow
+
+`main` is the integration branch. Prepare changes in short-lived `feat/...`,
+`fix/...` or `docs/...` branches and open pull requests into `main`. Keep commits
+focused on one change, with the relevant validation in the pull request description.
+Backend and mobile checks run on pushes and pull requests; verify them before merging.
+
+`release/0.7.0` brings together the mobile redesign, Egyptian doctor/clinic discovery,
+request notifications and offline care. It preserves the existing commits and merges
+main's earlier cleanup without changing the verified application source. The earlier
+feature branches remain available until this release is integrated; avoid starting new
+work from those historical checkpoints.
+
+Keep the existing history when integrating this accumulated release. After it is
+merged, start each new task from an updated `main`. Delete a completed work branch only
+after confirming that its commits are reachable from `main`. Keep secrets, signing
+keys, database copies and local APK artifacts out of Git; use the existing preview
+build instructions or the manual Android preview workflow to generate an APK.

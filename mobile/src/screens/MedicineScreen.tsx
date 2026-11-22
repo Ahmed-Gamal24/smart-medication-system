@@ -1,3 +1,6 @@
+import { OfflineNotice } from '../components/OfflineNotice';
+import { DetailRow, MedicineSummary } from '../components/RecordDetails';
+import { specialtyLabel } from '../reference/catalog';
 import React from 'react';
 import { Alert, View } from 'react-native';
 import { useApp } from '../AppContext';
@@ -63,6 +66,7 @@ export function MedicineScreen({
     );
   return (
     <Page>
+      {treatment.offline && <OfflineNotice savedAt={treatment.savedAt} />}
       {treatment.loading && <Busy />}
       {!!treatment.error && (
         <Empty title={t('connection')} action={t('tryAgain')} onPress={treatment.reload} />
@@ -98,12 +102,22 @@ export function MedicineScreen({
             </Notice>
           )}
           <Card>
-            {session?.role !== 'patient' && <Copy bold>{rx.patientName}</Copy>}
-            <Copy bold>{personal ? w('Personal reminder', 'تذكير شخصي') : rx.doctorName}</Copy>
+            {session?.role !== 'patient' && (
+              <DetailRow label={w('Patient', 'المريض')} value={rx.patientName} />
+            )}
+            <DetailRow
+              label={personal ? w('Source', 'المصدر') : w('Doctor', 'الطبيب')}
+              value={personal ? w('Personal reminder', 'تذكير شخصي') : rx.doctorName}
+            />
             {!personal && (
-              <Copy muted>
-                {rx.doctorSpecialty || w('Specialty not recorded', 'التخصص غير مسجّل')}
-              </Copy>
+              <DetailRow
+                label={w('Specialty', 'التخصص')}
+                value={
+                  rx.doctorSpecialty
+                    ? specialtyLabel(rx.doctorSpecialty, language)
+                    : w('Not recorded', 'غير مسجّل')
+                }
+              />
             )}
             <Copy muted>
               {personal
@@ -131,33 +145,14 @@ export function MedicineScreen({
               {w('Planned end', 'النهاية المحددة')}:{' '}
               {rx.endDate ? displayDate(rx.endDate, language) : t('noEndDate')}
             </Copy>
-            {rx.notes && <Copy>{rx.notes}</Copy>}
+            {rx.notes && <DetailRow label={w('Notes', 'ملاحظات')} value={rx.notes} />}
           </Card>
           {rx.medications
             .filter((drug) => !medicationId || drug.id === medicationId)
             .map((drug) => (
               <Card key={drug.id}>
-                <Copy heading>{drug.drugName}</Copy>
-                <Copy bold>{drug.dosage}</Copy>
+                <MedicineSummary drug={drug} showInstructions />
                 {!drug.active && <StatusBadge status="inactive" />}
-                <Copy>
-                  {drug.instructions ||
-                    w('No additional instructions recorded.', 'لا توجد تعليمات إضافية مسجّلة.')}
-                </Copy>
-                {drug.schedules.map((slot) => (
-                  <React.Fragment key={slot.id}>
-                    <Copy bold>
-                      {t(slot.frequency)}
-                      {slot.frequency !== 'as_needed'
-                        ? ' · ' + displayTime(slot.time, language)
-                        : ''}
-                    </Copy>
-                    {slot.frequency === 'specific_days' && (
-                      <Copy muted>{slot.days.map((day) => days[day - 1]).join(' · ')}</Copy>
-                    )}
-                    {slot.frequency === 'as_needed' && <Copy muted>{t('asNeededBody')}</Copy>}
-                  </React.Fragment>
-                ))}
                 <Copy muted>
                   {w('Medicine ends', 'نهاية الدواء')}:{' '}
                   {medicationEnd(rx, drug)
