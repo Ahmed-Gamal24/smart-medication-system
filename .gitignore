@@ -60,3 +60,6 @@ mobile/.preview-signing/
 .gradle/
 .cxx/
 __pycache__/
+
+# Native push client configuration belongs to the deployment environment.
+mobile/google-services.json

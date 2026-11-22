@@ -307,7 +307,8 @@ for explicit acceptance or rejection. Both cold and warm taps resolve the notifi
 through the API; a payload alone cannot grant access. Care request push is independent
 of remote medication delivery and uses its own Android channel. Enable it from Alerts.
 
-Outside-app delivery requires an EAS project ID in the build, valid platform push
+Outside-app delivery requires an EAS project ID in the build, `GOOGLE_SERVICES_JSON`
+pointing to the Android Firebase client file for that application ID, valid platform push
 credentials and a reachable backend with `PUSH_ENABLED=true` and jobs enabled. The
 local preview has no invented provider credentials: when unavailable the UI explains
 that limitation and keeps requests visible inside the app. Update backend through

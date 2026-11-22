@@ -18,6 +18,9 @@ module.exports = {
     },
     android: {
       allowBackup: false,
+      ...(process.env.GOOGLE_SERVICES_JSON
+        ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }
+        : {}),
       versionCode: 7,
       blockedPermissions: [
         'android.permission.RECORD_AUDIO',
@@ -69,6 +72,7 @@ module.exports = {
     extra: {
       buildChannel: build.channel,
       apiOrigin: build.apiOrigin,
+      androidPushConfigured: Boolean(process.env.GOOGLE_SERVICES_JSON),
       ...(process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {}),
     },
   },

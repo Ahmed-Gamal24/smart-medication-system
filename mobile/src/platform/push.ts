@@ -1,3 +1,4 @@
+import { hasPushConfiguration } from '../core/pushConfiguration';
 import { privateStorage } from './storage';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
@@ -5,7 +6,7 @@ import * as Notifications from 'expo-notifications';
 import type { ApiClient } from '../core/client';
 
 export function pushBuildConfigured(): boolean {
-  return Boolean(Constants.expoConfig?.extra?.eas?.projectId);
+  return hasPushConfiguration(Constants.expoConfig?.extra, Platform.OS);
 }
 export async function enablePush(
   api: ApiClient,
