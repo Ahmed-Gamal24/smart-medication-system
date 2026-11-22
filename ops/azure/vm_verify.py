@@ -61,26 +61,41 @@ def transport_checks(origin):
 @contextmanager
 def tunnel(port=0):
     values = load('vm-outputs.json')
-    with socket.socket() as available:
-        available.bind(('127.0.0.1', port))
-        port = available.getsockname()[1]
+    try:
+        with socket.socket() as available:
+            available.bind(('127.0.0.1', port))
+            port = available.getsockname()[1]
+    except OSError:
+        raise SystemExit('Local owner port is unavailable. Close the existing tunnel or choose --port 18081.') from None
     args = ['ssh', *ssh_options(), '-N', '-o', 'ExitOnForwardFailure=yes',
+            '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=2',
             '-L', f'127.0.0.1:{port}:127.0.0.1:8080', values['adminUsername'] + '@' + values['publicIp']]
     with (PRIVATE / 'ssh-tunnel.log').open('a') as log:
         process = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=log)
         try:
-            for _ in range(50):
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
                 if process.poll() is not None:
-                    raise SystemExit('Verified SSH tunnel failed; see the private tunnel log.')
+                    raise SystemExit('SSH connection failed. If your network IP changed, run '
+                                     'python3 ops/azure/vm_owner.py --refresh-ip. '
+                                     'Details: .local-build/azure-staging/ssh-tunnel.log')
                 try:
                     with socket.create_connection(('127.0.0.1', port), timeout=0.2):
                         break
                 except OSError:
                     time.sleep(0.2)
+            else:
+                raise SystemExit('SSH connection timed out before the owner port opened. '
+                                 'If your network IP changed, use vm_owner.py --refresh-ip.')
             yield 'http://127.0.0.1:' + str(port)
         finally:
-            process.terminate()
-            process.wait(timeout=15)
+            if process.poll() is None:
+                process.terminate()
+            try:
+                process.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
 
 
 def private_checks():

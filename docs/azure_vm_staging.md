@@ -148,8 +148,24 @@ Keep that terminal open and visit `http://localhost:18080/admin/`. The helper us
 pinned host identity and opens only a loopback tunnel; it writes the new staging login
 to `.local-build/azure-staging/owner-login.env` without printing credentials. The earlier
 development owner file is unrelated. Ctrl+C closes only the owner connection; Azure
-services keep running. A changed operator IP requires an NSG/storage firewall update through
-Azure management, not opening SSH/admin access to everyone.
+services keep running. Wait for the helper to print `Owner dashboard:` before opening
+the URL. A failed or disconnected tunnel now exits instead of displaying a working link.
+
+If your home network, mobile hotspot, or VPN changes your public IPv4, refresh the
+existing SSH allow rule with your Azure sign-in and then connect:
+
+```bash
+python3 ops/azure/vm_owner.py --refresh-ip
+```
+
+This replaces the existing `operator-ssh` source with your current public IPv4 `/32`;
+it never opens SSH or the dashboard to the Internet. It also updates the private VM
+deployment inputs. It does not change the Blob storage firewall; update that separately
+through Azure management if you need direct operator backup access from the new network.
+Azure can take a short time to apply a network-rule change; rerun the command if the
+first connection times out. Azure sign-in is only needed for `--refresh-ip`.
+If port 18080 is already occupied, close the earlier tunnel or run
+`python3 ops/azure/vm_owner.py --port 18081` and use the printed URL.
 
 After the release gates pass, build the remote preview APK with the actual HTTPS origin
 in both `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_ACCOUNT_ORIGIN`, following
