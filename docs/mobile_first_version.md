@@ -1,12 +1,29 @@
-# First mobile version — 0.6.0
+# First mobile version — 0.7.0
 
-Implementation checkpoint, 21 November 2026 (Cairo). The live mobile application is
+Implementation checkpoint, 22 November 2026 (Cairo). The live mobile application is
 React Native/Expo in `mobile/`. Its screens implement the visual direction in
 `product-design/next/`; that directory remains a separate browser prototype with fictional
 data. The earlier `design/` export was removed at the owner's request.
 
 This is an internal test version. Public launch still requires the device and
 operational acceptance in [release validation](release_validation.md).
+
+## Clinics, request notifications and offline reads (0.7.0)
+
+Clinic saves keep input and expose validation/permission/version failures, with Arabic
+phone normalization. Discovery includes published approved doctors across the system;
+prior medical consent is not required. Patients get explicit doctor request review,
+pending indicators and owner-authorized navigation from a phone notification.
+
+A patient synchronizes complete prescriptions to protected local storage and can read
+them after reopening offline. The saved copy shows its synchronization time, and Settings
+offers an explicit refresh. Previously enabled Android alarms continue locally; reopening
+restores the cached recurrence without a server refresh. New prescriptions and external
+changes require reconnection. Force-stop and permission restrictions still apply.
+
+Upgrade the backend through **V18** alongside the app. Outside-app request push needs a
+real EAS project/platform credentials and enabled backend; the local preview states when
+unavailable. See [the behavior, contracts and update guide](clinic_requests_and_offline_care.md).
 
 ## Egyptian selections and clearer records (0.6.0)
 
@@ -231,11 +248,11 @@ committed to GitHub. A fresh clone can rebuild it using
 [the preview instructions](mobile_preview.md). This checkpoint includes both ARM64 and
 x86_64 native libraries; use `adb -e` to select an emulator when a phone is also attached.
 
-The verified APK produced for this checkpoint is **59,130,504 bytes** (56.4 MiB),
-version **0.6.0** (Android version code 6), ARM64/x86_64, built on 21 November 2026. SHA-256:
+The verified APK produced for this checkpoint is **59,165,700 bytes** (56.4 MiB),
+version **0.7.0** (Android version code 7), ARM64/x86_64, built on 22 November 2026. SHA-256:
 
 ```text
-9323a9e1af4d67e794d598a307741d6e14b848c73d802acba5306cea69b5a5f4
+21ff76d1c8fffbcc25e29dd44eefdf65d362d61008986ec4a9013aaf6de73deb
 ```
 
 Its certificate matches the previous local preview, so `adb install -r` can update
@@ -245,7 +262,7 @@ backup/debugging, 16 KB ZIP and all 44 native libraries' ELF LOAD/RELRO checks. 
 Android 7 Java-time backport and private reminder receiver/restoration actions are
 present. These checks do not establish delivery or behavior on a physical device.
 Metadata and checksum files sit beside the APK. The native alignment report is
-`.local-build/egypt-apk-elf.json`; its APK hash binds it to this artifact.
+`mobile/artifacts/smart-medication-local-preview.apk.native-alignment.json`; its APK hash binds it to this artifact.
 
 Register separate test accounts. Verify email through Mailpit. A doctor needs operator
 approval and accepted patient consent; there are no default administrator credentials.
@@ -253,24 +270,24 @@ Use [the authentication guide](auth_frontend_guide.md) for that workflow.
 
 ## Verification and limits
 
-Current automated evidence: TypeScript passed; **74 mobile tests**, **170 Java tests**
+Current automated evidence: TypeScript passed; **87 mobile tests**, **175 Java tests**
 and both Android/iOS Hermes exports passed. Native recurrence verification passed
 **743 assertions**. The Java suite ran on a fresh disposable PostgreSQL 14 cluster,
 including migration, authorization and directory concurrency/privacy checks.
 
 The browser review renders actual React Native components using isolated fictional
-API/storage adapters. Its **49 snapshots** cover existing clinical journeys, directory
+API/storage adapters. Its **54 snapshots** cover existing clinical journeys, directory
 list/map selection, independent branches, private profile preview, Arabic/English,
 320px widths and doubled browser text, with no runtime exceptions. It does not replace
-native or real-server testing. The exported Android/iOS runtime maps contain 2,287 source
+native or real-server testing. The exported Android/iOS runtime maps contain 2,303 source
 entries and exclude review adapters and the documented build-tool advisory packages.
 Linux bundle compilation does not establish an iOS native build or iPhone behavior.
 
-The exact APK also passed targeted Android API 35 emulator journeys against the
-isolated real API: location denial, services off, nearest-branch selection from an
-injected GPS fix, and saving a GPS-positioned private clinic. Cairo timezone was
-preserved while the phone was configured for Asia/Amman. These tests used fictional
-records and do not establish physical GPS accuracy.
+The exact native Java sources passed **85 alarm assertions** in a disposable API 35
+QA package, including secure lock-screen privacy, actual alarm-stream playback,
+snooze/intake and saved-plan restoration after OS cancellation. Permissions were
+pregranted in that QA package. Final-APK/API evidence and the earlier 0.6 location
+checks are separately scoped in [release evidence](production_readiness.md).
 
 See [release evidence](production_readiness.md) for the native APK and isolated API
 checks. Physical Android/iOS, screen-reader and native font-scaling acceptance remain

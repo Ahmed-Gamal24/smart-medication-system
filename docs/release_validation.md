@@ -103,3 +103,31 @@ Additional 0.6.0 checks:
   native splash, font/session loading and offline restart without an Expo placeholder.
 - Review labeled medicine, prescription and doctor cards in Arabic/English with long
   names and large system text; all instructions and additional medicines remain reachable.
+
+Additional 0.7.0 checks:
+
+- Rebuild the backend and upgrade an existing V17 database to V18 without resetting it.
+  Preserve a pending doctor request and verify its backfilled notification belongs to
+  the patient and links to that request.
+- Create/edit an Arabic clinic with several visiting days and overnight hours. Test a
+  copied phone number containing Arabic digits/direction marks, rejected fields,
+  a denied account, stale revision and an unavailable/older server. Keep form input.
+- Search with two published doctors, consent to only one, and find both. The unrelated
+  doctor must still be denied access to the patient's clinical record.
+- Enable request notifications on a configured physical phone. Verify a real push with
+  the app foregrounded, backgrounded and closed; tapping opens the correct request.
+  Review and explicitly accept/decline. Resolve a queued request before transmission
+  and verify no outdated push is sent. Disabling medication reminders must retain care
+  delivery; the Android channels are separate.
+- Synchronize a patient's complete treatment, disconnect the API/internet, close/reopen
+  and read medicines, prescription lists and a previously unopened full prescription.
+  Display last synchronization time and keep another account's records inaccessible.
+- Interrupt local-cache writing and verify the last complete copy survives. Sign out
+  and verify both storage slots (including failed writes) and local alarms are removed.
+- Enable local medication alarms online, cancel OS scheduling or force-stop, reopen
+  offline and verify the persisted plan rearms. Alarms cannot run while Android keeps
+  the package force-stopped. Revoked exact-alarm/notification permissions must not be
+  labeled as ready. Verify ringing, snooze and existing confirmation outbox on devices.
+- Verify reconnection updates the saved copy. After an ambiguous refresh-token delivery,
+  retain read-only patient data and alarms, require a separate sign-in and never replay
+  the possibly consumed token. Explicit invalid/revoked credentials still end the session.

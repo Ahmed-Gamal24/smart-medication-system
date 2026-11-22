@@ -4,6 +4,94 @@ This document tracks the implementation toward a tested backend, React Native ap
 and distributable release. Work continues through the stages below. A successful
 build alone does not mean that a live service or app-store submission is ready.
 
+## Clinics, access-request notifications and offline care — 0.7.0, 2026-11-22 (Cairo)
+
+Clinic submissions normalize copied Arabic phone digits/direction marks, keep entered
+values on failure and show actionable field/permission/version/service errors instead
+of the generic Arabic “try again.” Tests save/edit Arabic clinics with multiple/overnight
+hours, and prove that directory search finds unlinked published doctors without granting
+medical-record access. The original generic failure alone did not establish which
+server/contract the user was running; rebuild the API and update the app together.
+
+V18 adds patient-owned doctor request notifications/direct relation references and a
+medication push preference on device registrations. Existing pending requests receive
+notices during upgrade. Acceptance/rejection resolves notices; delivery rechecks current
+consent state, request timestamp and doctor approval. The patient gets a request banner,
+bell count and direct review from notification taps. Android care and medication push
+channels are separate. Local medication alarms do not require deleting care registrations.
+Outside-app push still requires actual Expo/FCM/APNs credentials and an enabled reachable
+backend; the local preview explains when it is not configured. No actual provider push
+on a physical phone is claimed.
+
+Patient snapshots cover complete bounded treatment pages and full prescription children,
+protected and scoped to the account. A two-slot publication scheme preserves the previous
+copy after failed writes and tracks partial allocations for logout cleanup. Saved reads
+survive offline restarts and display synchronization time. Other roles/shared records
+are not cached. An ambiguous token-refresh failure preserves the offline patient identity
+and local alarms without replaying a potentially consumed refresh token. Reopening the
+same account also restores the persisted Android recurrence/snoozes before any network
+refresh, while actual OS permissions determine readiness. Force-stop still suppresses
+alarms until the app is opened again.
+
+Final backend source passed **175 tests** against a disposable PostgreSQL 14 cluster.
+**87 mobile tests**, TypeScript and **743 native recurrence assertions** passed.
+Browser review passed **54 snapshots**, including offline reloads and focused access
+request review/acceptance. Android/iOS JS exports and the **2,303-entry** runtime check
+passed on the final application source. The actual native source map contains **1,156**
+entries and passed the same runtime exclusions.
+
+The final universal local APK is **0.7.0 / Android 7**, **59,165,700 bytes**, built
+22 November 2026, ARM64/x86_64, with embedded `http://127.0.0.1:8080`. SHA-256:
+
+```text
+21ff76d1c8fffbcc25e29dd44eefdf65d362d61008986ec4a9013aaf6de73deb
+```
+
+It retains the previous preview certificate. Package/transport/permission/backup/debugging
+checks, packaged fonts and 16 KB ZIP checks passed. **44 native libraries** also passed
+ELF LOAD/RELRO alignment checks; the adjacent artifact report is bound to this APK hash.
+The build records base revision `096c3e1e0229141b3b05919c0fb6c1e5c6ccad08`, source hash
+`bc4cbe93c394b1dbd1d8c25746e5badd2c889e6c9e7a737efcccb4c943c9691b` and application
+hash `e8949a271490831b117cd583b5b6327988fc7fd0c75d6bdda676eb7e9893d845`.
+The native source map and R8 mapping were retained in `.local-build/care-fixes-release-native-debug/`.
+The final artifact's source fingerprints were checked against the working tree.
+
+A dedicated Android 15/API 35 AVD passed **85 native alarm assertions** against
+the exact Java module sources in a disposable QA package. Checks include secure
+lock-screen privacy, actual alarm-stream playback, snooze, explicit offline intake,
+bounded ringing and same-account rearming after simulated OS cancellation. Permissions
+were pregranted only in that QA package. Evidence is retained in
+`.local-build/care-fixes-device-qa/native-alarm/`. This does not establish physical
+speaker delivery, OEM behavior or an iPhone build.
+
+The isolated existing V17 synthetic database upgraded to V18, preserved its pending
+request and backfilled a notification with the correct relation reference. Evidence is
+`.local-build/care-fixes-device-qa/migration-evidence.json`; no user database was modified.
+The final APK was installed on that API 35 x86_64 AVD and its installed bytes matched
+SHA-256 `21ff76d1c8fffbcc25e29dd44eefdf65d362d61008986ec4a9013aaf6de73deb`.
+The real API found the published doctor before consent, rejected their clinical read,
+and accepted an Arabic clinic with multiple/overnight days. The native doctor used an
+injected GPS fix to create a private Cairo clinic; the API confirmed its coordinates/governorate and `Africa/Cairo` timezone while the phone
+was set to `Asia/Amman`. No physical GPS accuracy is claimed. The native patient
+journey found that doctor, opened the specific pending request and explicitly accepted it.
+After synchronization, the QA removed ADB API forwarding, disabled Wi-Fi/data,
+force-stopped and reopened the APK. Medicines, prescription lists and a previously
+unopened full record remained readable; the persisted future OS alarm was rearmed.
+The actual preview's ten-second test started its foreground service and an audio
+player on `USAGE_ALARM` without an API or network. This test used an emulator with
+no host audio output, so it verifies playback state, not a physical speaker.
+
+Evidence is retained under `.local-build/care-fixes-device-qa/`, including the
+installed-artifact, migration, real-API, clinic-GPS, patient-online, patient-offline and
+offline-alarm JSON reports and screenshots. `release-evidence.json` binds these to
+the APK metadata and tested backend JAR hash. The AVD uses **4 KB** pages; static
+16 KB alignment is separate from running on a 16 KB device. No real patient record, physical phone,
+iPhone build or provider-delivered push was used. Outside-app request delivery still
+requires actual provider configuration and physical-device acceptance.
+
+For contracts, update commands, exact offline limits and provider configuration, see
+[the 0.7 guide](clinic_requests_and_offline_care.md).
+
 ## Egyptian clinic discovery and readable records — 0.6.0, 2026-11-21 (Cairo)
 
 Medicine and prescription cards now use labeled fields for the medicine, dosage,

@@ -1796,13 +1796,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"token\": \"ExpoPushToken[replaceWithRealDeviceToken]\",\n  \"platform\": \"android\"\n}",
+              "raw": "{\n  \"token\": \"ExpoPushToken[replaceWithRealDeviceToken]\",\n  \"platform\": \"android\",\n  \"medicationEnabled\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "For local alarms/care request push use medicationEnabled=false. Omit or set true only for remote medication delivery. Requires a real provider token, enabled backend and verified email."
           },
           "response": []
         },
@@ -1848,6 +1849,80 @@
                   "type": "string"
                 }
               ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Pending doctor requests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctor-patient-relations/pending",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Patient-owned count and latestId. Directory visibility and clinical consent remain independent."
+          },
+          "response": []
+        },
+        {
+          "name": "Open one doctor request",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctor-patient-relations/{{relationId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Resolve a request from a patient-owned notification doctorRelationId. Review current status and explicitly accept/reject using the relationship update endpoint."
+          },
+          "response": []
+        },
+        {
+          "name": "Keep care push and disable remote medication alerts",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/push-devices/preferences",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Updates only the authenticated session registrations. Keeps care request notifications eligible while local medication alarms are in use.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"medicationEnabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "response": []

@@ -51,7 +51,7 @@ The named database volume survives `down`. For an intentionally disposable local
 installation only, `docker compose down --volumes` deletes its database permanently.
 
 The redesigned first mobile version is implemented in `mobile/`; `product-design/` is
-the separate interactive reference. See [version 0.6.0 and installation](docs/mobile_first_version.md)
+the separate interactive reference. See [version 0.7.0 and installation](docs/mobile_first_version.md)
 and [doctor workspace, dose reports and Android alarm verification](docs/doctor_workspace_and_alarms.md).
 
 ## Mobile development
@@ -123,3 +123,6 @@ operator identity, privacy/retention terms, provider credentials, physical devic
 and signed store builds must be completed before public launch. See the [deployment and recovery runbook](docs/deployment.md) and
 [hardware protocol](docs/hardware_protocol.md). Current implementation,
 verification and remaining work are tracked in [production_readiness.md](docs/production_readiness.md).
+
+Clinic submission, global discovery, request notifications and offline patient care are
+described in the [0.7 update and verification guide](docs/clinic_requests_and_offline_care.md).
