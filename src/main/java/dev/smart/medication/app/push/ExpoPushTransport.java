@@ -37,6 +37,12 @@ public class ExpoPushTransport {
     }
 
     public Result send(String token, String notificationId, String language) throws Exception {
+        return send(token, notificationId, language, "system");
+    }
+
+    public Result send(String token, String notificationId, String language, String type)
+            throws Exception {
+        boolean request = "doctor_request".equals(type);
         boolean arabic = "ar".equals(language);
         var response =
                 post(
@@ -45,18 +51,27 @@ public class ExpoPushTransport {
                                 "to",
                                 token,
                                 "title",
-                                arabic ? "دواك" : "Dawak",
+                                request
+                                        ? (arabic ? "طلب مشاركة من طبيب" : "Doctor access request")
+                                        : (arabic ? "دواك" : "Dawak"),
                                 "body",
-                                arabic
-                                        ? "لديك تحديث عن الرعاية. افتح التطبيق للاطلاع على"
-                                              + " التفاصيل."
-                                        : "You have a medication update. Open the app for details.",
+                                request
+                                        ? (arabic
+                                                ? "افتح الطلب لمراجعة الطبيب وقبول أو رفض مشاركة"
+                                                        + " سجلك."
+                                                : "Open the request to review the doctor and accept"
+                                                        + " or decline record sharing.")
+                                        : arabic
+                                                ? "لديك تحديث عن الرعاية. افتح التطبيق للاطلاع على"
+                                                        + " التفاصيل."
+                                                : "You have a medication update. Open the app for"
+                                                        + " details.",
                                 "data",
                                 Map.of("notificationId", notificationId),
                                 "sound",
                                 "default",
                                 "channelId",
-                                "medication",
+                                request ? "care-requests" : "medication",
                                 "ttl",
                                 3600));
         if (response.statusCode() != 200) return httpFailure(response.statusCode());

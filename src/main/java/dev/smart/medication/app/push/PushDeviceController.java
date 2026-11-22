@@ -31,6 +31,12 @@ public class PushDeviceController {
         return devices.own();
     }
 
+    @PutMapping("/preferences")
+    public ResponseEntity<Void> preferences(@Valid @RequestBody PushDevices.Preferences request) {
+        devices.preferences(request);
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> remove(@PathVariable UUID id) {
         devices.remove(id);

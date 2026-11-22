@@ -24,13 +24,13 @@ public class NotificationService {
     }
 
     public List<Notification> getAllNotifications() {
-        return notificationRepository.findByUserId(
+        return notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(
                 current.id(), dev.smart.medication.app.common.ListWindow.request());
     }
 
     public List<Notification> getNotificationsByUserId(UUID userId) {
         current.requireSelf(userId);
-        return notificationRepository.findByUserId(
+        return notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(
                 userId, dev.smart.medication.app.common.ListWindow.request());
     }
 

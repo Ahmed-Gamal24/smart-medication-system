@@ -17,6 +17,16 @@ public class NotificationResponse {
     private OffsetDateTime createdAt;
     private OffsetDateTime readAt;
 
+    private UUID doctorRelationId;
+
+    public UUID getDoctorRelationId() {
+        return doctorRelationId;
+    }
+
+    public void setDoctorRelationId(UUID value) {
+        doctorRelationId = value;
+    }
+
     public UUID getId() {
         return id;
     }
