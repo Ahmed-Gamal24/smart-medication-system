@@ -24,6 +24,7 @@ import { normalizeDigits } from '../../../core/treatment';
 import type { RouteParams } from '../../../core/navigation';
 import { useDeviceLocation } from '../useDeviceLocation';
 import { validClinic } from '../model';
+import { clinicPayload, clinicFailure } from '../clinicForm';
 import type { ClinicWrite, Practice } from '../types';
 import { ClinicMap } from '../components/ClinicMap';
 export function ClinicEditorScreen({ clinicId, onDone }: RouteParams & { onDone: () => void }) {
@@ -46,6 +47,7 @@ export function ClinicEditorScreen({ clinicId, onDone }: RouteParams & { onDone:
     hours: [],
   });
   const [conflict, setConflict] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [loaded, setLoaded] = useState(!clinicId),
     [showMap, setShowMap] = useState(false),
     [manual, setManual] = useState(false);
@@ -61,8 +63,10 @@ export function ClinicEditorScreen({ clinicId, onDone }: RouteParams & { onDone:
       setLatitude(String(clinic.latitude));
       setLongitude(String(clinic.longitude));
       setLoaded(true);
+    } else if (!practice.loading && !clinicId) {
+      setLoaded(true);
     }
-  }, [practice.data, id, loaded]);
+  }, [practice.data, practice.loading, clinicId, id, loaded]);
   const field = <K extends keyof ClinicWrite>(key: K, next: ClinicWrite[K]) =>
     setValue((previous) => ({ ...previous, [key]: next }));
   const coordinates = (point: { latitude: number; longitude: number }) => {
@@ -72,7 +76,9 @@ export function ClinicEditorScreen({ clinicId, onDone }: RouteParams & { onDone:
   };
   const save = () =>
     run(async () => {
-      if (!validClinic(value))
+      setSaveError('');
+      const payload = clinicPayload(value);
+      if (!validClinic(payload))
         throw new UserFacingError(
           w(
             'Complete clinic details, select its location and at least one visiting day with different opening and closing times.',
@@ -80,11 +86,11 @@ export function ClinicEditorScreen({ clinicId, onDone }: RouteParams & { onDone:
           ),
         );
       try {
-        await api.request('/api/my-practice/clinics/' + id, 'PUT', value);
+        await api.request('/api/my-practice/clinics/' + id, 'PUT', payload);
         onDone();
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) setConflict(true);
-        throw error;
+        setSaveError(clinicFailure(error, language === 'ar'));
       }
     });
   if (!loaded)
@@ -106,6 +112,7 @@ export function ClinicEditorScreen({ clinicId, onDone }: RouteParams & { onDone:
       <Copy heading>
         {clinicId ? w('Edit clinic', 'تعديل العيادة') : w('Add a clinic', 'إضافة عيادة')}
       </Copy>
+      {!!saveError && <Notice tone="warning">{saveError}</Notice>}
       {conflict && (
         <Notice tone="warning">
           <Copy>

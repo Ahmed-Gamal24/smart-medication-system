@@ -69,8 +69,8 @@ export function DirectoryScreen({ navigate }: { navigate: Navigate }) {
       <Copy heading>{w('Find a doctor', 'ابحث عن طبيب')}</Copy>
       <Copy muted>
         {w(
-          'Choose a specialty and area, then contact the clinic.',
-          'اختار التخصص والمنطقة، وتواصل مع العيادة المناسبة.',
+          'Find published clinics from all approved doctors, whether or not you share your record with them.',
+          'ابحث بين العيادات المنشورة لكل الأطباء المعتمدين، سواء شاركت سجلك معهم من قبل أو لا.',
         )}
       </Copy>
       <Button

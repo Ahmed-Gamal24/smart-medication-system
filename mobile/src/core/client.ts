@@ -5,11 +5,13 @@ export class UserFacingError extends Error {}
 export class ApiError extends Error {
   status: number;
   retryAfter: number;
-  constructor(status: number, message: string, retryAfter = 0) {
+  fields: string[];
+  constructor(status: number, message: string, retryAfter = 0, fields: string[] = []) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.retryAfter = retryAfter;
+    this.fields = fields;
   }
 }
 
@@ -167,6 +169,7 @@ export class ApiClient {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       if (!response.ok) {
+        let fields: string[] = [];
         let detail =
           response.status >= 500
             ? 'The service is temporarily unavailable.'
@@ -175,6 +178,8 @@ export class ApiClient {
           try {
             const problem = await response.json();
             if (typeof problem.detail === 'string') detail = problem.detail;
+            if (problem.errors && typeof problem.errors === 'object')
+              fields = Object.keys(problem.errors).slice(0, 30);
           } catch {
             /* No diagnostics are shown to users. */
           }
@@ -183,6 +188,7 @@ export class ApiClient {
           response.status,
           detail,
           Number(response.headers.get('Retry-After')) || 0,
+          fields,
         );
       }
       if (response.status === 204) return undefined as T;

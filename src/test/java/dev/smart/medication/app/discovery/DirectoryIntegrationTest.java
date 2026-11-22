@@ -78,6 +78,49 @@ class DirectoryIntegrationTest {
     }
 
     @Test
+    void directoryIncludesUnrelatedDoctorsAndNeverGrantsClinicalAccess() throws Exception {
+        for (JsonNode d : List.of(doctor, other)) {
+            call("PUT", "/api/my-practice/visibility", Map.of("visible", true), d, 200);
+            call(
+                    "PUT",
+                    "/api/my-practice/clinics/" + UUID.randomUUID(),
+                    clinic("Cairo", 30, 31, true, 0),
+                    d,
+                    200);
+        }
+        // Only one is linked; both must be found by this patient.
+        jdbc.update(
+                "insert into doctor_patient_relations(id,doctor_user_id,patient_user_id,status)"
+                        + " values(gen_random_uuid(),?,?,'accepted')",
+                id(doctor),
+                id(patient));
+        assertThat(search().get("items").size()).isEqualTo(2);
+        call("GET", "/api/doctor-directory/" + id(other), null, patient, 200);
+        call("GET", "/api/treatments?patientId=" + id(patient), null, other, 403);
+    }
+
+    @Test
+    void arabicClinicWithSeveralVisitingDaysCanBeSavedAndReadBack() throws Exception {
+        var value = clinic("مدينة نصر", 30.055, 31.34, false, 0);
+        value.put("name", "عيادة دكتور أحمد");
+        value.put("address", "شارع الطيران، الدور الثاني");
+        value.put("phone", "01000000001");
+        value.put(
+                "hours",
+                List.of(
+                        Map.of("day", 6, "from", "17:30", "to", "21:30"),
+                        Map.of("day", 7, "from", "20:00", "to", "02:00")));
+        String path = "/api/my-practice/clinics/" + UUID.randomUUID();
+        var saved = call("PUT", path, value, doctor, 200);
+        assertThat(saved.get("name").asText()).isEqualTo("عيادة دكتور أحمد");
+        assertThat(saved.get("hours").size()).isEqualTo(2);
+        assertThat(saved.get("timezone").asText()).isEqualTo("Africa/Cairo");
+        value.put("revision", saved.get("revision").asInt());
+        value.put("hours", json.convertValue(saved.get("hours"), List.class));
+        call("PUT", path, value, doctor, 200);
+    }
+
+    @Test
     void filteringAndNearestBranchPrecedeDoctorPagination() throws Exception {
         for (JsonNode d : List.of(doctor, other)) {
             call("PUT", "/api/my-practice/visibility", Map.of("visible", true), d, 200);
