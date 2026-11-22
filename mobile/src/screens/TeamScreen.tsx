@@ -1,3 +1,4 @@
+import { useResource } from '../components/useResource';
 import React, { useState } from 'react';
 import { Alert, Switch, View } from 'react-native';
 import { useApp } from '../AppContext';
@@ -24,9 +25,11 @@ import { PatientScanner } from '../components/PatientScanner';
 import { parsePatientCode } from '../core/patientCode';
 export function TeamScreen({
   requestOnly = false,
+  relationId,
   navigate,
 }: {
   requestOnly?: boolean;
+  relationId?: string;
   navigate?: Navigate;
 }) {
   const { api, session, t } = useApp(),
@@ -38,9 +41,14 @@ export function TeamScreen({
     [scanning, setScanning] = useState(false),
     [manual, setManual] = useState(false),
     [scanned, setScanned] = useState(false);
-  const clinical = usePage<ClinicalRelation>(!requestOnly ? '/api/doctor-patient-relations' : null);
+  const clinical = usePage<ClinicalRelation>(
+    !requestOnly && !relationId ? '/api/doctor-patient-relations' : null,
+  );
+  const focused = useResource<ClinicalRelation>(
+    relationId ? '/api/doctor-patient-relations/' + relationId : null,
+  );
   const caregivers = usePage<CaregiverRelation>(
-    !requestOnly && session?.role !== 'doctor' ? '/caregivers' : null,
+    !requestOnly && !relationId && session?.role !== 'doctor' ? '/caregivers' : null,
   );
   const change = (action: () => Promise<void>, revoking = false) => {
     const apply = () => run(action);
@@ -59,6 +67,7 @@ export function TeamScreen({
     change(async () => {
       await api.request('/api/doctor-patient-relations/' + id, 'PUT', { status });
       clinical.reload();
+      focused.reload();
     }, status === 'revoked');
   const caregiverRespond = (
     item: CaregiverRelation,
@@ -223,7 +232,18 @@ export function TeamScreen({
     );
   return (
     <Page>
-      <Copy heading>{w('Doctors and family', 'الأطباء والعائلة')}</Copy>
+      <Copy heading>
+        {relationId
+          ? w('Doctor access request', 'طلب مشاركة من طبيب')
+          : w('Doctors and family', 'الأطباء والعائلة')}
+      </Copy>
+      {relationId && (
+        <Button
+          secondary
+          title={w('All sharing requests', 'كل طلبات المشاركة')}
+          onPress={() => navigate?.('team')}
+        />
+      )}
       {session?.role === 'patient' && (
         <Button
           secondary
@@ -232,18 +252,20 @@ export function TeamScreen({
           onPress={() => navigate?.('patient-code')}
         />
       )}
-      {(clinical.loading || caregivers.loading) && <Busy />}
-      {!!(clinical.error || caregivers.error) && (
+      {(clinical.loading || caregivers.loading || focused.loading) && <Busy />}
+      {!!(clinical.error || caregivers.error || focused.error) && (
         <Empty
           title={t('connection')}
           action={t('tryAgain')}
           onPress={() => {
             clinical.reload();
+            focused.reload();
+            focused.reload();
             caregivers.reload();
           }}
         />
       )}
-      {clinical.data?.map((item) => (
+      {(relationId ? (focused.data ? [focused.data] : []) : clinical.data)?.map((item) => (
         <Card key={item.id}>
           <Copy bold>
             {session?.role === 'doctor'

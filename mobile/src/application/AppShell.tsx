@@ -1,3 +1,6 @@
+import { NotificationNavigation } from './NotificationNavigation';
+import { useResource } from '../components/useResource';
+import { AppState } from 'react-native';
 import { BrandLoading } from '../components/BrandLoading';
 import Constants from 'expo-constants';
 import React, { useEffect, useRef, useState } from 'react';
@@ -119,6 +122,17 @@ export function AppShell() {
     });
     return () => listener.remove();
   }, [navigation, owner]);
+  const [requestRevision, setRequestRevision] = useState(0);
+  const pendingRequests = useResource<{ count: number; latestId: string | null }>(
+    ready && session?.role === 'patient' ? '/api/doctor-patient-relations/pending' : null,
+    requestRevision,
+  );
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') setRequestRevision((n) => n + 1);
+    }, 20000);
+    return () => clearInterval(timer);
+  }, []);
   if (!ready) return <BrandLoading fontsReady />;
   const verified = user?.emailVerified ?? session?.emailVerified;
   const { key: _routeKey, ...routeParams } = route;
@@ -183,7 +197,7 @@ export function AppShell() {
       screen = <ProfessionalScreen navigate={navigate} />;
       break;
     case 'team':
-      screen = <TeamScreen navigate={navigate} />;
+      screen = <TeamScreen navigate={navigate} relationId={route.relationId} />;
       break;
     case 'patient-code':
       screen = (
@@ -196,7 +210,7 @@ export function AppShell() {
       screen = <TeamScreen navigate={navigate} requestOnly />;
       break;
     case 'inbox':
-      screen = <InboxScreen />;
+      screen = <InboxScreen navigate={navigate} />;
       break;
     case 'box':
       screen = <SmartBoxScreen />;
@@ -247,6 +261,7 @@ export function AppShell() {
   return (
     <SafeAreaView style={layout.safe}>
       <StatusBar style="dark" />
+      <NotificationNavigation navigate={navigate} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={layout.root}
@@ -274,9 +289,27 @@ export function AppShell() {
               style={layout.bell}
             >
               <Icon name="bell" />
+              {!!pendingRequests.data?.count && <Copy bold>{pendingRequests.data.count}</Copy>}
             </Pressable>
           )}
         </View>
+        {!!pendingRequests.data?.count && route.name !== 'team' && (
+          <View style={layout.verification}>
+            <Button
+              quiet
+              icon="people"
+              title={
+                w('Doctor access requests', 'طلبات مشاركة من أطباء') +
+                ' (' +
+                pendingRequests.data.count +
+                ')'
+              }
+              onPress={() =>
+                navigate('team', { relationId: pendingRequests.data?.latestId || undefined })
+              }
+            />
+          </View>
+        )}
         {session?.reauthenticationRequired && route.name !== 'reauthenticate' && (
           <View style={layout.verification}>
             <Copy>
