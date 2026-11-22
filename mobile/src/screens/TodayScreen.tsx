@@ -1,3 +1,4 @@
+import { OfflineNotice } from '../components/OfflineNotice';
 import React, { useEffect, useState } from 'react';
 import { Alert, AppState, Pressable, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
@@ -255,6 +256,9 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
   };
   return (
     <Page>
+      {(doses.offline || profiles.offline) && (
+        <OfflineNotice savedAt={doses.savedAt || profiles.savedAt} />
+      )}
       <Copy muted>
         {w('Hello', 'أهلًا')} {user?.fullName?.split(' ')[0] || ''}
       </Copy>
@@ -308,7 +312,10 @@ export function TodayScreen({ navigate }: { navigate: Navigate }) {
       {!!doses.error && (
         <Empty
           title={t('connection')}
-          body={w('Reconnect to load your current doses.', 'اتصل بالإنترنت لعرض الجرعات الحالية.')}
+          body={w(
+            'Saved local alarms keep working. You can read saved medicines and prescriptions in My medicines; reconnect to refresh today’s shared dose history.',
+            'المنبهات المحلية المحفوظة مستمرة. تقدر تشوف أدويتك وروشتاتك في «أدويتي»، واتصل بالإنترنت لتحديث سجل جرعات النهارده.',
+          )}
           action={t('tryAgain')}
           onPress={doses.reload}
         />

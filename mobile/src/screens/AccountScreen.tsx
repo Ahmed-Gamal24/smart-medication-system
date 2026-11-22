@@ -1,3 +1,4 @@
+import { OfflineCareStatus } from '../components/OfflineCareStatus';
 import Constants from 'expo-constants';
 import React, { useEffect, useState } from 'react';
 import { Alert, AppState, Linking, Platform, View } from 'react-native';
@@ -155,6 +156,7 @@ export function AccountScreen({ navigate }: { navigate: Navigate }) {
           />
         </>
       )}
+      {section === 'main' && <OfflineCareStatus />}
       {section === 'reminders' && session?.role === 'patient' && (
         <>
           <Card>

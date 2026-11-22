@@ -1,5 +1,6 @@
 export type Role = 'patient' | 'caregiver' | 'doctor_pending' | 'doctor' | 'admin';
 export type Session = {
+  reauthenticationRequired?: boolean;
   accessToken: string;
   refreshToken: string;
   tokenType: 'Bearer';
@@ -88,6 +89,7 @@ export type Medication = {
   active: boolean;
 };
 export type Notification = {
+  doctorRelationId?: string | null;
   id: string;
   type: string;
   title: string;

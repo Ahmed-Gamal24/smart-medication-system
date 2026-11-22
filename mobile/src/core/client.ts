@@ -105,6 +105,11 @@ export class ApiClient {
     const before = this.session,
       generation = this.generation;
     if (!before) throw new ApiError(401, 'Sign in to continue.');
+    if (before.reauthenticationRequired)
+      throw new ApiError(
+        0,
+        'Sign in again to synchronize. Saved patient records remain available.',
+      );
     try {
       const result = await this.send<T>(path, method, body, before.accessToken);
       if (generation !== this.generation)
@@ -141,8 +146,16 @@ export class ApiClient {
         this.changed(session);
         return session;
       } catch (error) {
-        // Delivery of a refresh request can be ambiguous after a network failure. Do not replay it.
-        if (generation === this.generation) await this.clear();
+        // Do not replay an ambiguously consumed refresh token. Keep the offline patient identity
+        // and local alarms; a separate sign-in is required to resume network synchronization.
+        if (generation === this.generation) {
+          if (error instanceof ApiError && error.status === 0 && before.role === 'patient') {
+            const offline = { ...before, reauthenticationRequired: true };
+            await this.persist(offline, generation);
+            this.session = offline;
+            this.changed(offline);
+          } else await this.clear();
+        }
         throw error;
       }
     })();

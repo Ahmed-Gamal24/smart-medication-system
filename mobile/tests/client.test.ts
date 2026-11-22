@@ -93,7 +93,7 @@ test('logout during refresh cannot restore the signed-out session', async () => 
   assert.equal(await storage.get('session'), null);
 });
 
-test('an ambiguous refresh network failure clears credentials instead of replaying a consumed token', async () => {
+test('an ambiguous patient refresh preserves offline identity and never replays a consumed token', async () => {
   let refreshes = 0;
   const { client } = await authenticated(async (url) => {
     if (String(url).endsWith('/auth/refresh')) {
@@ -105,7 +105,8 @@ test('an ambiguous refresh network failure clears credentials instead of replayi
   await assert.rejects(client.request('/private'), ApiError);
   await assert.rejects(client.request('/private'), ApiError);
   assert.equal(refreshes, 1);
-  assert.equal(client.current(), null);
+  assert.equal(client.current()?.reauthenticationRequired, true);
+  assert.equal(client.current()?.userId, session.userId);
 });
 
 test('a permanent confirmation rejection remains visible for review, while network failures remain pending', async () => {

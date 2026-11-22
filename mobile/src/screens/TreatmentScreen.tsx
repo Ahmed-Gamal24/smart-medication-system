@@ -1,3 +1,4 @@
+import { OfflineNotice } from '../components/OfflineNotice';
 import { DetailRow, MedicineSummary } from '../components/RecordDetails';
 import { specialtyLabel } from '../reference/catalog';
 import React, { useState } from 'react';
@@ -72,6 +73,7 @@ export function TreatmentScreen({
   const medicineList = own && !record && view === 'medicines';
   return (
     <Page>
+      {treatments.offline && <OfflineNotice savedAt={treatments.savedAt} />}
       <Copy heading>
         {record
           ? w('Treatment record', 'السجل العلاجي')

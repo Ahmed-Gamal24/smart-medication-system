@@ -119,12 +119,15 @@ export function AppShell() {
     });
     return () => listener.remove();
   }, [navigation, owner]);
-  if (!ready) return <BrandLoading fontsReady/>;
+  if (!ready) return <BrandLoading fontsReady />;
   const verified = user?.emailVerified ?? session?.emailVerified;
   const { key: _routeKey, ...routeParams } = route;
   const props = { ...routeParams, navigate };
   let screen: React.ReactNode;
   switch (route.name) {
+    case 'reauthenticate':
+      screen = <AuthScreen />;
+      break;
     case 'discover':
       screen = <DirectoryScreen navigate={navigate} />;
       break;
@@ -274,6 +277,21 @@ export function AppShell() {
             </Pressable>
           )}
         </View>
+        {session?.reauthenticationRequired && route.name !== 'reauthenticate' && (
+          <View style={layout.verification}>
+            <Copy>
+              {w(
+                'Saved patient records and local alarms remain available. Sign in again to synchronize.',
+                'سجلك المحفوظ والمنبهات المحلية متاحين. سجّل الدخول مجددًا لاستئناف المزامنة.',
+              )}
+            </Copy>
+            <Button
+              quiet
+              title={w('Sign in again', 'تسجيل الدخول مجددًا')}
+              onPress={() => navigate('reauthenticate')}
+            />
+          </View>
+        )}
         {session && !verified && route.name !== 'professional' && (
           <View style={layout.verification}>
             <Copy muted>{t('verifyBody')}</Copy>

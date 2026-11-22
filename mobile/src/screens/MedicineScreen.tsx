@@ -1,3 +1,4 @@
+import { OfflineNotice } from '../components/OfflineNotice';
 import { DetailRow, MedicineSummary } from '../components/RecordDetails';
 import { specialtyLabel } from '../reference/catalog';
 import React from 'react';
@@ -65,6 +66,7 @@ export function MedicineScreen({
     );
   return (
     <Page>
+      {treatment.offline && <OfflineNotice savedAt={treatment.savedAt} />}
       {treatment.loading && <Busy />}
       {!!treatment.error && (
         <Empty title={t('connection')} action={t('tryAgain')} onPress={treatment.reload} />

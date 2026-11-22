@@ -1,5 +1,6 @@
 import type { Role } from './types';
 export type Destination =
+  | 'reauthenticate'
   | 'discover'
   | 'doctor-public'
   | 'clinics'
@@ -28,6 +29,7 @@ export type Destination =
   | 'versions'
   | 'patient-code';
 export type RouteParams = {
+  relationId?: string;
   doctorId?: string;
   preview?: boolean;
   clinicId?: string;
