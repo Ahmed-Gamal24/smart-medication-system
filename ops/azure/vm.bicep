@@ -1,7 +1,7 @@
 targetScope = 'resourceGroup'
 
 @allowed(['francecentral', 'belgiumcentral'])
-param location string = 'francecentral'
+param location string = 'belgiumcentral'
 param namePrefix string
 param operatorIp string
 param sshPublicKey string
@@ -22,15 +22,42 @@ resource firewall 'Microsoft.Network/networkSecurityGroups@2024-05-01' = {
     securityRules: [
       {
         name: 'operator-ssh'
-        properties: { priority: 100, direction: 'Inbound', access: 'Allow', protocol: 'Tcp', sourceAddressPrefix: '${operatorIp}/32', sourcePortRange: '*', destinationAddressPrefix: '*', destinationPortRange: '22' }
+        properties: {
+          priority: 100
+          direction: 'Inbound'
+          access: 'Allow'
+          protocol: 'Tcp'
+          sourceAddressPrefix: '${operatorIp}/32'
+          sourcePortRange: '*'
+          destinationAddressPrefix: '*'
+          destinationPortRange: '22'
+        }
       }
       {
         name: 'public-https'
-        properties: { priority: 110, direction: 'Inbound', access: 'Allow', protocol: 'Tcp', sourceAddressPrefix: 'Internet', sourcePortRange: '*', destinationAddressPrefix: '*', destinationPortRange: '443' }
+        properties: {
+          priority: 110
+          direction: 'Inbound'
+          access: 'Allow'
+          protocol: 'Tcp'
+          sourceAddressPrefix: 'Internet'
+          sourcePortRange: '*'
+          destinationAddressPrefix: '*'
+          destinationPortRange: '443'
+        }
       }
       {
         name: 'certificate-http'
-        properties: { priority: 120, direction: 'Inbound', access: 'Allow', protocol: 'Tcp', sourceAddressPrefix: 'Internet', sourcePortRange: '*', destinationAddressPrefix: '*', destinationPortRange: '80' }
+        properties: {
+          priority: 120
+          direction: 'Inbound'
+          access: 'Allow'
+          protocol: 'Tcp'
+          sourceAddressPrefix: 'Internet'
+          sourcePortRange: '*'
+          destinationAddressPrefix: '*'
+          destinationPortRange: '80'
+        }
       }
     ]
   }
@@ -41,7 +68,12 @@ resource network 'Microsoft.Network/virtualNetworks@2024-05-01' = {
   tags: tags
   properties: {
     addressSpace: { addressPrefixes: ['10.43.0.0/16'] }
-    subnets: [{ name: 'host', properties: { addressPrefix: '10.43.0.0/24', serviceEndpoints: [{ service: 'Microsoft.Storage' }] } }]
+    subnets: [
+      {
+        name: 'host'
+        properties: { addressPrefix: '10.43.0.0/24', serviceEndpoints: [{ service: 'Microsoft.Storage' }] }
+      }
+    ]
   }
 }
 resource publicIp 'Microsoft.Network/publicIPAddresses@2024-05-01' = {
@@ -52,7 +84,9 @@ resource publicIp 'Microsoft.Network/publicIPAddresses@2024-05-01' = {
   properties: {
     publicIPAllocationMethod: 'Static'
     publicIPAddressVersion: 'IPv4'
-    dnsSettings: { domainNameLabel: namePrefix, domainNameLabelScope: 'ResourceGroupReuse' }
+    // Enhanced reuse-scope DNS currently fails in Belgium with a missing sysgen zone.
+    // Keep this randomly suffixed label attached to the retained static public IP.
+    dnsSettings: { domainNameLabel: namePrefix }
   }
 }
 resource nic 'Microsoft.Network/networkInterfaces@2024-05-01' = {
@@ -61,7 +95,16 @@ resource nic 'Microsoft.Network/networkInterfaces@2024-05-01' = {
   tags: tags
   properties: {
     networkSecurityGroup: { id: firewall.id }
-    ipConfigurations: [{ name: 'primary', properties: { privateIPAllocationMethod: 'Dynamic', subnet: { id: '${network.id}/subnets/host' }, publicIPAddress: { id: publicIp.id } } }]
+    ipConfigurations: [
+      {
+        name: 'primary'
+        properties: {
+          privateIPAllocationMethod: 'Dynamic'
+          subnet: { id: '${network.id}/subnets/host' }
+          publicIPAddress: { id: publicIp.id }
+        }
+      }
+    ]
   }
 }
 resource vm 'Microsoft.Compute/virtualMachines@2024-11-01' = {
@@ -74,7 +117,14 @@ resource vm 'Microsoft.Compute/virtualMachines@2024-11-01' = {
     hardwareProfile: { vmSize: vmSize }
     storageProfile: {
       imageReference: { publisher: 'Canonical', offer: 'ubuntu-24_04-lts', sku: 'server', version: 'latest' }
-      osDisk: { name: '${namePrefix}-os', createOption: 'FromImage', caching: 'ReadWrite', diskSizeGB: 32, deleteOption: 'Detach', managedDisk: { storageAccountType: 'StandardSSD_LRS' } }
+      osDisk: {
+        name: '${namePrefix}-os'
+        createOption: 'FromImage'
+        caching: 'ReadWrite'
+        diskSizeGB: 32
+        deleteOption: 'Detach'
+        managedDisk: { storageAccountType: 'StandardSSD_LRS' }
+      }
     }
     osProfile: {
       computerName: 'dawak-staging'
@@ -130,10 +180,20 @@ resource retention 'Microsoft.Storage/storageAccounts/managementPolicies@2024-01
   name: 'default'
   properties: {
     policy: {
-      rules: [{ name: 'retain-two-weeks', enabled: true, type: 'Lifecycle', definition: {
-        filters: { blobTypes: ['blockBlob'], prefixMatch: ['backups/'] }
-        actions: { baseBlob: { delete: { daysAfterModificationGreaterThan: 14 } }, version: { delete: { daysAfterCreationGreaterThan: 14 } } }
-      } }]
+      rules: [
+        {
+          name: 'retain-two-weeks'
+          enabled: true
+          type: 'Lifecycle'
+          definition: {
+            filters: { blobTypes: ['blockBlob'], prefixMatch: ['backups/'] }
+            actions: {
+              baseBlob: { delete: { daysAfterModificationGreaterThan: 14 } }
+              version: { delete: { daysAfterCreationGreaterThan: 14 } }
+            }
+          }
+        }
+      ]
     }
   }
 }
@@ -141,7 +201,10 @@ resource backupAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(vm.id, backups.id, 'backup-writer')
   scope: backups
   properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'ba92f5b4-2d11-453d-a403-e96b0029c9fe')
+    roleDefinitionId: subscriptionResourceId(
+      'Microsoft.Authorization/roleDefinitions',
+      'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
+    )
     principalId: vm.identity.principalId
     principalType: 'ServicePrincipal'
   }

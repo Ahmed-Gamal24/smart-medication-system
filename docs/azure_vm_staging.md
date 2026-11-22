@@ -1,9 +1,16 @@
 # Azure VM staging fallback
 
-Status on 22 November 2026: **prepared, not deployed**. The owner approved France, but
-App Service B1 quota and affordable VM allocation are blocked there. A read-only ARM
-validation passed for Belgium Central zone 2; its region/cost change is awaiting approval.
-Passing validation does not reserve capacity or prove that the application works live.
+Status on 22 November 2026: **live limited beta in Belgium Central, zone 2**, following
+explicit owner approval of the region/cost change. France App Service and affordable
+VM allocation were blocked for this subscription. The API origin is:
+
+https://dawak-staging-a58269c4-be.belgiumcentral.cloudapp.azure.com
+
+HTTPS, private/public access boundaries, SMTP authentication, database TLS, encrypted
+off-host backup readback/restoration and recovery after an Azure VM restart passed.
+Local evidence is retained privately under `.local-build/azure-staging/`. A small sample
+of seven fresh HTTPS readiness requests from the deployment workstation had a 335.4 ms
+median; it is not a load test or a guarantee for Egyptian mobile networks.
 
 ## Reviewed topology
 
@@ -31,15 +38,18 @@ database or encryption secrets while changing infrastructure. The old developmen
 `.local-build/dawak-owner.env` is not an input. Keep all local state and SSH/backup
 identities outside Git, with directory mode 0700 and sensitive file mode 0600.
 
-After explicit region approval, update the private manifest and `vm-parameters.json`
-consistently. The manifest selects `deploymentStrategy: vm-containers`; the parameters
+The current deployment already has private inputs; do not rerun preparation. For a
+new, separately approved deployment, `python3 ops/azure/prepare.py --vm` creates fresh
+Belgium inputs and an Ed25519 SSH key, refusing an existing private directory. It uses
+the private SMTP input described in [azure_staging.md](azure_staging.md).
+The manifest selects `deploymentStrategy: vm-containers`; the parameters
 provide `location`, `namePrefix`, `operatorIp`, `sshPublicKey`, `storageAccountName` and
 `availabilityZone`. The template accepts France and Belgium and defaults to zone 2.
 Use a distinct target resource group/name prefix when moving regions. Register
 `Microsoft.Compute`, `Microsoft.Network` and `Microsoft.Storage` first.
 
-Generate an Ed25519 operator SSH key locally in `vm-ssh-key` (public half `.pub`). Generate
-an age backup identity **locally**, using an authenticated official age release or your
+The operator SSH key is `vm-ssh-key` (public half `.pub`). Generate an age backup
+identity **locally**, using an authenticated official age release or your
 trusted OS package repository. Do not upload the age identity to the VM:
 
 ```bash
@@ -75,7 +85,20 @@ Hibernate/production privilege guards. A partial bootstrap requires inspection, 
 password reset or automatic database deletion. This helper is for initial staging;
 review an existing deployment's state before reusing it for updates.
 
-## Required release gates — still pending
+## Release gates
+
+The initial deployment passed these gates using:
+
+```bash
+python3 ops/azure/vm_verify.py private
+python3 ops/azure/vm_verify.py network
+python3 ops/azure/vm_recovery.py
+python3 ops/azure/vm_verify.py expose
+```
+
+The public phase refuses missing private/recovery/network evidence and stops the proxy
+if exposure checks fail. The initial private phase verifies the generated administrator;
+it is not a routine login test after changing that account's password.
 
 Before starting the public proxy:
 
@@ -109,16 +132,23 @@ soft deletion can retain recoverable objects for another 14 days. These are not 
 backups. Test recovery periodically and monitor failed backup services and disk use.
 The database server certificate expires after 825 days; renew it before then.
 
-Public API exposure, backup upload/restore, automatic restart behavior and real-device
-QA have **not yet passed**. Do not describe this configuration as a completed deployment.
+Public API exposure, backup upload/restore and automatic restart behavior passed.
+Physical-device QA, provider push credentials and store release remain pending. Push is
+disabled; already scheduled local medication reminders do not require a push provider.
 
 ## Owner access and Android preview
 
-Use the private `vm-outputs.json` for the actual public IP and DNS name. From the allowed
-operator network, open an SSH tunnel using `vm-ssh-key`, strict checking and the pinned
-`vm-known-hosts`, forwarding local port 18080 to `127.0.0.1:8080` on the host. Open
-`http://localhost:18080/admin/`; use the newly generated staging administrator credentials
-from private state. A changed operator IP requires an NSG/storage firewall update through
+From this checkout, run:
+
+```bash
+python3 ops/azure/vm_owner.py
+```
+
+Keep that terminal open and visit `http://localhost:18080/admin/`. The helper uses the
+pinned host identity and opens only a loopback tunnel; it writes the new staging login
+to `.local-build/azure-staging/owner-login.env` without printing credentials. The earlier
+development owner file is unrelated. Ctrl+C closes only the owner connection; Azure
+services keep running. A changed operator IP requires an NSG/storage firewall update through
 Azure management, not opening SSH/admin access to everyone.
 
 After the release gates pass, build the remote preview APK with the actual HTTPS origin
@@ -126,3 +156,17 @@ in both `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_ACCOUNT_ORIGIN`, following
 [mobile_preview.md](mobile_preview.md). No secret belongs in `EXPO_PUBLIC_*`. This preview
 is separate from the existing laptop-connected local APK. It does not publish the app
 to Google Play, configure push providers or prove physical-device alarm behavior.
+
+## Cost control and retiring the beta
+
+Deallocate the VM through Azure when deliberately pausing the beta to stop its compute
+charges. Managed disk, static IPv4 and backup storage still incur charges. Starting the
+VM again retains its static address and persistent database; verify readiness afterward.
+Stopping an application container does not stop VM billing.
+
+Retain the static public IP/DNS label while APKs use this origin. Enhanced DNS reuse scope
+failed in Belgium with a missing Azure `sysgen` DNS zone, so this deployment uses the
+standard randomly suffixed Azure label. Do not release it while clients still trust it.
+When retiring the environment, retain encrypted backups and offline recovery identities,
+retire/update the distributed clients, then explicitly review and delete unneeded cloud
+resources. A retained OS disk still costs money after VM deletion.

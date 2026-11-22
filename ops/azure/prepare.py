@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Create private, reusable staging deployment inputs without printing credentials."""
 import base64
+import argparse
 import ipaddress
 import json
 import os
 from pathlib import Path
 import secrets
+import subprocess
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,6 +37,9 @@ def read_env(path):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--vm', action='store_true', help='Prepare the reviewed Belgium VM alternative')
+    args = parser.parse_args()
     if PRIVATE.exists():
         raise SystemExit('Private deployment directory already exists; refusing to replace deployment keys.')
     mail = read_env(ROOT / '.local-build' / 'dawak-azure-mail.env')
@@ -44,11 +49,14 @@ def main():
         operator_ip = str(ipaddress.IPv4Address(response.read().decode().strip()))
     PRIVATE.mkdir(mode=0o700, parents=True)
     suffix = secrets.token_hex(4)
-    prefix = 'dawak-staging-' + suffix + '-fr'
+    location = 'belgiumcentral' if args.vm else 'francecentral'
+    region = 'belgium' if args.vm else 'france'
+    prefix = 'dawak-staging-' + suffix + ('-be' if args.vm else '-fr')
     manifest = {
-        'resourceGroup': 'rg-dawak-staging-france', 'location': 'francecentral',
+        'resourceGroup': 'rg-dawak-staging-' + region, 'location': location,
         'appName': prefix, 'planName': prefix + '-plan', 'postgresName': prefix + '-pg',
         'operatorIp': operator_ip, 'suffix': suffix,
+        'deploymentStrategy': 'vm-containers' if args.vm else 'app-service',
         'status': 'prepared; not deployed',
     }
     credentials = {
@@ -74,9 +82,23 @@ def main():
     }
     write_private(PRIVATE / 'manifest.json', manifest)
     write_private(PRIVATE / 'credentials.json', credentials)
-    write_private(PRIVATE / 'parameters.json', parameters)
+    if args.vm:
+        key = PRIVATE / 'vm-ssh-key'
+        subprocess.run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', str(key)], check=True)
+        manifest.update(vmName=prefix + '-vm', storageAccount='dawakbackup' + suffix)
+        # The initial file is private already; update without regenerating any secrets.
+        (PRIVATE / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+        vm_parameters = {key: {'value': value} for key, value in {
+            'location': location, 'namePrefix': prefix, 'operatorIp': operator_ip,
+            'sshPublicKey': (PRIVATE / 'vm-ssh-key.pub').read_text().strip(),
+            'storageAccountName': manifest['storageAccount'], 'availabilityZone': '2',
+        }.items()}
+        write_private(PRIVATE / 'vm-parameters.json', {
+            '$schema': parameters['$schema'], 'contentVersion': '1.0.0.0', 'parameters': vm_parameters})
+    else:
+        write_private(PRIVATE / 'parameters.json', parameters)
     print('Private staging configuration prepared with mode 0600; no credentials printed.')
-    print('Region: France Central; resource group: rg-dawak-staging-france')
+    print('Region: ' + location + '; resource group: ' + manifest['resourceGroup'])
 
 
 if __name__ == '__main__':

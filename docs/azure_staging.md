@@ -1,7 +1,29 @@
 # Azure staging deployment
 
+## Active beta: Belgium VM
+
+On 22 November 2026 the owner approved the Belgium Central zone 2 VM alternative.
+It is now running the API, PostgreSQL and HTTPS proxy in separate containers:
+
+https://dawak-staging-a58269c4-be.belgiumcentral.cloudapp.azure.com
+
+Verified: public HTTPS/readiness, private administrator authentication/API, SMTP
+connectivity (without another test email), database TLS, restricted operator routes,
+encrypted Blob backup upload/readback and restoration to a disposable local PostgreSQL
+18.6 database. A complete Azure VM restart recovered all three services and the backup
+timer; application containers could not reach the VM managed identity endpoint.
+Backend verification passed 182 tests and mobile verification passed 87 tests.
+
+The base retail estimate is $37.586 per 730-hour month; allow approximately **$38–39/month**
+for a small beta, not a hard cap. No local patient records were uploaded. The unused
+France group was empty and submitted for deletion. Follow the [active VM runbook](azure_vm_staging.md)
+for owner access, backups, maintenance and Android preview installation. Physical-device
+acceptance and store publication are separate release work.
+
+## Earlier App Service alternative — not deployed
+
 This configuration targets a limited graduation-project beta, not a store release. The approved
-region is **France Central**, where allocation is currently blocked. All application database traffic stays in one private virtual
+App Service region was **France Central**, where allocation is currently blocked. All application database traffic stays in one private virtual
 network. No local patient records or development owner credentials are uploaded.
 
 Deployment status on 22 November 2026: App Service and the private network were created,
@@ -21,11 +43,10 @@ A read-only alternative check passed for `Standard_B2als_v2` in **Belgium Centra
 and Spain Central, zone 2. Belgium's verified base estimate is $37.586/month at 730 hours
 ($31.536 compute, $2.40 Standard SSD E4, $3.65 static IPv4). Allow approximately **$38–39/month**
 for a small beta including encrypted off-host backups and small additional usage; this is
-not a spending cap. The owner has been asked to approve the region/cost change. **No Belgian
-resources were created.** The France group is empty. No application data has been uploaded.
+not a spending cap. The owner subsequently approved Belgium, and its VM deployment passed
+the live checks listed above. The France App Service alternative remains undeployed.
 
-The [VM fallback procedure](azure_vm_staging.md) is prepared but has not been exercised on
-a cloud host. The remaining sections describe the original **App Service alternative**,
+The remaining sections describe the original **App Service alternative**,
 which is blocked for this subscription in France; do not run these commands against a
 manifest selecting `vm-containers`.
 The commands below describe the prepared deployment procedure; they are not a claim

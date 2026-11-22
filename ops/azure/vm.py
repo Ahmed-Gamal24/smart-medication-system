@@ -9,7 +9,6 @@ Public HTTPS and recovery verification are separate operator steps in the runboo
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -33,10 +32,11 @@ def ssh_options():
             '-o', 'UserKnownHostsFile=' + str(PRIVATE / 'vm-known-hosts')]
 
 
-def remote(script, capture=False):
+def remote(script, capture=False, root=False):
     values = load('vm-outputs.json')
     host = values['adminUsername'] + '@' + values['publicIp']
-    result = subprocess.run(['ssh', *ssh_options(), host, 'bash', '-s'],
+    shell = ['sudo', '-n', 'bash', '-se'] if root else ['bash', '-s']
+    result = subprocess.run(['ssh', *ssh_options(), host, *shell],
                             input=script, text=True, capture_output=capture, check=True)
     return result.stdout if capture else None
 
@@ -64,6 +64,9 @@ def provision():
     az('bicep', 'build', '--file', str(ROOT / 'ops/azure/vm.bicep'), '--outfile', str(template))
     az('group', 'create', '--name', state['resourceGroup'], '--location', state['location'],
        '--tags', 'application=dawak', 'environment=staging', 'purpose=graduation-project')
+    existing = az('vm', 'list', '-g', state['resourceGroup'])
+    if any(vm['name'] != state['vmName'] for vm in existing):
+        raise SystemExit('This group already hosts a different VM. Refusing to create another billed host; recover its private state first.')
     args = ['-g', state['resourceGroup'], '-n', 'dawak-staging-vm', '--template-file', str(template),
             '--parameters', '@' + str(PRIVATE / 'vm-parameters.json')]
     az('deployment', 'group', 'validate', *args)
@@ -85,11 +88,11 @@ def access():
         raise SystemExit('SSH host identity changed. Investigate; do not overwrite the pinned key.')
     known.write_text(expected)
     known.chmod(0o600)
-    remote('sudo -n cloud-init status --wait\nsudo -n docker compose version\n')
+    remote('set -e\nsudo -n cloud-init status --wait\nsudo -n docker compose version\n')
 
 
 def stage():
-    state, credentials, values = load('manifest.json'), load('credentials.json'), load('vm-outputs.json')
+    credentials, values = load('credentials.json'), load('vm-outputs.json')
     jar = ROOT / 'target/smart-medication-app-0.0.1-SNAPSHOT.jar'
     if not jar.is_file():
         raise SystemExit('Build and verify the Java 21 backend first.')
@@ -101,6 +104,9 @@ def stage():
         'vm-install.sh': 'vm-install.sh', 'backup_blob.py': 'backup_blob.py',
         'vm-backup.sh': 'vm-backup.sh', 'dawak-backup.service': 'dawak-backup.service',
         'dawak-backup.timer': 'dawak-backup.timer',
+        'vm-network-guard.service': 'vm-network-guard.service',
+        'vm-network-guard.sh': 'vm-network-guard.sh',
+        'docker-network-guard.conf': 'docker-network-guard.conf',
     }
     for source, name in files.items():
         shutil.copyfile(ROOT / 'ops/azure' / source, release / name)
@@ -123,7 +129,8 @@ def stage():
     (release / 'bootstrap.json').write_text(json.dumps(bootstrap))
     (release / 'bootstrap.json').chmod(0o600)
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-    metadata = {'revision': revision, 'jarSha256': hashlib.sha256(jar.read_bytes()).hexdigest(),
+    metadata = {'revision': revision, 'operationsRevision': revision,
+                'jarSha256': hashlib.sha256(jar.read_bytes()).hexdigest(),
                 'publicOrigin': values['publicOrigin'], 'storageAccount': values['storageAccount']}
     (release / 'release.json').write_text(json.dumps(metadata, indent=2) + '\n')
     recipient = PRIVATE / 'backup-recipient.txt'
@@ -134,7 +141,7 @@ def stage():
         file.chmod(0o600)
     remote('set -e\ninstall -d -m 0700 "$HOME/dawak-upload"\n')
     destination = values['adminUsername'] + '@' + values['publicIp'] + ':dawak-upload/'
-    subprocess.run(['scp', *ssh_options(), '-r', str(release) + '/.', destination], check=True)
+    subprocess.run(['scp', *ssh_options(), *[str(p) for p in sorted(release.iterdir())], destination], check=True)
     # No environment values appear in the SSH command, process list or Docker build context.
     script = '''set -euo pipefail
 sudo -n install -d -m 0700 /opt/dawak
@@ -142,6 +149,11 @@ for file in "$HOME"/dawak-upload/*; do
     sudo -n install -o root -g root -m 0600 "$file" /opt/dawak/
 done
 rm -rf "$HOME/dawak-upload"
+sudo -n install -m 0644 /opt/dawak/vm-network-guard.service /etc/systemd/system/
+sudo -n install -d /etc/systemd/system/docker.service.d
+sudo -n install -m 0644 /opt/dawak/docker-network-guard.conf /etc/systemd/system/docker.service.d/dawak.conf
+sudo -n systemctl daemon-reload
+sudo -n systemctl enable --now vm-network-guard.service
 sudo -n python3 - <<'REMOTE'
 import json, subprocess
 from pathlib import Path
