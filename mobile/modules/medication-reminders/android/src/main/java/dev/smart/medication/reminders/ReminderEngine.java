@@ -86,6 +86,10 @@ public final class ReminderEngine {
         JSONObject plan = read(c);
         if (plan != null && !plan.getString("patientId").equals(owner))
             clear(c);
+        else if (plan != null)
+            // Android cancels alarms after force-stop. Reopening must restore the saved
+            // recurrence and snoozes without waiting for a network reminder-plan refresh.
+            restore(c);
     }
     public static synchronized void clear(Context c) {
         alarms(c).cancel(alarm(c, ""));

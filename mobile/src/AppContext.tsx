@@ -13,6 +13,7 @@ import { ReminderSync } from './core/reminderSync';
 import { enablePush, pushBuildConfigured } from './platform/push';
 import {
   clearReminders,
+  medicationAlarmStatus,
   enableReminders,
   configureReminderPresentation,
   bindReminderAccount,
@@ -202,8 +203,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         Platform.OS === 'android' &&
         (await privateStorage.get('reminders-' + api.current()?.userId)) === 'true'
       ) {
-        setReminderStatus('local');
-        setReminderProblem(null);
+        const nativeStatus = await medicationAlarmStatus();
+        if (api.epoch() !== epoch) return;
+        setReminderStatus(nativeStatus?.enabled && nativeStatus.exact ? 'local' : 'denied');
+        setReminderProblem(
+          nativeStatus?.enabled && nativeStatus.exact
+            ? null
+            : nativeStatus && !nativeStatus.exact
+              ? 'remindersExactAccess'
+              : 'permissionDenied',
+        );
       }
       if (ask) throw error;
     }

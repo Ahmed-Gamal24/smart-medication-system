@@ -109,6 +109,22 @@ public class AlarmInstrumentation extends Instrumentation {
               && SystemClock.elapsedRealtime()<permissionUntil) Thread.sleep(200);
         check(((AlarmManager)context.getSystemService(Context.ALARM_SERVICE)).canScheduleExactAlarms(), "Exact alarm access: " + ReminderEngine.status(context));
         check(((NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE)).areNotificationsEnabled(), "Notifications must be enabled; runtime grant=" + context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS));
+        JSONObject lost=fixture(90,1);
+        ReminderEngine.replace(context,lost.toString());
+        String cachedGeneration=plan().getString("generation");
+        long cachedAt=Instant.parse(plan().getString("at")).toEpochMilli();
+        AlarmManager manager=(AlarmManager)context.getSystemService(Context.ALARM_SERVICE);
+        PendingIntent lostClock=PendingIntent.getBroadcast(context,4107,
+            new Intent(context,ReminderReceiver.class).setAction(ReminderEngine.ACTION).putExtra("generation",cachedGeneration),
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        manager.cancel(lostClock);
+        AlarmManager.AlarmClockInfo cancelled=manager.getNextAlarmClock();
+        check(cancelled==null || cancelled.getTriggerTime()!=cachedAt,"Simulated OS cancellation removes the future alarm");
+        ReminderEngine.bind(context,owner);
+        AlarmManager.AlarmClockInfo restored=manager.getNextAlarmClock();
+        check(restored!=null && restored.getTriggerTime()==cachedAt,"Reopening the same account restores the saved alarm without a server request");
+        check(plan().getString("generation").equals(cachedGeneration),"Offline restoration keeps the cached plan identity");
+        ReminderEngine.clear(context);
         JSONObject first=fixture(12,2);
         ReminderEngine.replace(context,first.toString());
         Map<String,Object> status=ReminderEngine.status(context);
