@@ -1,4 +1,4 @@
-<!-- Current increment: mobile 0.6.0. Approved reference: product-design/next. -->
+<!-- Current increment: mobile 0.7.0. Approved reference: product-design/next. -->
 
 # دواك — Dawak mobile · 0.5.0
 
@@ -282,3 +282,34 @@ PNG assets; it is not required for normal builds. Native splash configuration us
 fonts load, then session initialization uses the same identity without an artificial
 delay. Icon/splash changes require a new native APK; Metro or Expo Go cannot replace
 the icon and native launch resources of an installed older APK.
+
+## Offline patient care and doctor requests (0.7.0)
+
+The patient app automatically synchronizes all bounded treatment pages, including
+complete prescription details, into account-scoped protected storage. A two-slot
+manifest keeps the previous complete snapshot readable during failed writes. Reads
+are restricted to the signed-in patient's own medicines, prescriptions, profile and
+cached same-day occurrences. Saved data is labeled with its last synchronization time;
+new prescriptions and changes on other devices require reconnection. Settings offers
+an explicit saved-copy refresh. Signing out removes the saved copy and local alarms.
+
+An ambiguous refresh-token network failure keeps the patient offline identity and
+local alarms. It never replays the potentially consumed refresh token; a separate
+sign-in is required to resume network synchronization. Explicit credential rejection
+still ends the session. Previously configured Android local alarms remain scheduled
+without internet; initial synchronization and notification/exact-alarm access are
+required. iOS finite courses that exceed local notification capacity still require
+remote delivery, so they cannot be promised offline alarm coverage.
+
+Doctor access requests create patient-owned notifications. Pending requests are
+visible from a banner/bell, and tapping a phone notification opens the exact request
+for explicit acceptance or rejection. Both cold and warm taps resolve the notification
+through the API; a payload alone cannot grant access. Care request push is independent
+of remote medication delivery and uses its own Android channel. Enable it from Alerts.
+
+Outside-app delivery requires an EAS project ID in the build, valid platform push
+credentials and a reachable backend with `PUSH_ENABLED=true` and jobs enabled. The
+local preview has no invented provider credentials: when unavailable the UI explains
+that limitation and keeps requests visible inside the app. Update backend through
+Flyway V18 together with the 0.7 app; do not reset the database. See
+[clinic, request and offline-care verification](../docs/clinic_requests_and_offline_care.md).
