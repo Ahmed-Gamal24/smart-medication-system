@@ -10,7 +10,7 @@ import { AlarmConfirmationSync } from './core/alarmConfirmations';
 import type { Session, User } from './core/types';
 import { ReminderError } from './core/reminders';
 import { ReminderSync } from './core/reminderSync';
-import { enablePush, pushBuildConfigured } from './platform/push';
+import { enablePush, enableCareNotifications, pushBuildConfigured } from './platform/push';
 import {
   clearReminders,
   medicationAlarmStatus,
@@ -224,6 +224,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setReminders = async (enabled: boolean) => {
     if (enabled) {
       const mode = await syncReminders(true);
+      if (mode === 'local' || mode === 'remote')
+        enableCareNotifications(api, false).catch(() => {});
       return mode === 'local' || mode === 'remote';
     } else {
       const epoch = api.epoch();
@@ -244,6 +246,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const rearm = async () => {
       if (session.role === 'patient') {
         await refreshReminders();
+        await enableCareNotifications(api, false);
+        return;
       }
       if (
         pushBuildConfigured() &&

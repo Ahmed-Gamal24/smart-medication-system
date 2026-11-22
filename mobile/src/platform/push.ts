@@ -44,13 +44,14 @@ export async function enablePush(
 
 export async function enableCareNotifications(
   api: ApiClient,
+  askPermission = true,
 ): Promise<'enabled' | 'unavailable' | 'denied'> {
   const owner = api.current()?.userId;
   if (!owner || !pushBuildConfigured()) return 'unavailable';
   const capability = await api.request<{ enabled: boolean }>('/api/push-devices/capabilities');
   if (!capability.enabled) return 'unavailable';
   const medicationEnabled = (await privateStorage.get('push-' + owner)) === 'true';
-  if (!(await enablePush(api, true, medicationEnabled))) return 'denied';
+  if (!(await enablePush(api, askPermission, medicationEnabled))) return 'denied';
   if (api.current()?.userId !== owner) return 'denied';
   await privateStorage.set('care-push-' + owner, 'true');
   return 'enabled';
