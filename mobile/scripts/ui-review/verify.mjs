@@ -153,6 +153,21 @@ try {
       ws.close();
       process.exit(0);
     }
+    await waitFor(
+      `!!sessionStorage.getItem('dawak-review:offline-care-11111111-1111-4111-8111-111111111111')`,
+    );
+    await evaluate(`sessionStorage.setItem('qa-force-offline','true');location.reload()`);
+    await waitFor(`document.body.innerText.includes('Sample medicine')`);
+    await click('أدويتي');
+    await waitFor(
+      `document.body.innerText.includes('نسخة محفوظة على الموبايل')&&document.body.innerText.includes('Sample medicine B')`,
+    );
+    await snapshot('patient-offline-medicines-after-restart-ar');
+    await click('روشتاتي');
+    await waitFor(`document.body.innerText.includes('د. عمر حسن')`);
+    await snapshot('patient-offline-prescriptions-after-restart-ar');
+    await evaluate(`sessionStorage.removeItem('qa-force-offline')`);
+    await navigate('patient');
     await click('أدويتي');
     await waitFor('document.body.innerText.includes("Sample medicine B")');
     await snapshot('patient-medicines-ar');
@@ -479,6 +494,18 @@ try {
   await click('إضافة عيادة');
   await magnify();
   await snapshot('doctor-add-clinic-ar-magnified');
+  await send('Page.navigate', {
+    url: `${process.env.UI_REVIEW_URL || 'http://127.0.0.1:8768'}/?role=patient&lang=ar&request=1`,
+  });
+  await waitFor(`document.body.innerText.includes('طلبات مشاركة من أطباء')`);
+  await click('طلبات مشاركة من أطباء (1)');
+  await waitFor(
+    `document.body.innerText.includes('طلب مشاركة من طبيب')&&document.body.innerText.includes('د. عمر حسن')`,
+  );
+  await snapshot('patient-focused-doctor-request-ar');
+  await click('قبول');
+  await waitFor(`document.body.innerText.includes('المشاركة مفعّلة')`);
+  await snapshot('patient-doctor-request-accepted-ar');
   assert.deepEqual(errors, [], 'Runtime exceptions');
   await writeFile(
     path.join(output, 'report.json'),
@@ -516,6 +543,7 @@ try {
   );
   throw error;
 } finally {
+  await evaluate(`sessionStorage.removeItem('qa-force-offline')`).catch(() => {});
   await send('Page.close').catch(() => {});
   ws.close();
 }

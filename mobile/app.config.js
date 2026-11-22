@@ -4,21 +4,21 @@ module.exports = {
   expo: {
     name: build.name,
     slug: 'smart-medication',
-    version: '0.6.0',
+    version: '0.7.0',
     orientation: 'portrait',
     scheme: 'smartmedication',
     userInterfaceStyle: 'light',
     icon: './assets/dawak-icon.png',
     ios: {
       supportsTablet: false,
-      buildNumber: '6',
+      buildNumber: '7',
       infoPlist: { NSAppTransportSecurity: { NSAllowsArbitraryLoads: build.cleartext } },
       bundleIdentifier: build.applicationId,
       config: { usesNonExemptEncryption: false },
     },
     android: {
       allowBackup: false,
-      versionCode: 6,
+      versionCode: 7,
       blockedPermissions: [
         'android.permission.RECORD_AUDIO',
         'android.permission.READ_EXTERNAL_STORAGE',

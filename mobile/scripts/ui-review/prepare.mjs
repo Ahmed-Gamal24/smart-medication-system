@@ -30,7 +30,13 @@ await writeFile(
 );
 await writeFile(
   path.join(directory, 'src/platform/storage.ts'),
-  "import { seed } from '../../scripts/ui-review/fixture';\nexport const privateStorage = { get: async (key: string) => seed.get(key) ?? null, set: async (key: string, value: string) => {seed.set(key,value);}, remove: async (key: string) => {seed.delete(key);} };\n",
+  `import { seed } from '../../scripts/ui-review/fixture';
+const persisted=(key: string)=>key.startsWith('offline-care-');
+export const privateStorage = {
+ get: async (key: string) => seed.get(key) ?? (persisted(key) ? sessionStorage.getItem('dawak-review:'+key) : null),
+ set: async (key: string,value: string) => {seed.set(key,value);if(persisted(key))sessionStorage.setItem('dawak-review:'+key,value);},
+ remove: async (key: string) => {seed.delete(key);if(persisted(key))sessionStorage.removeItem('dawak-review:'+key);}
+};\n`,
 );
 await writeFile(
   path.join(directory, 'metro.config.js'),

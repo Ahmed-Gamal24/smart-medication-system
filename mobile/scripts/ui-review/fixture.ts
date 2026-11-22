@@ -211,6 +211,7 @@ Object.assign(window, {
     document.dispatchEvent(new Event('visibilitychange'));
   },
 });
+let accessRequestStatus = 'pending';
 const originalFetch = globalThis.fetch;
 globalThis.fetch = async (input: any, options?: RequestInit) => {
   const url = new URL(typeof input === 'string' ? input : input.url, window.location.origin);
@@ -218,6 +219,8 @@ globalThis.fetch = async (input: any, options?: RequestInit) => {
   // Intercept both explicit QA and default emulator origins; neither reaches a live API.
   if (!['http://127.0.0.1:18080', 'http://10.0.2.2:8080'].includes(url.origin))
     return originalFetch(input, options);
+  if (sessionStorage.getItem('qa-force-offline') === 'true')
+    throw new TypeError('Fictional offline phone');
   const path = url.pathname,
     method = options?.method || 'GET',
     body = options?.body ? JSON.parse(String(options.body)) : {};
@@ -329,6 +332,17 @@ globalThis.fetch = async (input: any, options?: RequestInit) => {
     return revoked && role !== 'patient'
       ? result({ detail: 'Consent ended' }, 403)
       : result(profile);
+  if (path === '/api/doctor-patient-relations/99999999-9999-4999-8999-999999999999') {
+    if (method === 'PUT') accessRequestStatus = body.status;
+    return result({
+      id: '99999999-9999-4999-8999-999999999999',
+      patientId: pid,
+      doctorId: '22222222-2222-4222-8222-222222222222',
+      doctorName: 'د. عمر حسن',
+      patientName: user.fullName,
+      status: accessRequestStatus,
+    });
+  }
   if (path === '/api/doctor-patient-relations') {
     if (url.searchParams.get('status') === 'pending') return result([]);
     if (url.searchParams.get('q') && !'ليلى أحمد'.includes(url.searchParams.get('q')!))
@@ -495,6 +509,11 @@ globalThis.fetch = async (input: any, options?: RequestInit) => {
   if (path.startsWith('/api/patient-visits/'))
     return result(visits.find((visit) => path.endsWith(visit.id)));
   if (path === '/api/smart-boxes') return result([]);
+  if (path === '/api/doctor-patient-relations/pending')
+    return result({
+      count: params.get('request') === '1' && accessRequestStatus === 'pending' ? 1 : 0,
+      latestId: params.get('request') === '1' ? '99999999-9999-4999-8999-999999999999' : null,
+    });
   if (path === '/api/reminder-plan')
     return result({
       patientId: pid,
