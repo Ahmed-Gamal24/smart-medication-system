@@ -1,21 +1,22 @@
 targetScope = 'resourceGroup'
 
-@allowed(['uaenorth'])
-param location string = 'uaenorth'
+@allowed(['uaenorth', 'francecentral'])
+param location string = 'francecentral'
 @minLength(4)
 @maxLength(12)
 param suffix string
+param namePrefix string = 'dawak-staging-${suffix}'
 param postgresName string = 'dawak-staging-${suffix}-pg'
 @secure()
 param postgresAdminPassword string
 param postgresAdminLogin string = 'dawakoperator'
 @description('Public IPv4 of the deployment operator; restricts SCM and the initial deployment.')
 param operatorIp string
-@allowed(['1', '2', '3'])
-@description('Explicit placement within UAE North; capability listing is not a capacity reservation.')
-param databaseZone string = '2'
+@allowed(['', '1', '2', '3'])
+@description('Empty selects automatic placement. Capability listing is not a capacity reservation.')
+param databaseZone string = ''
 
-var prefix = 'dawak-staging-${suffix}'
+var prefix = namePrefix
 var tags = { application: 'dawak', environment: 'staging', purpose: 'graduation-project' }
 
 resource network 'Microsoft.Network/virtualNetworks@2024-05-01' = {
@@ -62,7 +63,7 @@ resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
   sku: { name: 'Standard_B1ms', tier: 'Burstable' }
   properties: {
     version: '18'
-    availabilityZone: databaseZone
+    availabilityZone: empty(databaseZone) ? null : databaseZone
     administratorLogin: postgresAdminLogin
     administratorLoginPassword: postgresAdminPassword
     authConfig: { activeDirectoryAuth: 'Disabled', passwordAuth: 'Enabled' }

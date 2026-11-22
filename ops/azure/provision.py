@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Provision the approved UAE staging topology using private secure parameters."""
+"""Provision an approved staging target using private secure parameters."""
 from common import az, load, PRIVATE, ROOT
 
 
 def main():
     state = load('manifest.json')
-    if state['location'] != 'uaenorth' or state['resourceGroup'] != 'rg-dawak-staging':
+    if state.get('deploymentStrategy', 'app-service') != 'app-service':
+        raise SystemExit('The private manifest selects another strategy; use that strategy\'s runbook.')
+    targets = {'uaenorth': 'rg-dawak-staging', 'francecentral': 'rg-dawak-staging-france'}
+    if targets.get(state['location']) != state['resourceGroup']:
         raise SystemExit('Unexpected deployment target; review the runbook.')
     template = PRIVATE / 'main.json'
     az('bicep', 'build', '--file', str(ROOT / 'ops/azure/main.bicep'), '--outfile', str(template))

@@ -76,7 +76,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('phase', choices=['bootstrap', 'application', 'finalize'])
     phase = parser.parse_args().phase
-    state, credentials, deployment = load('manifest.json'), load('credentials.json'), outputs()
+    state = load('manifest.json')
+    if state.get('deploymentStrategy', 'app-service') != 'app-service':
+        raise SystemExit('The private manifest does not select App Service; publication refused.')
+    credentials, deployment = load('credentials.json'), outputs()
     origin = deployment['publicOrigin']
     if phase == 'bootstrap':
         settings = {

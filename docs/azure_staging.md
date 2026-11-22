@@ -1,7 +1,7 @@
 # Azure staging deployment
 
 This configuration targets a limited graduation-project beta, not a store release. The approved
-region is **UAE North**. All application database traffic stays in one private virtual
+region is **France Central**, where allocation is currently blocked. All application database traffic stays in one private virtual
 network. No local patient records or development owner credentials are uploaded.
 
 Deployment status on 22 November 2026: App Service and the private network were created,
@@ -9,7 +9,25 @@ but PostgreSQL allocation failed with `SkuNotAvailable` both with automatic plac
 and an explicit zone 2 attempt. No application database was initialized and no live APK
 was produced. The unused UAE resource group, App Service plan, network and failed
 server records were removed; no App Service plans or PostgreSQL servers remain. A move
-to France was proposed within the original budget and awaits the owner's approval.
+to France was approved within the original budget after the owner's network comparison
+reported 70 ms for UAE North and 75 ms for France Central. France ARM validation then
+reported a B1 App Service quota of zero. A self-service request to raise B1 to one instance
+failed with `ResourceNotAvailableForOffer`. A 2-vCPU/4-GiB VM fallback also failed ARM
+validation with `SkuNotAvailable`. The resource-SKU API reports location-wide restrictions
+for that VM size in France, UAE and Germany; changing its availability zone will not fix
+those location-wide restrictions.
+
+A read-only alternative check passed for `Standard_B2als_v2` in **Belgium Central, zone 2**
+and Spain Central, zone 2. Belgium's verified base estimate is $37.586/month at 730 hours
+($31.536 compute, $2.40 Standard SSD E4, $3.65 static IPv4). Allow approximately **$38–39/month**
+for a small beta including encrypted off-host backups and small additional usage; this is
+not a spending cap. The owner has been asked to approve the region/cost change. **No Belgian
+resources were created.** The France group is empty. No application data has been uploaded.
+
+The [VM fallback procedure](azure_vm_staging.md) is prepared but has not been exercised on
+a cloud host. The remaining sections describe the original **App Service alternative**,
+which is blocked for this subscription in France; do not run these commands against a
+manifest selecting `vm-containers`.
 The commands below describe the prepared deployment procedure; they are not a claim
 that the complete cloud application has passed live validation.
 
@@ -29,14 +47,16 @@ until after successful database allocation.
   private PostgreSQL DNS zone. No container registry, paid log workspace or VM.
 - Existing Brevo SMTP account for account verification and recovery messages.
 
-On 22 November 2026 the UAE retail estimate for 730 hours was $16.06 for App Service,
-$14.60 for database compute and $4.42 for storage. Allow approximately **$36–38/month**
+On 22 November 2026 the France retail estimate for 730 hours was $13.14 for App Service,
+$13.87 for database compute and $4.26 for storage. Allow approximately **$32–34/month**
 for limited usage including private DNS and small additional usage. This is an estimate,
 not a spending cap. Do not assume PostgreSQL free-offer eligibility; it has not been
 confirmed for this subscription. Track actual charges in Azure Cost Management and the
 student credit balance. Stopping a web app does **not** stop App Service plan charges.
 
-Source: [Azure Retail Prices API](https://prices.azure.com/api/retail/prices).
+Source: [Azure Retail Prices API](https://prices.azure.com/api/retail/prices). SKU restrictions
+are separate from remaining credit and vCPU quota; see [Microsoft's SKU troubleshooting
+guide](https://learn.microsoft.com/en-us/azure/azure-resource-manager/troubleshooting/error-sku-not-available).
 
 ARM validation and the capabilities API do not reserve regional compute capacity.
 An actual deployment can still fail with `SkuNotAvailable`. Keep the failed deployment
@@ -72,7 +92,7 @@ Never paste these files into chat or commit them.
 `provision.py` compiles [main.bicep](../ops/azure/main.bicep), validates the ARM request,
 then submits it asynchronously. Register `Microsoft.Web`, `Microsoft.Network` and
 `Microsoft.DBforPostgreSQL` first if they are not registered. Inspect the
-`dawak-staging` deployment in resource group `rg-dawak-staging`; wait for **Succeeded**.
+`dawak-staging` deployment in resource group `rg-dawak-staging-france`; wait for **Succeeded**.
 Errors are saved privately; the helper does not print returned settings or passwords.
 
 ## Build and verify before publishing

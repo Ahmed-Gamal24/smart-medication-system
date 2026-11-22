@@ -1,0 +1,32 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - docker-buildx
+  - unattended-upgrades
+  - age
+  - curl
+write_files:
+  - path: /etc/ssh/sshd_config.d/00-dawak-hardening.conf
+    permissions: '0600'
+    content: |
+      PasswordAuthentication no
+      PermitRootLogin no
+      X11Forwarding no
+      AllowAgentForwarding no
+      AllowTcpForwarding local
+      GatewayPorts no
+      PermitOpen 127.0.0.1:8080
+      AllowUsers dawakadmin
+  - path: /etc/systemd/journald.conf.d/dawak.conf
+    permissions: '0644'
+    content: |
+      [Journal]
+      SystemMaxUse=100M
+runcmd:
+  - systemctl enable --now docker
+  - systemctl reload ssh
+  - systemctl restart systemd-journald
+  - install -d -m 0700 /opt/dawak

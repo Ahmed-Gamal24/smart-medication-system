@@ -44,9 +44,9 @@ def main():
         operator_ip = str(ipaddress.IPv4Address(response.read().decode().strip()))
     PRIVATE.mkdir(mode=0o700, parents=True)
     suffix = secrets.token_hex(4)
-    prefix = 'dawak-staging-' + suffix
+    prefix = 'dawak-staging-' + suffix + '-fr'
     manifest = {
-        'resourceGroup': 'rg-dawak-staging', 'location': 'uaenorth',
+        'resourceGroup': 'rg-dawak-staging-france', 'location': 'francecentral',
         'appName': prefix, 'planName': prefix + '-plan', 'postgresName': prefix + '-pg',
         'operatorIp': operator_ip, 'suffix': suffix,
         'status': 'prepared; not deployed',
@@ -66,8 +66,8 @@ def main():
         '$schema': 'https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#',
         'contentVersion': '1.0.0.0',
         'parameters': {key: {'value': value} for key, value in {
-            'location': 'uaenorth', 'suffix': suffix, 'operatorIp': operator_ip,
-            'postgresName': manifest['postgresName'], 'databaseZone': '2',
+            'location': 'francecentral', 'suffix': suffix, 'operatorIp': operator_ip,
+            'namePrefix': prefix, 'postgresName': manifest['postgresName'], 'databaseZone': '',
             'postgresAdminLogin': credentials['postgresAdminLogin'],
             'postgresAdminPassword': credentials['postgresAdminPassword'],
         }.items()},
@@ -76,7 +76,7 @@ def main():
     write_private(PRIVATE / 'credentials.json', credentials)
     write_private(PRIVATE / 'parameters.json', parameters)
     print('Private staging configuration prepared with mode 0600; no credentials printed.')
-    print('Region: UAE North; resource group: rg-dawak-staging')
+    print('Region: France Central; resource group: rg-dawak-staging-france')
 
 
 if __name__ == '__main__':
