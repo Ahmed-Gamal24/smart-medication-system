@@ -67,11 +67,19 @@ export class ApiClient {
     }
   }
   async authenticate(path: '/auth/login' | '/auth/register', body: unknown): Promise<Session> {
+    // A failed explicit reauthentication must not erase the patient's offline identity,
+    // cached records or alarms. Network reads remain blocked until a new sign-in succeeds.
+    const retained =
+      path === '/auth/login' &&
+      this.session?.role === 'patient' &&
+      this.session.reauthenticationRequired
+        ? this.session
+        : null;
     const generation = ++this.generation;
-    this.session = null;
+    this.session = retained;
     this.refreshing = null;
-    this.changed(null);
-    await this.persist(null, generation);
+    this.changed(retained);
+    await this.persist(retained, generation);
     const session = await this.send<Session>(path, 'POST', body);
     if (generation !== this.generation) throw new ApiError(401, 'Sign in again.');
     await this.persist(session, generation);

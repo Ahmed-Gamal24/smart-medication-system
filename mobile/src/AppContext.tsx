@@ -171,7 +171,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const epoch = api.epoch();
       offlineCare.lookup<User>(session, '/users/' + session.userId).then((saved) => {
         if (saved && api.epoch() === epoch) {
-          setUser(saved.data);
+          setUser((current) => current ?? saved.data);
           setOfflineSavedAt(saved.savedAt);
         }
       });

@@ -14,6 +14,7 @@ const rx1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   med1 = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
   med2 = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const session = {
+  ...(params.get('reauth') === '1' ? { reauthenticationRequired: true } : {}),
   userId: uid,
   role,
   accessToken: 'fictional-ui-token',
@@ -231,6 +232,7 @@ globalThis.fetch = async (input: any, options?: RequestInit) => {
         headers: { 'Content-Type': 'application/json' },
       }),
     );
+  if (path === '/auth/login') return result({ ...session, reauthenticationRequired: false });
   if (path === '/api/doctor-directory/specialties') return result(['قلب وأوعية دموية', 'باطنة']);
   if (path === '/api/doctor-directory') {
     const matching = clinics.filter(

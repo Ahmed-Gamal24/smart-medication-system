@@ -133,6 +133,13 @@ export function AppShell() {
     }, 20000);
     return () => clearInterval(timer);
   }, []);
+  useEffect(() => {
+    if (session && !session.reauthenticationRequired && route.name === 'reauthenticate')
+      setNavigation({
+        owner,
+        stack: [{ name: roots[0], key: owner + ':signed-in:' + ++serial.current }],
+      });
+  }, [owner, session?.reauthenticationRequired, route.name]);
   if (!ready) return <BrandLoading fontsReady />;
   const verified = user?.emailVerified ?? session?.emailVerified;
   const { key: _routeKey, ...routeParams } = route;

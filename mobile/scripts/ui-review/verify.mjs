@@ -506,6 +506,18 @@ try {
   await click('قبول');
   await waitFor(`document.body.innerText.includes('المشاركة مفعّلة')`);
   await snapshot('patient-doctor-request-accepted-ar');
+  await send('Page.navigate', {
+    url: `${process.env.UI_REVIEW_URL || 'http://127.0.0.1:8768'}/?role=patient&lang=en&reauth=1`,
+  });
+  await waitFor(`document.body.innerText.includes('Sign in again')`);
+  await click('Sign in again');
+  await fill('Email address', 'fictional@example.invalid');
+  await fill('Password', 'FictionalUI123!');
+  await click('Sign in');
+  await waitFor(
+    `document.body.innerText.includes('A little care, every day.')&&!document.body.innerText.includes('Sign in again')`,
+  );
+  await snapshot('patient-reauthentication-restores-home-en');
   assert.deepEqual(errors, [], 'Runtime exceptions');
   await writeFile(
     path.join(output, 'report.json'),

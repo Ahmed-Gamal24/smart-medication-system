@@ -1,11 +1,11 @@
 import React from 'react';
 import { useApp } from '../AppContext';
-import { Copy, Notice, useWords } from './ui';
+import { Card, Copy, palette, useWords } from './ui';
 export function OfflineNotice({ savedAt }: { savedAt?: string | null }) {
   const { language } = useApp(),
     w = useWords();
   return (
-    <Notice tone="warning">
+    <Card style={{ backgroundColor: palette.warningSoft, borderWidth: 0 }}>
       <Copy bold>{w('Saved on this phone', 'نسخة محفوظة على الموبايل')}</Copy>
       <Copy>
         {w(
@@ -19,6 +19,6 @@ export function OfflineNotice({ savedAt }: { savedAt?: string | null }) {
           {new Date(savedAt).toLocaleString(language)}
         </Copy>
       )}
-    </Notice>
+    </Card>
   );
 }

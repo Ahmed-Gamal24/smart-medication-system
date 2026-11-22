@@ -251,3 +251,40 @@ test('an old unauthorized response cannot start refresh during a new login', asy
   assert.equal(client.current()?.userId, 'patient-two');
   assert.equal(JSON.parse((await storage.get('session'))!).userId, 'patient-two');
 });
+
+test('a failed reauthentication leaves the marked patient identity and local credentials available offline', async () => {
+  const storage = new MemoryStorage();
+  await storage.set('session', JSON.stringify({ ...session, reauthenticationRequired: true }));
+  const changed: (Session | null)[] = [];
+  const api = new ApiClient({
+    baseURL: 'https://api.example.com',
+    storage,
+    changed: (value) => changed.push(value),
+    fetcher: async () => {
+      throw new TypeError('Offline');
+    },
+  });
+  await api.restore();
+  await assert.rejects(api.authenticate('/auth/login', {}), ApiError);
+  assert.equal(api.current()?.reauthenticationRequired, true);
+  assert.equal(api.current()?.userId, session.userId);
+  assert.equal(changed.includes(null), false);
+  assert.equal(JSON.parse((await storage.get('session'))!).reauthenticationRequired, true);
+});
+
+test('a successful reauthentication replaces the marked session without an intermediate sign-out', async () => {
+  const storage = new MemoryStorage();
+  await storage.set('session', JSON.stringify({ ...session, reauthenticationRequired: true }));
+  const changed: (Session | null)[] = [];
+  const api = new ApiClient({
+    baseURL: 'https://api.example.com',
+    storage,
+    changed: (value) => changed.push(value),
+    fetcher: async () => reply({ ...session, accessToken: 'new' }),
+  });
+  await api.restore();
+  await api.authenticate('/auth/login', {});
+  assert.equal(api.current()?.reauthenticationRequired, undefined);
+  assert.equal(api.current()?.accessToken, 'new');
+  assert.equal(changed.includes(null), false);
+});
