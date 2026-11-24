@@ -18,6 +18,22 @@ spec = importlib.util.spec_from_file_location('vm_apply_update', AZURE / 'vm_app
 engine = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(engine)
 
+catalog_spec = importlib.util.spec_from_file_location('vm_apply_directory', AZURE / 'vm_apply_directory.py')
+catalog_engine = importlib.util.module_from_spec(catalog_spec)
+catalog_spec.loader.exec_module(catalog_engine)
+
+
+class OperatorCredentialTest(unittest.TestCase):
+    def test_compose_quoted_literal_dollars_are_decoded_without_shell_execution(self):
+        literal = 'dollar$value"\\with spaces'
+        text = 'OTHER=retained\nMIGRATION_DB_PASSWORD=' + json.dumps(literal).replace('$', '$$') + '\n'
+        self.assertEqual(catalog_engine.dotenv_value(text, 'MIGRATION_DB_PASSWORD'), literal)
+
+    def test_missing_or_duplicate_credentials_are_refused(self):
+        for text in ['', 'OTHER=not-a-password\n', 'KEY=first\nKEY=second\n']:
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                catalog_engine.dotenv_value(text, 'KEY')
+
 
 class BackupGateTest(unittest.TestCase):
     def proof(self):

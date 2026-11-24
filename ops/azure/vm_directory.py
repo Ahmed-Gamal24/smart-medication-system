@@ -1,74 +1,23 @@
 #!/usr/bin/env python3
-"""Import a pinned, reviewed catalog through SSH and verified PostgreSQL TLS.
+"""Import a pinned catalog inside the existing VM, retaining SSH/database boundaries.
 
-The database port remains private. The migration login stays in operator memory,
-never command-line arguments. Dry run is the default; no clinical data is imported.
+Dry run is local and read-only. Applying uploads reviewed public data and committed
+operator code, never credentials. The migration login stays in root-only VM memory.
 """
 import argparse
-from contextlib import contextmanager
 import hashlib
-import ipaddress
 import json
 from pathlib import Path
 import re
-import socket
 import subprocess
 import sys
-import tempfile
-import time
+import tarfile
 
 from common import PRIVATE, ROOT, load, save
 from vm import remote, ssh_options
 
 sys.path.insert(0, str(ROOT / 'ops/directory'))
-from import_catalog import apply, validate
-
-
-@contextmanager
-def database():
-    """Forward only loopback; PostgreSQL TLS still verifies the db certificate name."""
-    import psycopg
-    address = remote("""cd /opt/dawak
-sudo -n docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' dawak-db-1
-""", capture=True).strip()
-    if ipaddress.ip_address(address) not in ipaddress.ip_network('172.30.80.0/24'):
-        raise SystemExit('Database is not on the reviewed private Compose subnet')
-    certificate = remote('sudo -n cat /opt/dawak/ca.crt\n', capture=True)
-    with tempfile.TemporaryDirectory(prefix='directory-db-', dir=PRIVATE) as folder:
-        ca = Path(folder) / 'ca.crt'
-        ca.write_text(certificate)
-        with socket.socket() as available:
-            available.bind(('127.0.0.1', 0))
-            port = available.getsockname()[1]
-        values = load('vm-outputs.json')
-        args = ['ssh', *ssh_options(), '-N', '-o', 'ExitOnForwardFailure=yes',
-                '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=2', '-L',
-                f'127.0.0.1:{port}:{address}:5432', values['adminUsername'] + '@' + values['publicIp']]
-        with (PRIVATE / 'directory-ssh.log').open('a') as log:
-            process = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=log)
-            try:
-                until = time.monotonic() + 30
-                while True:
-                    if process.poll() is not None or time.monotonic() >= until:
-                        raise SystemExit('Private database tunnel failed; no catalog changes applied')
-                    try:
-                        with socket.create_connection(('127.0.0.1', port), timeout=.2):
-                            break
-                    except OSError:
-                        time.sleep(.2)
-                credentials = load('credentials.json')
-                with psycopg.connect(host='db', hostaddr='127.0.0.1', port=port,
-                                      dbname='smart_medication_prod', user='medication_migrator',
-                                      password=credentials['migrationPassword'], sslmode='verify-full',
-                                      sslrootcert=str(ca), connect_timeout=20) as connection:
-                    yield connection
-            finally:
-                process.terminate()
-                try:
-                    process.wait(timeout=10)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait()
+from import_catalog import validate
 
 
 def main():
@@ -81,22 +30,62 @@ def main():
     digest = hashlib.sha256(args.snapshot.read_bytes()).hexdigest()
     if not re.fullmatch('[a-f0-9]{64}', args.sha256) or digest != args.sha256:
         raise SystemExit('Reviewed snapshot checksum mismatch; no changes applied')
-    data = json.loads(args.snapshot.read_text())
-    records = validate(data)
+    records = validate(json.loads(args.snapshot.read_text()))
     evidence = {'origin': load('vm-outputs.json')['publicOrigin'], 'snapshotSha256': digest,
                 'records': len(records), 'mode': 'apply' if args.apply else 'dry-run',
                 'publishNew': args.publish_new}
     print(json.dumps(evidence), flush=True)
-    if args.apply:
-        with database() as connection:
-            with connection.cursor() as cur:
-                cur.execute("SELECT max(version::int) FROM flyway_schema_history WHERE success AND version ~ '^[0-9]+$'")
-                if cur.fetchone()[0] < 19:
-                    raise SystemExit('Deploy V19 before importing public reference data')
-            evidence['importId'] = apply(connection, data, args.publish_new)
-        evidence['completedAt'] = time.time()
-        save('directory-import-' + digest[:16] + '.json', evidence)
-        print('Reviewed reference catalog imported. Account and clinical tables were not written.')
+    if not args.apply:
+        return
+    if subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT).strip():
+        raise SystemExit('Commit operator code before applying a live import')
+    evidence['operationsRevision'] = subprocess.check_output(
+        ['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    work = PRIVATE / ('catalog-' + digest[:16])
+    work.mkdir(mode=0o700, exist_ok=True)
+    proposal = work / 'proposal.json'
+    proposal.write_text(json.dumps(evidence) + '\n')
+    proposal.chmod(0o600)
+    archive = work / 'input.tar'
+    with tarfile.open(archive, 'w') as output:
+        for name in ['ops/directory/catalog.py', 'ops/directory/import_catalog.py',
+                     'ops/azure/vm_apply_directory.py', 'src/main/resources/reference-data/egypt-care.json']:
+            output.add(ROOT / name, arcname=name)
+        output.add(args.snapshot, arcname='snapshot.json')
+        output.add(proposal, arcname='proposal.json')
+    archive.chmod(0o600)
+    values = load('vm-outputs.json')
+    upload = 'dawak-catalog-' + digest[:16] + '.tar'
+    subprocess.run(['scp', *ssh_options(), str(archive),
+                    values['adminUsername'] + '@' + values['publicIp'] + ':' + upload], check=True)
+    # No new forwarding permissions or database listener: execute entirely on the VM.
+    script = '''set -euo pipefail
+sudo -n python3 - "$HOME/UPLOAD" <<'REMOTE'
+import pathlib,subprocess,sys,tarfile
+p=pathlib.Path('/opt/dawak/catalog-imports/DIGEST')
+p.mkdir(mode=0o700,parents=True,exist_ok=True)
+allowed={'ops/directory/catalog.py','ops/directory/import_catalog.py','ops/azure/vm_apply_directory.py',
+         'src/main/resources/reference-data/egypt-care.json','snapshot.json','proposal.json'}
+with tarfile.open(sys.argv[1]) as archive:
+    members=archive.getmembers()
+    if {m.name for m in members}!=allowed or not all(m.isfile() for m in members):
+        raise SystemExit('Unexpected catalog archive contents')
+    archive.extractall(p,filter='data')
+venv=pathlib.Path('/opt/dawak/operator-python')
+with (p/'dependency-install.log').open('a') as log:
+    if not (venv/'bin/python').exists():
+        subprocess.run(['apt-get','update','-qq'],check=True,stdout=log,stderr=log)
+        subprocess.run(['apt-get','install','-y','--no-install-recommends','python3-venv'],check=True,stdout=log,stderr=log)
+        subprocess.run(['python3','-m','venv',str(venv)],check=True,stdout=log,stderr=log)
+    subprocess.run([str(venv/'bin/python'),'-m','pip','install','--disable-pip-version-check','--no-cache-dir',
+                    'psycopg[binary]==3.3.9'],check=True,stdout=log,stderr=log)
+subprocess.run([str(venv/'bin/python'),str(p/'ops/azure/vm_apply_directory.py'),str(p)],check=True)
+REMOTE
+rm -f "$HOME/UPLOAD"
+'''.replace('UPLOAD', upload).replace('DIGEST', digest[:16])
+    print(remote(script, capture=True), end='')
+    result = json.loads(remote('sudo -n cat /opt/dawak/catalog-imports/' + digest[:16] + '/evidence.json\n', capture=True))
+    save('directory-import-' + digest[:16] + '.json', result)
 
 
 if __name__ == '__main__':

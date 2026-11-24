@@ -157,8 +157,7 @@ A failed application/health/migration check restores the previous application im
 forward migrations remain. Review migration compatibility before using this workflow.
 Root-only release evidence and rollback files remain in `/opt/dawak/releases/`.
 
-For a reviewed public directory snapshot, install the pinned Python dependencies from
-`ops/directory/requirements.txt` in your operator environment, then use:
+For a reviewed public directory snapshot, use:
 
 ```bash
 python3 ops/azure/vm_directory.py PATH_TO_REVIEWED_SNAPSHOT --sha256 REVIEWED_FILE_SHA256
@@ -166,8 +165,11 @@ python3 ops/azure/vm_directory.py PATH_TO_REVIEWED_SNAPSHOT --sha256 REVIEWED_FI
 python3 ops/azure/vm_recovery.py --expected-migration 19
 ```
 
-The importer uses temporary loopback SSH forwarding and verifies the database's TLS
-certificate. It does not publish a PostgreSQL port or upload database credentials.
+The importer validates locally, uploads only the pinned public snapshot and committed
+operator code, then runs inside the VM with verified PostgreSQL TLS. The root-only
+operator virtual environment installs pinned psycopg 3.3.9. SSH forwarding remains
+restricted to the existing owner-dashboard port. It does not publish PostgreSQL or
+upload credentials; the migration password is read from existing root-only `app.env`.
 Retain the reviewed source snapshot/hash privately and verify API search/export after
 import. Publish the tested, correctly signed APK on the existing website before changing
 `MOBILE_PREVIEW_VERSION`/`MOBILE_PREVIEW_VERSION_CODE` in root-owned `app.env`. Recreate
