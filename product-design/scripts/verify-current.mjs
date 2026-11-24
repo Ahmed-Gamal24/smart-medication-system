@@ -240,7 +240,7 @@ try {
     await send("Page.navigate", { url: origin });
     await wait('document.querySelectorAll("#screens a").length>60');
     await wait(
-      'document.querySelector("iframe").contentDocument?.body.innerText.includes("Sample medicine")',
+      'document.querySelector("iframe").contentDocument?.body?.innerText.includes("Sample medicine")',
     );
     assert.equal(
       await evaluate("document.documentElement.scrollWidth>innerWidth+2"),

@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 
 const design = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const project = path.dirname(design);
+const appVersion = JSON.parse(await readFile(path.join(project, "mobile/package.json"), "utf8")).version;
 const run = (command, args, cwd = project, env = {}) =>
   new Promise((resolve, reject) => {
     const child = spawn(command, args, {
@@ -205,7 +206,7 @@ await writeFile(
     {
       generatedAt: new Date().toISOString(),
       commit,
-      appVersion: "0.7.0",
+      appVersion,
       source: "mobile/src",
       renderer: "React Native Web",
       data: "fictional browser fixtures only",
@@ -220,7 +221,7 @@ await writeFile(
 );
 await writeFile(
   path.join(design, "version.js"),
-  `window.DawakDesignVersion=${JSON.stringify({ commit, generatedAt: new Date().toISOString(), appVersion: "0.7.0" })};\n`,
+  `window.DawakDesignVersion=${JSON.stringify({ commit, generatedAt: new Date().toISOString(), appVersion })};\n`,
 );
 const context = { window: {}, URLSearchParams };
 runInNewContext(
@@ -264,6 +265,7 @@ const hashTree = async (relative) => {
   const location = path.join(project, relative);
   for (const entry of await readdir(location, { withFileTypes: true })) {
     const next = relative + "/" + entry.name;
+    if ([".gradle", ".cxx", "build", "node_modules"].includes(entry.name)) continue;
     if (entry.isDirectory()) await hashTree(next);
     else if (entry.isFile())
       sourceHashes[next] = createHash("sha256")
