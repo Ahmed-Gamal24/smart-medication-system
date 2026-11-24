@@ -24,6 +24,8 @@ def main():
                 files[p.relative_to(DESIGN).as_posix()] = p
     for tree in ['src', 'modules/medication-reminders']:
         for p in (ROOT / 'mobile' / tree).rglob('*'):
+            if any(part in {'build', '.gradle', '.cxx', 'node_modules'} for part in p.relative_to(ROOT / 'mobile').parts):
+                continue
             if p.is_file() and (p.suffix in {'.ts','.tsx','.js','.java','.kt','.json','.xml','.gradle'}):
                 files['source-reference/' + p.relative_to(ROOT / 'mobile').as_posix()] = p
     files['source-reference/App.tsx'] = ROOT / 'mobile/App.tsx'
