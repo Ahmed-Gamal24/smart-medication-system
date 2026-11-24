@@ -39,6 +39,7 @@ def main():
             "records": [record],
         }
         batches = []
+        claimed_account = uuid.uuid4()
         try:
             before = conn.execute("SELECT count(*) FROM users").fetchone()[0]
             batches.append(apply(conn, data, publish=True))
@@ -61,6 +62,27 @@ def main():
                 "SELECT name,suppressed,published FROM directory_providers WHERE id=%s",
                 (record["id"],),
             ).fetchone() == ("Updated source name", True, False)
+            conn.execute(
+                "insert into users(id,full_name,email,password_hash,role) values(%s,'Claim lifecycle verification',%s,'test','doctor')",
+                (claimed_account, str(claimed_account) + "@example.invalid"),
+            )
+            conn.execute(
+                "update directory_providers set linked_doctor_user_id=%s,claimed_at=now(),suppressed=false,published=true where id=%s",
+                (claimed_account, record["id"]),
+            )
+            conn.execute("delete from users where id=%s", (claimed_account,))
+            batches.append(apply(conn, data, publish=True))
+            assert conn.execute(
+                "select linked_doctor_user_id is null and claimed_at is not null from directory_providers where id=%s",
+                (record["id"],),
+            ).fetchone()[0]
+            assert (
+                conn.execute(
+                    "select count(*) from public_directory_providers where id=%s",
+                    (record["id"],),
+                ).fetchone()[0]
+                == 0
+            )
             record["source_updated_at"] = "2025-01-01T00:00:00+00:00"
             record["name"] = "Stale source name"
             count = conn.execute("SELECT count(*) FROM directory_imports").fetchone()[0]
@@ -82,9 +104,10 @@ def main():
             )
             assert conn.execute("SELECT count(*) FROM users").fetchone()[0] == before
             print(
-                "PASS: real imports are idempotent, preserve moderation, reject stale revisions atomically and create no accounts"
+                "PASS: real imports are idempotent, preserve moderation/erased claims, reject stale revisions atomically and create no accounts"
             )
         finally:
+            conn.execute("DELETE FROM users WHERE id=%s", (claimed_account,))
             conn.execute(
                 "DELETE FROM directory_locations WHERE source_id=%s", (source_id,)
             )

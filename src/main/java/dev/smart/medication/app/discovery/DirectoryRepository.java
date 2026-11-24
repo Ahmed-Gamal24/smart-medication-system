@@ -31,7 +31,7 @@ public class DirectoryRepository {
         Map<UUID, List<Hours>> hours = new HashMap<>();
         jdbc.query(
                 "select h.* from doctor_clinic_hours h join public_directory_clinics c on"
-                    + " c.id=h.clinic_id"
+                        + " c.id=h.clinic_id"
                         + filter
                         + " order by h.day_of_week",
                 (org.springframework.jdbc.core.RowCallbackHandler)
@@ -193,6 +193,23 @@ power(sin(radians(c.longitude-?)/2),2)))))
                                 })
                         .toList();
         return new DirectoryPage(found, matches.size() > limit);
+    }
+
+    /** Only explicitly selected public-source fields may enter the licensed export. */
+    public List<Map<String, Object>> openData(UUID after, int limit) {
+        return jdbc.queryForList(
+                """
+select l.id,p.name,p.specialty,l.source_id,l.source_url,l.source_updated_at,
+       l.governorate,l.governorate_source,l.area,l.address,l.phone,l.latitude,l.longitude,l.raw_hours,l.raw_specialty,
+       i.dataset_url,i.dataset_sha256,i.imported_at
+from directory_locations l join directory_providers p on p.id=l.provider_id
+join directory_imports i on i.id=l.import_id
+where l.source='osm' and l.active and p.published and not p.suppressed
+  and p.linked_doctor_user_id is null and p.claimed_at is null and l.id>?
+order by l.id limit ?
+""",
+                after,
+                limit);
     }
 
     private Clinic clinic(ResultSet r, Map<UUID, List<Hours>> hours) throws SQLException {

@@ -109,6 +109,13 @@ architectures; an older ARM64-only package needs an x86_64 or universal rebuild.
 The local test signing key is generated in mobile/.preview-signing/debug.keystore,
 excluded from Git and source snapshots. Retaining it allows updates with adb install -r.
 It uses Android's conventional debug alias/password and must never sign a store release.
+For the website-distributed beta, retain the original private key. Its published certificate
+SHA-256 is `e20701ad514abc3fdc783e26ff47d4fd0dbb17c823fc4c1e5a29f93a9faed95b`.
+Compare the new APK's certificate, package and increased versionCode against the published
+APK before updating the website. Never publish a fresh CI preview over this beta: its
+certificate differs, so users could not install it as an update. Rebuild using the retained
+publisher key instead of asking users to uninstall and lose local state.
+
 A fresh CI runner generates a different preview key. Installing an APK with a different
 certificate requires removing the old preview installation first; synchronize or review
 any queued confirmations before uninstalling. Production signing belongs in the publisher's

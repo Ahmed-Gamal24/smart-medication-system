@@ -26,6 +26,19 @@ public class DirectoryService {
         this.catalog = catalog;
     }
 
+    /** Public ODbL data only; this intentionally requires no account or clinical consent. */
+    public OpenDataPage openData(UUID after, int limit) {
+        if (limit < 1 || limit > 1000) throw new IllegalArgumentException("Invalid export limit");
+        var rows = clinics.openData(after, limit + 1);
+        var page = rows.stream().limit(limit).toList();
+        return new OpenDataPage(
+                "© OpenStreetMap contributors",
+                "ODbL-1.0",
+                "https://www.openstreetmap.org/copyright",
+                page,
+                rows.size() > limit ? (UUID) page.getLast().get("id") : null);
+    }
+
     public List<String> specialties(int catalogVersion) {
         current.get();
         return clinics.specialties(catalogVersion >= 2);

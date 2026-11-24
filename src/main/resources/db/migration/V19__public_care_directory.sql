@@ -20,7 +20,10 @@ CREATE TABLE directory_providers (
     moderated_at timestamptz,
     -- Set only after an operator verifies ownership. A linked account always takes precedence,
     -- including when it opts out of directory publication. Import never changes this link.
-    linked_doctor_user_id uuid UNIQUE REFERENCES users(id),
+    linked_doctor_user_id uuid UNIQUE REFERENCES users(id) ON DELETE SET NULL,
+    -- Retain the verified claim after account erasure so an import cannot republish it.
+    claimed_at timestamptz,
+    CHECK (linked_doctor_user_id IS NULL OR claimed_at IS NOT NULL),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -57,7 +60,7 @@ WHERE u.role='doctor' AND u.is_active AND p.directory_visible
 UNION ALL
 SELECT id, name, specialty, NULL::text AS bio, true AS external
 FROM directory_providers
-WHERE published AND NOT suppressed AND linked_doctor_user_id IS NULL;
+WHERE published AND NOT suppressed AND linked_doctor_user_id IS NULL AND claimed_at IS NULL;
 
 CREATE VIEW public_directory_clinics AS
 SELECT id, doctor_user_id AS provider_id, name, governorate, area, address, phone,

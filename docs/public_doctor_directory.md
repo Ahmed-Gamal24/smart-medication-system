@@ -15,8 +15,9 @@ for search, filtering, nearest-branch ranking and pagination. V19 adds independe
 can have multiple locations. Public views include only active, published entries.
 Credentials and clinical relationships are absent from the directory read model.
 
-An operator-verified `linked_doctor_user_id` suppresses the external provider in favor of
-the actual account, including when that account opts out. No automatic name/phone-based
+An operator-verified `linked_doctor_user_id`, with a required `claimed_at` timestamp, suppresses the external provider in favor of
+the actual account, including when that account opts out. Account deletion clears the foreign key while preserving the claim timestamp, so it
+does not block erasure or resurface an identity on reimport. No automatic name/phone-based
 account claiming exists. Account ownership and branch merging require explicit verification;
 never link an entry simply because two names match. Suppression survives reimport.
 

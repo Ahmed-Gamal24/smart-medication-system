@@ -508,12 +508,40 @@ class DirectoryIntegrationTest {
         jdbc.update("update directory_providers set suppressed=true where id=?", external);
         call("GET", "/api/doctor-directory/" + external + "?catalogVersion=2", null, patient, 404);
         jdbc.update(
-                "update directory_providers set suppressed=false,linked_doctor_user_id=? where"
-                    + " id=?",
+                "update directory_providers set"
+                    + " suppressed=false,linked_doctor_user_id=?,claimed_at=now() where id=?",
                 id(doctor),
                 external);
         assertThat(
                         call("GET", "/api/doctor-directory?catalogVersion=2", null, patient, 200)
+                                .get("items")
+                                .isEmpty())
+                .isTrue();
+    }
+
+    @Test
+    void erasingLinkedAccountDoesNotBlockDeletionOrRepublishAnExternalIdentity() throws Exception {
+        UUID external = external("Claimed practice", "internal-medicine", 30, 31);
+        jdbc.update(
+                "update directory_providers set linked_doctor_user_id=?,claimed_at=now() where"
+                        + " id=?",
+                id(doctor),
+                external);
+        jdbc.update("delete from users where id=?", id(doctor));
+        assertThat(
+                        jdbc.queryForObject(
+                                "select linked_doctor_user_id is null and claimed_at is not null"
+                                        + " from directory_providers where id=?",
+                                Boolean.class,
+                                external))
+                .isTrue();
+        assertThat(
+                        call("GET", "/api/doctor-directory?catalogVersion=2", null, patient, 200)
+                                .get("items")
+                                .isEmpty())
+                .isTrue();
+        assertThat(
+                        call("GET", "/api/doctor-directory/open-data", null, null, 200)
                                 .get("items")
                                 .isEmpty())
                 .isTrue();

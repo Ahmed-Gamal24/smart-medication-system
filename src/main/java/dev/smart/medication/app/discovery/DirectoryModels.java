@@ -5,6 +5,7 @@ import jakarta.validation.constraints.*;
 
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Public projections deliberately exclude credentials, email and patient relationships. */
@@ -53,6 +54,13 @@ public final class DirectoryModels {
             List<Clinic> clinics) {}
 
     public record DirectoryPage(List<Listing> items, boolean hasMore) {}
+
+    public record OpenDataPage(
+            String attribution,
+            String license,
+            String licenseUrl,
+            List<Map<String, Object>> items,
+            UUID next) {}
 
     public record Practice(
             boolean visible, String name, String specialty, String bio, List<Clinic> clinics) {}
