@@ -69,6 +69,18 @@ class RuntimePrivilegesIntegrationTest {
                                     url, "medication_runtime", "isolated-runtime-test-password"));
             assertThat(runtime.queryForObject("select count(*) from users", Integer.class))
                     .isZero();
+            assertThat(
+                            runtime.queryForObject(
+                                    "select count(*) from public_directory_providers",
+                                    Integer.class))
+                    .isZero();
+            assertThatThrownBy(() -> runtime.execute("delete from directory_locations"))
+                    .isInstanceOf(org.springframework.dao.DataAccessException.class);
+            assertThatThrownBy(
+                            () ->
+                                    runtime.execute(
+                                            "update directory_providers set suppressed=false"))
+                    .isInstanceOf(org.springframework.dao.DataAccessException.class);
             UUID user = UUID.randomUUID();
             runtime.update(
                     "insert into users(id,full_name,email,password_hash,role) values (?,'Runtime"

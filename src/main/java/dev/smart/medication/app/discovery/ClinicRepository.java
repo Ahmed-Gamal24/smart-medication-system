@@ -115,6 +115,14 @@ public class ClinicRepository {
                 .findFirst();
     }
 
+    public boolean referenceId(UUID id) {
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                        "select exists(select 1 from directory_locations where id=?)",
+                        Boolean.class,
+                        id));
+    }
+
     public void save(UUID id, UUID doctor, ClinicWrite value) {
         int changed =
                 jdbc.update(
@@ -151,133 +159,6 @@ where doctor_clinics.doctor_user_id=excluded.doctor_user_id
 
     public void delete(UUID id) {
         jdbc.update("delete from doctor_clinics where id=?", id);
-    }
-
-    private static final String PUBLIC_DOCTOR =
-            """
-            from users u join doctor_profiles p on p.user_id=u.id
-            where u.role='doctor' and u.is_active and p.directory_visible
-            """;
-
-    public Optional<Doctor> doctor(UUID id) {
-        return jdbc
-                .query(
-                        "select u.id,u.full_name,p.specialty,p.bio "
-                                + PUBLIC_DOCTOR
-                                + " and u.id=?",
-                        (r, n) ->
-                                new Doctor(
-                                        r.getObject("id", UUID.class),
-                                        r.getString("full_name"),
-                                        r.getString("specialty"),
-                                        r.getString("bio"),
-                                        clinics(id, true)),
-                        id)
-                .stream()
-                .filter(d -> !d.clinics().isEmpty())
-                .findFirst();
-    }
-
-    public List<String> specialties() {
-        return jdbc.query(
-                "select distinct p.specialty "
-                        + PUBLIC_DOCTOR
-                        + " and exists(select 1 from doctor_clinics c where c.doctor_user_id=u.id"
-                        + " and c.published) order by p.specialty",
-                (r, n) -> r.getString(1));
-    }
-
-    public DirectoryPage search(
-            String[] specialtyAliases,
-            String area,
-            String governorate,
-            String name,
-            Double latitude,
-            Double longitude,
-            int limit,
-            long offset) {
-        // Rank matching branches before pagination: one result per doctor, never one per clinic.
-        double lat = latitude == null ? 0 : latitude, lon = longitude == null ? 0 : longitude;
-        String distance =
-                latitude == null
-                        ? "null::double precision"
-                        : """
-6371.0088 * 2 * asin(sqrt(least(1.0, greatest(0.0,
-power(sin(radians(c.latitude-?)/2),2) + cos(radians(?))*cos(radians(c.latitude))*
-power(sin(radians(c.longitude-?)/2),2)))))
-""";
-        var args = new ArrayList<Object>();
-        if (latitude != null) Collections.addAll(args, lat, lat, lon);
-        Collections.addAll(
-                args,
-                area,
-                governorate,
-                governorate,
-                specialtyAliases.length == 0,
-                specialtyAliases,
-                name,
-                limit + 1,
-                offset);
-        String sql =
-                """
-                with matches as (
-                  select u.id,u.full_name,p.specialty,c.id clinic_id,
-                """
-                        + distance
-                        + " distance_km "
-                        + """
-  from users u join doctor_profiles p on p.user_id=u.id
-  join doctor_clinics c on c.doctor_user_id=u.id and c.published
-  where u.role='doctor' and u.is_active and p.directory_visible
-    and position(lower(?) in lower(c.area || ' ' || c.address))>0
-    and (?='' or c.governorate=?)
-    and (? or lower(trim(p.specialty))=any(?::text[]))
-    and position(lower(?) in lower(u.full_name))>0
-), ranked as (
-  select *,row_number() over(partition by id order by distance_km nulls last,clinic_id) rn,
-    count(*) over(partition by id) clinic_count from matches
-) select * from ranked where rn=1 order by distance_km nulls last,full_name,id limit ? offset ?
-""";
-        record Match(
-                UUID id,
-                String name,
-                String specialty,
-                UUID clinicId,
-                int count,
-                Double distance) {}
-        var matches =
-                jdbc.query(
-                        sql,
-                        (r, n) ->
-                                new Match(
-                                        r.getObject("id", UUID.class),
-                                        r.getString("full_name"),
-                                        r.getString("specialty"),
-                                        r.getObject("clinic_id", UUID.class),
-                                        r.getInt("clinic_count"),
-                                        (Double) r.getObject("distance_km")),
-                        args.toArray());
-        var page = matches.stream().limit(limit).toList();
-        var branches = clinics(page.stream().map(Match::id).toList(), true, area, governorate);
-        List<Listing> found =
-                page.stream()
-                        .map(
-                                match -> {
-                                    var own = branches.getOrDefault(match.id(), List.of());
-                                    return new Listing(
-                                            match.id(),
-                                            match.name(),
-                                            match.specialty(),
-                                            own.stream()
-                                                    .filter(c -> c.id().equals(match.clinicId()))
-                                                    .findFirst()
-                                                    .orElseThrow(),
-                                            match.count(),
-                                            match.distance(),
-                                            own);
-                                })
-                        .toList();
-        return new DirectoryPage(found, matches.size() > limit);
     }
 
     private Clinic clinic(ResultSet r, Map<UUID, List<Hours>> hours) throws SQLException {

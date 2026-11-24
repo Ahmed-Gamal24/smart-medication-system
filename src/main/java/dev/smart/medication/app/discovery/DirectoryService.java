@@ -15,28 +15,29 @@ import java.util.*;
 @Service
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class DirectoryService {
-    private final ClinicRepository clinics;
+    private final DirectoryRepository clinics;
     private final CurrentUser current;
     private final EgyptCareCatalog catalog;
 
     public DirectoryService(
-            ClinicRepository clinics, CurrentUser current, EgyptCareCatalog catalog) {
+            DirectoryRepository clinics, CurrentUser current, EgyptCareCatalog catalog) {
         this.clinics = clinics;
         this.current = current;
         this.catalog = catalog;
     }
 
-    public List<String> specialties() {
+    public List<String> specialties(int catalogVersion) {
         current.get();
-        return clinics.specialties();
+        return clinics.specialties(catalogVersion >= 2);
     }
 
-    public Doctor doctor(UUID id) {
+    public Doctor doctor(UUID id, int catalogVersion) {
         current.get();
-        return clinics.doctor(id).orElseThrow(PracticeService::missing);
+        return clinics.doctor(id, catalogVersion >= 2).orElseThrow(PracticeService::missing);
     }
 
     public DirectoryPage search(
+            int catalogVersion,
             String specialty,
             String area,
             String governorate,
@@ -58,6 +59,7 @@ public class DirectoryService {
             throw new IllegalArgumentException("Invalid directory filters");
         if (!governorate.isBlank()) catalog.requireGovernorate(governorate);
         return clinics.search(
+                catalogVersion >= 2,
                 catalog.specialtyAliases(specialty),
                 area.trim(),
                 governorate,

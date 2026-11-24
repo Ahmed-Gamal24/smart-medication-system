@@ -23,6 +23,7 @@ public class DirectoryController {
 
     @GetMapping("/doctor-directory")
     public DirectoryPage search(
+            @RequestParam(defaultValue = "1") int catalogVersion,
             @RequestParam(defaultValue = "") String specialty,
             @RequestParam(defaultValue = "") String area,
             @RequestParam(defaultValue = "") String governorate,
@@ -31,6 +32,7 @@ public class DirectoryController {
             @RequestParam(required = false) Double longitude) {
         var window = ListWindow.request();
         return directory.search(
+                catalogVersion,
                 specialty,
                 area,
                 governorate,
@@ -42,13 +44,14 @@ public class DirectoryController {
     }
 
     @GetMapping("/doctor-directory/specialties")
-    public List<String> specialties() {
-        return directory.specialties();
+    public List<String> specialties(@RequestParam(defaultValue = "1") int catalogVersion) {
+        return directory.specialties(catalogVersion);
     }
 
     @GetMapping("/doctor-directory/{id}")
-    public Doctor doctor(@PathVariable UUID id) {
-        return directory.doctor(id);
+    public Doctor doctor(
+            @PathVariable UUID id, @RequestParam(defaultValue = "1") int catalogVersion) {
+        return directory.doctor(id, catalogVersion);
     }
 
     @GetMapping("/my-practice")

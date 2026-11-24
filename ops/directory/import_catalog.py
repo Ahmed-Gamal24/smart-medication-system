@@ -158,29 +158,14 @@ def apply(connection, data, publish=False):
                 cur.execute(
                     """INSERT INTO directory_locations(id,provider_id,source,source_id,source_url,source_updated_at,import_id,
                     name,governorate,governorate_source,area,address,phone,latitude,longitude,raw_hours,raw_specialty)
-                    VALUES(%s,%s,'osm',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    VALUES(%(id)s,%(id)s,'osm',%(source_id)s,%(source_url)s,%(source_updated_at)s,%(import_id)s,
+                           %(name)s,%(governorate)s,%(governorate_source)s,%(area)s,%(address)s,%(phone)s,
+                           %(latitude)s,%(longitude)s,%(raw_hours)s,%(raw_specialty)s)
                     ON CONFLICT(source,source_id) DO UPDATE SET source_url=excluded.source_url,
                     source_updated_at=excluded.source_updated_at,import_id=excluded.import_id,
                     name=excluded.name,governorate=excluded.governorate,governorate_source=excluded.governorate_source,area=excluded.area,address=excluded.address,
                     phone=excluded.phone,latitude=excluded.latitude,longitude=excluded.longitude,raw_hours=excluded.raw_hours,raw_specialty=excluded.raw_specialty""",
-                    (
-                        row["id"],
-                        row["id"],
-                        row["source_id"],
-                        row["source_url"],
-                        row["source_updated_at"],
-                        batch,
-                        row["name"],
-                        row["governorate"],
-                        row["governorate_source"],
-                        row["area"],
-                        row["address"],
-                        row["phone"],
-                        row["latitude"],
-                        row["longitude"],
-                        row["raw_hours"],
-                        row["raw_specialty"],
-                    ),
+                    {**row, "import_id": batch},
                 )
     return batch
 
