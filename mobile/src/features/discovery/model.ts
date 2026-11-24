@@ -3,6 +3,7 @@ import type { DoctorListing, ClinicWrite, Coordinates, DirectoryFilters } from '
 
 export function directoryPath(filters: DirectoryFilters, offset = 0): string {
   const query = new URLSearchParams({
+    catalogVersion: '2',
     name: filters.name.trim(),
     specialty: filters.specialty.trim(),
     area: filters.area.trim(),

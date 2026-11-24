@@ -1,5 +1,6 @@
 import { DoctorResultCard } from '../components/DoctorResultCard';
 import React, { useState } from 'react';
+import { Linking } from 'react-native';
 import { SelectionField } from '../../../components/SelectionField';
 import {
   GOVERNORATES,
@@ -69,8 +70,8 @@ export function DirectoryScreen({ navigate }: { navigate: Navigate }) {
       <Copy heading>{w('Find a doctor', 'ابحث عن طبيب')}</Copy>
       <Copy muted>
         {w(
-          'Find published clinics from all approved doctors, whether or not you share your record with them.',
-          'ابحث بين العيادات المنشورة لكل الأطباء المعتمدين، سواء شاركت سجلك معهم من قبل أو لا.',
+          'Choose a specialty and find clinics near you.',
+          'اختار التخصص واعرف العيادات القريبة منك.',
         )}
       </Copy>
       <Button
@@ -166,8 +167,8 @@ export function DirectoryScreen({ navigate }: { navigate: Navigate }) {
         <Empty
           title={w('No matching doctors yet', 'لا يوجد أطباء مطابقون حاليًا')}
           body={w(
-            'Try another area or specialty. Only doctors who publish clinics appear.',
-            'جرّب منطقة أو تخصص آخر. يظهر فقط الأطباء الذين اختاروا نشر عياداتهم.',
+            'Try another area or specialty. Coverage is still growing.',
+            'جرّب منطقة أو تخصص تاني. بنوسّع تغطية الدليل باستمرار.',
           )}
         />
       )}
@@ -225,6 +226,14 @@ export function DirectoryScreen({ navigate }: { navigate: Navigate }) {
           )}
         </Card>
       )}
+      <Button
+        quiet
+        title={w(
+          'Directory data: © OpenStreetMap contributors · ODbL',
+          'بيانات الدليل: © مساهمو OpenStreetMap · ODbL',
+        )}
+        onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')}
+      />
       <Copy muted>
         {w(
           'Directory listing does not grant access to your medical record. No appointment is booked here.',
