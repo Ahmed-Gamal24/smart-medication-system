@@ -3,257 +3,121 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>دواك — Dawak · اتجاه موبايل جديد</title>
-    <style>
-      @font-face {
-        font-family: Arabic;
-        src: url("assets/fonts/NotoSansArabicUI-Regular.ttf");
-      }
-      @font-face {
-        font-family: Arabic;
-        src: url("assets/fonts/NotoSansArabicUI-Bold.ttf");
-        font-weight: 700;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        background: #f1f4fa;
-        color: #172c48;
-        font:
-          17px/1.8 Arabic,
-          system-ui,
-          sans-serif;
-      }
-      a {
-        color: #225bd1;
-        text-underline-offset: 5px;
-      }
-      header,
-      main,
-      footer {
-        max-width: 1100px;
-        margin: auto;
-        padding: 24px;
-      }
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        font:
-          700 16px/1.6 system-ui,
-          sans-serif;
-        letter-spacing: 0.2px;
-      }
-      .mark {
-        background: #225bd1;
-        width: 34px;
-        height: 34px;
-        border-radius: 11px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: white;
-        font-size: 24px;
-      }
-      header {
-        padding-top: 36px;
-      }
-      h1 {
-        font-size: clamp(30px, 4vw, 44px);
-        line-height: 1.6;
-        margin: 22px 0 8px;
-        letter-spacing: -1px;
-      }
-      p {
-        margin: 6px 0;
-        color: #58677b;
-        max-width: 780px;
-      }
-      .preview-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 64px;
-        max-width: 900px;
-        margin: auto;
-      }
-      .preview {
-        min-width: 0;
-      }
-      .preview-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        margin-bottom: 14px;
-      }
-      h2 {
-        margin: 0;
-        font-size: 22px;
-      }
-      .open {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 50px;
-        padding: 8px 16px;
-        background: #225bd1;
-        color: white;
-        border-radius: 13px;
-        font-size: 15px;
-        font-weight: 700;
-        text-decoration: none;
-      }
-      .device {
-        background: white;
-        border: 1px solid #c8d2e1;
-        border-radius: 34px;
-        overflow: hidden;
-        box-shadow: 0 20px 80px #1a35531a;
-        padding: 6px;
-      }
-      iframe {
-        display: block;
-        width: 100%;
-        height: 844px;
-        border: 0;
-        border-radius: 28px;
-        background: #f6f7fb;
-      }
-      .caption {
-        font-size: 16px;
-        margin: 16px 4px;
-      }
-      .paths {
-        display: flex;
-        gap: 12px;
-        flex-wrap: wrap;
-        margin: 32px auto;
-        max-width: 900px;
-      }
-      .paths a {
-        min-height: 48px;
-        padding: 8px 16px;
-        border: 1px solid #c8d2e1;
-        border-radius: 14px;
-        display: flex;
-        align-items: center;
-        font-size: 15px;
-        text-decoration: none;
-      }
-      footer {
-        font-size: 14px;
-        padding-bottom: 40px;
-      }
-      a:focus-visible {
-        outline: 3px solid #a14910;
-        outline-offset: 4px;
-      }
-      @media (max-width: 760px) {
-        .preview-grid {
-          grid-template-columns: minmax(0, 430px);
-          justify-content: center;
-          gap: 36px;
-        }
-        header,
-        main,
-        footer {
-          padding-inline: 18px;
-        }
-        header {
-          padding-top: 24px;
-        }
-        .paths {
-          justify-content: center;
-        }
-      }
-      @media (max-width: 400px) {
-        iframe {
-          height: 800px;
-        }
-        .preview-top {
-          flex-wrap: wrap;
-        }
-        .open {
-          font-size: 14px;
-        }
-      }
-    </style>
+    <meta name="color-scheme" content="light" />
+    <title>دواك · شاشات التطبيق الحالية</title>
+    <link rel="stylesheet" href="catalog.css" />
+    <script src="version.js" defer></script>
+    <script src="screen-catalog.js" defer></script>
+    <script src="catalog.js" defer></script>
   </head>
   <body>
-    <header>
-      <div class="brand" lang="en" dir="ltr">
-        <span class="mark" aria-hidden="true">+</span>Dawak
+    <header class="masthead">
+      <a class="brand" href="index.html"
+        ><span class="brand-mark">د</span
+        ><span>دواك <small>مرجع واجهات التطبيق الحالي</small></span></a
+      >
+      <div class="version">
+        <span>React Native · v0.7.0</span
+        ><small id="version">النسخة المولّدة من الكود الحالي</small>
       </div>
-      <h1>رعايتك أبسط، خطوة بخطوة.</h1>
-      <p>
-        اتجاه موبايل جديد من الصفر. للمريض مهمة واضحة، وللطبيب سجل مرتب يساعده
-        يفهم العلاج ومصدره.
-      </p>
     </header>
     <main>
-      <div class="preview-grid">
-        <section class="preview">
-          <div class="preview-top">
-            <h2>للمريض</h2>
-            <a class="open" href="app.html?role=patient&amp;lang=ar"
-              >جرّب التجربة كاملة ←</a
-            >
-          </div>
-          <div class="device">
-            <iframe
-              title="شاشة المريض في تصميم الموبايل الجديد"
-              src="app.html?role=patient&amp;lang=ar&amp;embed=1"
-            ></iframe>
-          </div>
-          <p class="caption">
-            موعد ودواء وجرعة واضحة. تسجيل التناول بخطوة، وبقية اليوم في مكانها.
+      <section class="intro">
+        <div>
+          <p class="eyebrow">CURRENT APPLICATION · SCREEN EXPLORER</p>
+          <h1>كل شاشة، من التطبيق نفسه.</h1>
+          <p>
+            اختَر دور المستخدم ثم الشاشة. المعاينة تعرض واجهات التطبيق الفعلية
+            ببيانات تجريبية، ويمكنك التنقل والضغط وتجربة خطوات الاستخدام.
           </p>
-        </section>
-        <section class="preview">
-          <div class="preview-top">
-            <h2>للطبيب</h2>
-            <a class="open" href="app.html?role=doctor&amp;lang=ar#patients"
-              >جرّب تجربة الطبيب ←</a
-            >
-          </div>
-          <div class="device">
-            <iframe
-              title="ملف المريض في تصميم الطبيب الجديد"
-              src="app.html?role=doctor&amp;lang=ar&amp;embed=1#patient"
-            ></iframe>
-          </div>
-          <p class="caption">
-            هوية المريض وأدويته الحالية أولًا. سجل الروشتات بجوار الملخص، وكتابة
-            روشتة في خطوات قصيرة.
+        </div>
+        <aside class="scope">
+          <strong>نسخة مستقلة للمراجعة</strong>
+          <p>
+            لا تحتاج حسابًا أو باك إند. كل الأسماء والأدوية والسجلات افتراضية.
+            التغييرات داخل المعاينة محلية ومؤقتة.
           </p>
-        </section>
-      </div>
-      <div class="paths">
-        <a href="app.html?role=patient&amp;lang=ar#self-name"
-          >إضافة تذكير شخصي</a
-        ><a href="app.html?role=doctor&amp;lang=ar#record">سجل الروشتات</a
-        ><a href="app.html?role=caregiver&amp;lang=ar">تجربة المرافق</a
-        ><a href="app.html?role=caregiver&amp;lang=ar#request-access"
-          >إضافة مريض للمرافق</a
-        ><a href="app.html?role=doctor&amp;lang=ar#dose-history"
-          >تقرير متابعة الجرعات</a
-        ><a href="app.html?role=doctor&amp;lang=ar#dose-partial"
-          >مثال تفاصيل غير مكتملة</a
-        ><a href="app.html?role=patient&amp;lang=en" lang="en"
-          >English patient</a
-        ><a href="app.html?role=doctor&amp;lang=en#patient" lang="en"
-          >English doctor</a
-        ><a href="app.html?role=patient&amp;lang=ar#load-error"
-          >مثال تعذّر التحميل</a
+          <a href="HANDOFF.md">دليل التسليم للذكاء الاصطناعي</a> ·
+          <a href="platform.html">شاشات الهاتف وحدود المعاينة</a>
+        </aside>
+      </section>
+      <div class="toolbar">
+        <nav id="groups" aria-label="دور المستخدم"></nav>
+        <label class="language"
+          >لغة التطبيق
+          <select id="language">
+            <option value="ar">العربية</option>
+            <option value="en">English</option>
+          </select></label
         >
       </div>
+      <section class="workspace">
+        <aside class="catalog">
+          <label for="search">ابحث عن شاشة</label
+          ><input
+            id="search"
+            type="search"
+            placeholder="روشتة، عيادة، تقرير، QR…"
+          />
+          <p id="count" class="muted" role="status"></p>
+          <div id="screens"></div>
+        </aside>
+        <section class="preview" aria-label="معاينة التطبيق">
+          <div class="preview-heading">
+            <div>
+              <h2 id="screen-title"></h2>
+              <p id="screen-subtitle" class="muted" dir="ltr"></p>
+            </div>
+            <a id="open-screen" target="_blank" rel="noopener"
+              >فتح الشاشة منفردة</a
+            >
+          </div>
+          <div class="device">
+            <iframe
+              id="app-preview"
+              title="معاينة شاشة دواك"
+              src="about:blank"
+              allow="geolocation; camera"
+            ></iframe>
+          </div>
+          <p class="preview-note">
+            يمكن تمرير الشاشة داخل إطار الهاتف. افتحها منفردة لاختبار المقاسات
+            المختلفة. إعادة فتح رابط الشاشة تعيد البيانات التجريبية.
+          </p>
+        </section>
+        <aside class="details">
+          <span class="eyebrow">SCREEN NOTES</span>
+          <h2>عن الشاشة</h2>
+          <p id="screen-note"></p>
+          <dl>
+            <dt>الدور</dt>
+            <dd id="screen-role"></dd>
+            <dt>مسار التطبيق</dt>
+            <dd id="screen-route" dir="ltr"></dd>
+            <dt>ملف التنفيذ</dt>
+            <dd id="screen-source" dir="ltr"></dd>
+          </dl>
+          <h3>للمراجع أو الذكاء الاصطناعي</h3>
+          <p>
+            ابدأ بالواجهات الرئيسية، ثم اتبع الأزرار والبطاقات. استخدم الفهرس
+            للوصول إلى حالات التسجيل ومراجعة الطبيب والإعدادات والخطوات
+            الداخلية.
+          </p>
+          <p>
+            ملف <code>screens.json</code> يحتوي الروابط والوصف ومسار التنفيذ لكل
+            شاشة. الكود الأصلي للواجهات موجود داخل
+            <code>source-reference/</code> في ملف المشاركة.
+          </p>
+          <a href="screens.json">فتح فهرس الشاشات كبيانات</a>
+        </aside>
+      </section>
+      <noscript
+        >فعّل JavaScript لفتح فهرس الشاشات والمعاينة التفاعلية.</noscript
+      >
     </main>
     <footer>
-      نموذج تفاعلي ببيانات تجريبية، مستقل عن التصميم السابق. لا يتصل بالخادم ولا
-      يغيّر حسابات أو أدوية فعلية. التنفيذ في React Native واختبارات الاستخدام
-      على الهاتف تأتي بعد تقييم هذا الاتجاه.
+      المصدر الحالي هو <code>mobile/</code>. التصميمان السابقان محفوظان في
+      المستودع للأرشفة، ولا يدخلان في ملف المشاركة الجديد.
     </footer>
   </body>
 </html>
