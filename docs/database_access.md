@@ -79,6 +79,8 @@ SSH reload and restored if validation fails. No public listener is created.
 Local credentials, certificate, variable file, logs and DBeaver workspace stay ignored
 under `.local-build/azure-staging/`, with private file/directory permissions. The DBeaver
 launcher passes a variable-file path instead of a password in command-line arguments.
+The connection also saves credentials in DBeaver's own encrypted credential store inside
+this private workspace, so reconnecting from the navigator does not prompt repeatedly.
 Keep a protected copy of `database-owner.json`; do not regenerate it for an existing role.
 If state is missing or differs, setup refuses to reset an existing database password.
 

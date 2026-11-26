@@ -5,6 +5,9 @@ import hmac
 from pathlib import Path
 import sys
 import unittest
+import tempfile
+import json
+from unittest.mock import patch
 
 AZURE = Path(__file__).resolve().parents[1] / 'azure'
 sys.path.insert(0, str(AZURE))
@@ -66,6 +69,38 @@ class ScramVerifierTest(unittest.TestCase):
         self.assertEqual(stored, hashlib.sha256(client_key).digest())
         self.assertEqual(server, hmac.new(salted, b'Server Key', hashlib.sha256).digest())
         self.assertNotIn(password, value)
+
+
+class DBeaverLaunchTest(unittest.TestCase):
+    def launch_arguments(self, folder, existing):
+        root = Path(folder)
+        executable = root / '.local-tools/dbeaver/dbeaver/dbeaver'
+        executable.parent.mkdir(parents=True)
+        executable.touch()
+        private = root / 'private'
+        private.mkdir()
+        if existing:
+            sources = private / 'dbeaver-workspace/General/.dbeaver/data-sources.json'
+            sources.parent.mkdir(parents=True)
+            sources.write_text(json.dumps({'connections': {'fixture': {'name': 'Dawak LIVE'}}}))
+        with patch.object(vm_database, 'ROOT', root), patch.object(vm_database, 'PRIVATE', private), \
+                patch.object(vm_database.subprocess, 'Popen') as start:
+            vm_database.launch(15432)
+            return start.call_args.args[0]
+
+    def test_launch_uses_secret_reference_ca_validation_and_manual_commits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            args = self.launch_arguments(directory, False)
+            self.assertIn('-vars', args)
+            configuration = args[args.index('-con') + 1]
+            for setting in ['password=${dawak.database.password}', 'driver=postgres-jdbc',
+                            'prop.sslmode=verify-ca', 'autoCommit=false', 'create=true', 'savePassword=true']:
+                self.assertIn(setting, configuration)
+
+    def test_relaunch_reuses_the_saved_connection_instead_of_adding_duplicates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            args = self.launch_arguments(directory, True)
+            self.assertIn('create=false', args[args.index('-con') + 1])
 
 
 if __name__ == '__main__':

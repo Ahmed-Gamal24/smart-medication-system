@@ -111,9 +111,9 @@ def launch(port):
     existing = sources.exists() and any(
         value.get('name') == 'Dawak LIVE' for value in json.loads(sources.read_text()).get('connections', {}).values())
     configuration = '|'.join([
-        'driver=postgresql', 'name=Dawak LIVE', 'host=127.0.0.1', 'port=' + str(port),
+        'driver=postgres-jdbc', 'name=Dawak LIVE', 'host=127.0.0.1', 'port=' + str(port),
         'database=smart_medication_prod', 'user=medication_owner',
-        'password=${dawak.database.password}', 'savePassword=false', 'autoCommit=false',
+        'password=${dawak.database.password}', 'savePassword=true', 'autoCommit=false',
         'save=true', 'create=' + ('false' if existing else 'true'), 'openConsole=true',
         'prop.sslmode=verify-ca', 'prop.sslrootcert=' + str(PRIVATE / 'database-ca.crt'),
         'prop.ApplicationName=Dawak owner DBeaver',
