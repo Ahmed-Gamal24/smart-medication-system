@@ -7,6 +7,7 @@ import sys
 import unittest
 import tempfile
 from contextlib import ExitStack
+from types import SimpleNamespace
 from unittest.mock import patch
 
 AZURE = Path(__file__).resolve().parents[1] / 'azure'
@@ -107,6 +108,7 @@ class ExistingHostUpdateTest(unittest.TestCase):
     def run_engine(self, root, release, readiness):
         with ExitStack() as stack:
             stack.enter_context(patch.object(engine, 'ROOT', root))
+            stack.enter_context(patch.object(engine.shutil, 'disk_usage', return_value=SimpleNamespace(free=3 * 1024**3)))
             stack.enter_context(patch.object(engine.os, 'geteuid', return_value=0))
             stack.enter_context(patch.object(engine.sys, 'argv', ['apply.py', str(release)]))
             stack.enter_context(patch.object(engine, 'database_state', side_effect=[

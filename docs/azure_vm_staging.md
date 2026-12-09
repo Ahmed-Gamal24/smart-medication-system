@@ -25,6 +25,8 @@ public; SSH allows the operator's current IPv4 address only. The app binds to ho
 loopback, PostgreSQL publishes no port, and JDBC verifies the internal database CA and
 `db` hostname. Caddy obtains HTTPS certificates for the actual Azure public DNS name.
 The owner dashboard is available through an SSH tunnel, not the public reverse proxy.
+Optional [DBeaver desktop database access](database_access.md) uses a separate data-editing
+login and one explicitly allowed private database destination, without publishing a port.
 
 This is one host without high availability. Its operator owns Ubuntu/package updates,
 container image updates, database upgrades, disk monitoring, certificate renewal and
@@ -167,8 +169,8 @@ python3 ops/azure/vm_recovery.py --expected-migration 19
 
 The importer validates locally, uploads only the pinned public snapshot and committed
 operator code, then runs inside the VM with verified PostgreSQL TLS. The root-only
-operator virtual environment installs pinned psycopg 3.3.9. SSH forwarding remains
-restricted to the existing owner-dashboard port. It does not publish PostgreSQL or
+operator virtual environment installs pinned psycopg 3.3.9. The catalog importer does
+not change SSH forwarding. It does not publish PostgreSQL or
 upload credentials; the migration password is read from existing root-only `app.env`.
 Retain the reviewed source snapshot/hash privately and verify API search/export after
 import. Publish the tested, correctly signed APK on the existing website before changing
