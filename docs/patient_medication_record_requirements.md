@@ -2,8 +2,10 @@
 
 Accepted product direction, 19 October 2026. This extends the original mobile UX
 brief. Implementation has since progressed in Java/PostgreSQL and React Native.
-See [the first-version checkpoint](mobile_first_version.md) for the implemented subset
-and remaining requirements; this document retains the broader target scope.
+This document retains the broader historical target scope; it is not evidence that
+every requirement has shipped. See [the mobile guide](../mobile/README.md),
+[publication record](releases/0.8.0.md) and [readiness assessment](production_readiness.md)
+for implemented behavior and current evidence gaps.
 
 ## Intended outcome
 

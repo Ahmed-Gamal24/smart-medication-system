@@ -1,5 +1,9 @@
 # Backend runtime dependency review
 
+The patch configuration below matches `pom.xml`; audit results are dated evidence
+from 18 October 2026. The documentation reconciliation did not rerun OSV or certify
+current advisory status. Use the repeat commands below before a new release.
+
 The backend uses Spring Boot 4.1.1. Its managed dependency versions still include
 Jackson and Tomcat releases with subsequently published advisories. The project
 therefore pins compatible patch releases through the parent BOM's version properties:

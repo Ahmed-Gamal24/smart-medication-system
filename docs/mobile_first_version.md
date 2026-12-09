@@ -1,5 +1,12 @@
 # First mobile version — 0.7.0
 
+> Historical implementation checkpoint from 22 November 2026. APK hashes, schema
+> targets, test totals and launch statements below apply to that checkpoint. Start
+> with [the current mobile guide](../mobile/README.md), [0.8.0 publication](releases/0.8.0.md)
+> and [readiness assessment](production_readiness.md). The `next/` prototype below
+> has since been archived; [current-screen review](../product-design/README.md)
+> exports the actual app.
+
 Implementation checkpoint, 22 November 2026 (Cairo). The live mobile application is
 React Native/Expo in `mobile/`. Its screens implement the visual direction in
 `product-design/next/`; that directory remains a separate browser prototype with fictional
