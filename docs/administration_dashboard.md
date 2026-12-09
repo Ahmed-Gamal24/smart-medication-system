@@ -88,6 +88,12 @@ refreshing before trying again; success is not inferred from the browser alone.
 
 ## Production access
 
+Azure managed hosting uses the additional `azure` profile together with `prod`.
+`OPERATOR_ALLOWED_NETWORKS` restricts the dashboard, administrator login/API and
+diagnostic endpoints to explicit operator networks before normal authentication.
+An empty allowlist denies these routes. SCM publishing is separately IP-restricted
+and uses Azure identity. See [the Azure staging runbook](azure_staging.md).
+
 The supplied `ops/Caddyfile` blocks `/admin`, `/admin/*`, `/auth/admin-login` and
 `/api/admin/*` from the public host. Keep this boundary when deploying. Reach the
 dashboard through a private network or an SSH tunnel, for example:

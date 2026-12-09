@@ -1,5 +1,9 @@
 # Deployment and recovery runbook
 
+For the Azure for Students managed-hosting beta, use the
+[Azure staging runbook](azure_staging.md). The host/Compose instructions below remain
+the alternative for a self-managed server.
+
 This prepares a deployment; it does not provision a host, send real notifications,
 create publisher accounts or publish the app. Use a dedicated staging environment
 before production and retain the exact Git revision, image digest and migration version

@@ -1,0 +1,30 @@
+name: Azure template validation
+
+on:
+  push:
+    paths:
+      - 'ops/azure/**'
+      - '.github/workflows/azure-template.yml'
+  pull_request:
+    paths:
+      - 'ops/azure/**'
+      - '.github/workflows/azure-template.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: azure/cli@v2
+        with:
+          azcliversion: '2.93.0'
+          inlineScript: |
+            az bicep install
+            az bicep build --file ops/azure/main.bicep --outfile /tmp/dawak-azure-template.json
+            az bicep build --file ops/azure/vm.bicep --outfile /tmp/dawak-vm-template.json

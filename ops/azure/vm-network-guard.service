@@ -1,0 +1,13 @@
+[Unit]
+Description=Prevent application containers from acquiring the host Azure managed identity
+Requires=docker.service
+After=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash /opt/dawak/vm-network-guard.sh
+
+[Install]
+WantedBy=docker.service

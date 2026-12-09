@@ -1,0 +1,16 @@
+[Unit]
+Description=Encrypted Dawak database and recovery-key backup to private Azure Blob
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/bin/bash /opt/dawak/vm-backup.sh
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/dawak /run
+TimeoutStartSec=10min
