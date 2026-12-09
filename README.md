@@ -7,9 +7,34 @@
 Spring Boot / Java 21 API, PostgreSQL schema migrations, and a React Native / Expo
 mobile app for patients, caregivers and approved clinicians.
 
-Owner dashboard: open `/admin/` on the API server. It includes doctor approvals,
+## Current status
+
+The latest recorded publication is **0.8.0**, a limited public Android beta published
+on 24 November 2026. Download it from the
+[Dawak website](https://ahmed-gamal24.github.io/dawak-app/). The backend and PostgreSQL
+run on the Azure Belgium VM. This is not a Google Play release; native iPhone and
+physical-device acceptance remain separate work.
+
+Start with the [documentation index](docs/README.md),
+[published artifacts and verification](docs/releases/0.8.0.md), and
+[remaining release gates](docs/production_readiness.md). Documentation was reconciled
+on 9 December 2026; this does not claim a fresh deployment or device test.
+
+Patients can use personal reminders, choose which prescriptions generate reminders,
+share prescription PDFs and read synchronized treatment records offline. Doctors
+manage consented patient records, prescriptions and multiple clinics. Caregivers
+follow accepted patients. Doctor search combines registered published practices with
+reviewed public listings; directory search never grants access to medical records.
+
+The source is organized into Java domain packages under `src/main/java/`, mobile
+application/core/feature/platform modules under `mobile/src/`, database migrations
+under `src/main/resources/db/migration/`, and operator tooling under `ops/`.
+
+Owner dashboard: open `/admin/` on the local API server. It includes doctor approvals,
 account administration, device credentials, audit history and operating indicators.
 See [administrator setup and private deployment](docs/administration_dashboard.md).
+The live dashboard requires the [private Azure tunnel](docs/azure_vm_staging.md);
+live SQL access uses the [DBeaver helper](docs/database_access.md).
 
 Public doctor/clinic directory architecture, source quality and import workflow:
 [public directory](docs/public_doctor_directory.md).
@@ -26,6 +51,9 @@ docker compose up --build
 Compose starts separate application, PostgreSQL 14.24 and Mailpit containers. The app
 uses Flyway to create the verified baseline schema and apply upgrades before Hibernate
 validates the Java mappings. New databases start without application records.
+This local image is retained for compatibility; its documented support period has
+ended. The live VM uses PostgreSQL 18.6. Plan a tested local image upgrade separately;
+never change a major-version image against an existing data directory.
 
 | Service                     | Local address                               |
 | --------------------------- | ------------------------------------------- |
@@ -53,9 +81,9 @@ docker compose down
 The named database volume survives `down`. For an intentionally disposable local
 installation only, `docker compose down --volumes` deletes its database permanently.
 
-The redesigned first mobile version is implemented in `mobile/`; `product-design/` is
-the separate interactive reference. See [version 0.7.0 and installation](docs/mobile_first_version.md)
-and [doctor workspace, dose reports and Android alarm verification](docs/doctor_workspace_and_alarms.md).
+The mobile application is implemented in `mobile/`. The
+[current-screen reference](product-design/README.md) exports the actual views with
+synthetic data for browser review; older prototypes are archived separately.
 
 ## Mobile development
 
@@ -121,11 +149,14 @@ uses a private env file and a loopback port for an external HTTPS reverse proxy.
 bootstrap describe required configuration. Production secrets, database records, signing
 credentials and backups must not be committed.
 
-The public email-confirmed deletion flow is `/account/delete-account.html`. Final
-operator identity, privacy/retention terms, provider credentials, physical device QA
-and signed store builds must be completed before public launch. See the [deployment and recovery runbook](docs/deployment.md) and
-[hardware protocol](docs/hardware_protocol.md). Current implementation,
-verification and remaining work are tracked in [production_readiness.md](docs/production_readiness.md).
+For the existing beta, follow the [Azure VM runbook](docs/azure_vm_staging.md), including
+in-place updates and backup/restore. The [generic deployment runbook](docs/deployment.md)
+is for a separately prepared host. Do not rerun initial bootstrap against the live VM.
+
+The public email-confirmed deletion flow is `/account/delete-account.html`.
+[Production readiness](docs/production_readiness.md) separates completed beta deployment
+from wider-launch requirements: provider/device push acceptance, physical Android/iOS
+QA, load testing, privacy/operator review and store signing/publication.
 
 Clinic submission, global discovery, request notifications and offline patient care are
 described in the [0.7 update and verification guide](docs/clinic_requests_and_offline_care.md).
@@ -137,14 +168,10 @@ described in the [0.7 update and verification guide](docs/clinic_requests_and_of
 focused on one change, with the relevant validation in the pull request description.
 Backend and mobile checks run on pushes and pull requests; verify them before merging.
 
-`release/0.7.0` brings together the mobile redesign, Egyptian doctor/clinic discovery,
-request notifications and offline care. It preserves the existing commits and merges
-main's earlier cleanup without changing the verified application source. The earlier
-feature branches remain available until this release is integrated; avoid starting new
-work from those historical checkpoints.
-
-Keep the existing history when integrating this accumulated release. After it is
-merged, start each new task from an updated `main`. Delete a completed work branch only
+The accumulated 0.7.0/0.8.0, Azure deployment and DBeaver changes are integrated into
+`main` through PR #6. Historical feature/release branches are checkpoints; start new
+tasks from an updated `main`. Merging a PR does not redeploy Azure or replace the APK.
+Delete a completed work branch only
 after confirming that its commits are reachable from `main`. Keep secrets, signing
 keys, database copies and local APK artifacts out of Git; use the existing preview
 build instructions or the manual Android preview workflow to generate an APK.

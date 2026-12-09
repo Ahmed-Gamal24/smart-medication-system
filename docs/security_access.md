@@ -67,10 +67,13 @@ and migration adoption process are in [README](../README.md). The CI workflows c
 Java 21/PostgreSQL 14 and 18 and the Expo TypeScript/tests/Android export; they do not
 deploy or publish the application.
 
-## Doctor directory and legacy profiles (0.5.0)
+## Doctor directory and legacy profiles
 
-Directory discovery is authenticated and returns only active approved doctors who
-explicitly enabled visibility and have a published clinic. Public projections omit
+Authenticated directory search with `catalogVersion=2` combines registered practices
+and published imported public entries. Registered results require an active approved
+doctor who enabled visibility and has a published clinic. Imported listings are not
+platform-approved accounts and do not grant clinical access. Older clients without
+catalog version 2 receive registered practices only. Public projections omit
 licence numbers, email and patient relationships. Profile visibility and each
 branch's publication are independent choices. Clinical consent remains separate.
 

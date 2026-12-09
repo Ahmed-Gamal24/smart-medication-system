@@ -1,6 +1,11 @@
-<!-- Current increment: mobile 0.8.0. Current screen reference: product-design/. -->
+# دواك — Dawak mobile · 0.8.0
 
-# دواك — Dawak mobile · 0.5.0
+Source guide reconciled on **9 December 2026**. The latest recorded publication is
+the signed Android preview **0.8.0 / versionCode 8**, published on 24 November 2026.
+See [the publication record](../docs/releases/0.8.0.md) for the actual APK, deployed
+backend and verification evidence, and [the documentation index](../docs/README.md)
+for operations and earlier checkpoints. iOS exports do not establish an installable
+or device-accepted iPhone release.
 
 The launcher, app header, loading view and account communication use the Dawak
 identity. The bundled icon is [dawak-icon.png](assets/dawak-icon.png); generation
@@ -10,10 +15,11 @@ Dose times use a 12-hour editor with AM/PM (صباحًا/مساءً), including 
 in the prescription review and medicine details. API schedules and reminder plans
 retain their existing 24-hour values in the patient's treatment timezone.
 
-React Native / Expo SDK 58 with TypeScript. The actual app now implements the
-`product-design/next/` visual direction, with role-specific navigation, Arabic/English,
+React Native 0.88 / Expo SDK 58 with TypeScript. The app uses role-specific navigation, Arabic/English,
 bundled fonts, large controls and patient-scoped clinical tasks. The old `design/` export
-has been removed. See [first-version scope, APIs and installation](../docs/mobile_first_version.md).
+has been removed. [The current screen reference](../product-design/README.md) exports
+the actual views with synthetic data; `product-design/next/` is an archived proposal.
+Fresh installations default to English; the saved Arabic/English preference is retained.
 
 Patients can record existing medicines without an in-app doctor, manage their own
 reminders, record doses offline, share access and read prescriptions/visits/history.
@@ -22,7 +28,7 @@ in three steps, editing each medicine and its times together. Caregivers can req
 access and read accepted patient records/reports. Account, inbox, optional hardware and
 native reminder/security handling remain connected to the Java API.
 
-## Doctor discovery and multiple clinics (0.5.0)
+## Doctor discovery and multiple clinics
 
 Patients have **Today / My medicines / Find a doctor / My space**. Search by area,
 reviewed specialty or doctor name. Location is optional and requested only after a
@@ -35,7 +41,9 @@ professional introduction, preview their profile privately, manage up to 20 inde
 Each branch has a phone, address, coordinates, timezone and weekday opening/closing
 times. New clinics start unpublished. Overnight hours explicitly finish the next day.
 Global profile visibility and per-clinic publication must both be enabled. Pending,
-inactive and hidden doctors never appear. Viewing a directory entry does not share
+inactive and hidden platform doctors never appear. The 0.8.0 directory also includes
+reviewed imported public practices; these are not approved platform accounts.
+Viewing a directory entry does not share
 patient records or book an appointment.
 
 Maps use locally bundled Leaflet 1.9.4 (BSD licence in
@@ -75,9 +83,10 @@ Regenerate the bundled renderer after an intentional Leaflet update with
   document conversion service receives medical data. Temporary PDFs remain in app cache
   for the receiving app; exports older than 24 hours are cleaned on the next share, and
   the OS can clear its cache. A recipient's shared copy is outside the app's control.
-- Install the new APK/development build: QR rendering and PDF printing/sharing add native
-  dependencies. Deploy the Java backend with Flyway **V16** at the same time. Existing
-  doctor prescriptions become unselected; completed history and personal plans remain.
+- QR rendering and PDF printing/sharing require a native APK/development build.
+  Patient-controlled prescription selection was introduced in **V15**; the current
+  backend migrates through **V19**. The V15 upgrade unselects existing doctor
+  prescriptions; completed history and personal plans remain.
   Open the updated app online to replace an older device reminder snapshot. A phone
   that stays offline cannot receive a server-side opt-out until it reconnects.
 
@@ -209,7 +218,7 @@ limits. No notification proves ingestion or promises emergency delivery. See
 [reminder implementation and testing](../docs/medication_reminders.md).
 
 Physical hardware integration must still be tested
-on real firmware using the protocol in `docs/hardware_protocol.md`.
+on real firmware using the [hardware protocol](../docs/hardware_protocol.md).
 
 ## Release preparation
 
@@ -220,21 +229,22 @@ Set those in your EAS environment and use your organization's Expo project ID an
 platform publisher accounts. Public Expo variables contain no backend signing keys,
 database credentials, encryption keys, SMTP credentials or administrator passwords.
 
-Replace/approve the template launcher artwork, validate the operator's published privacy
+The green Dawak launcher/splash artwork is implemented. Validate the operator's published privacy
 policy and retention terms, and test deletion through the public web flow before store
 submission. The public deletion page lives at `/account/delete-account.html` on the API
 origin, or a separately configured `EXPO_PUBLIC_ACCOUNT_ORIGIN` with the same routes.
-Do not submit to a store until the release gates in `docs/production_readiness.md` pass.
+Do not submit to a store until the [release gates](../docs/production_readiness.md) pass.
 
-Dependency review found unpatched upstream advisories affecting build tooling in
-node-forge and braces (see `docs/mobile_dependency_review.md`). The patched UUID
+The [dated dependency review](../docs/mobile_dependency_review.md) recorded upstream
+advisories affecting build tooling in node-forge and braces. It is not a fresh audit.
+The patched UUID
 version is pinned by an override. Recheck advisories before every release; do not
 use `npm audit fix --force` to downgrade Expo to an incompatible SDK.
 
 The included Expo template LICENSE retains its upstream notice; it does not choose a
 licence for this project. Review third-party notices and final artwork before publishing.
-Camera access is requested only when scanning a pairing QR; microphone access is disabled.
-The app scans the temporary code only and does not save or upload photos.
+Camera access is requested only for patient-sharing or smart-box pairing QR scans;
+microphone access is disabled. The app does not save or upload camera photos.
 
 ## Installable previews
 
@@ -247,7 +257,7 @@ Run `./ops/smoke_mobile_api.sh` from the repository root (Node 24, Java 21, Dock
 repeat the actual mobile client clinical journey against its own disposable API/database.
 It does not use your local PostgreSQL database or contact real email/push providers.
 
-## Egyptian selections, record cards and startup (0.6.0)
+## Egyptian selections, record cards and startup
 
 Professional onboarding and doctor discovery use the same selectable specialty codes.
 Clinic editing and directory search use the 27 Egyptian governorates. A district and
@@ -283,7 +293,7 @@ fonts load, then session initialization uses the same identity without an artifi
 delay. Icon/splash changes require a new native APK; Metro or Expo Go cannot replace
 the icon and native launch resources of an installed older APK.
 
-## Offline patient care and doctor requests (0.7.0)
+## Offline patient care and doctor requests
 
 The patient app automatically synchronizes all bounded treatment pages, including
 complete prescription details, into account-scoped protected storage. A two-slot
@@ -311,8 +321,8 @@ Outside-app delivery requires an EAS project ID in the build, `GOOGLE_SERVICES_J
 pointing to the Android Firebase client file for that application ID, valid platform push
 credentials and a reachable backend with `PUSH_ENABLED=true` and jobs enabled. The
 local preview has no invented provider credentials: when unavailable the UI explains
-that limitation and keeps requests visible inside the app. Update backend through
-Flyway V18 together with the 0.7 app; do not reset the database. See
+that limitation and keeps requests visible inside the app. Request notifications were
+introduced in V18; the current backend includes V19. Do not reset the database. See
 [clinic, request and offline-care verification](../docs/clinic_requests_and_offline_care.md).
 
 ## Public directory and app updates (0.8.0)
@@ -331,4 +341,7 @@ need the first upgrade from the website because their APK has no update checker.
 
 Preview 0.8.0 uses Android versionCode 8 and the existing preview signing key/package.
 Installing over 0.7.0 preserves app data. Do not uninstall or regenerate the signing key.
-Release metadata remains on the published 0.7.0 until a new APK is actually published.
+The 0.8.0 publication record confirms that live metadata was promoted to 0.8.0/code 8.
+The source fallback in `application.properties` deliberately remains 0.7.0/code 7;
+operators override it for a verified publication. For future releases, publish the APK
+before promoting live metadata. A source version change does not publish an update.

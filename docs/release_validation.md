@@ -3,10 +3,16 @@
 Record the exact source revision, API image digest, schema version, APK hash, device/OS,
 firmware version, tester and date for each run. Use synthetic identities and medication
 records. Do not mark a scenario passed because an automated build or API unit test passed.
-The current automated verification is recorded in production_readiness.md. The 0.5.0
-checkpoint also records API-backed Android API 35 emulator journeys and a limited
+The latest published artifact evidence is in [the 0.8.0 release record](releases/0.8.0.md);
+[production readiness](production_readiness.md) lists unresolved gates and links earlier
+verification. The historical 0.5.0 checkpoint records API-backed Android API 35 emulator journeys and a limited
 Arabic 1.3-font-scale check. Those checks do not complete the physical-device,
 iOS, delivery or operational acceptance below.
+
+The APK was published through the website, and the beta's Azure deployment and backup
+restoration were verified as recorded in that release. Do not treat the checklist
+below as unperformed first-deployment work or as automatically passed acceptance.
+Re-execute relevant scenarios against each new artifact and record the result.
 
 | Journey                    | Expected evidence                                                                                                                                                                                                                                                                                                            |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,5 +1,10 @@
 # Doctor workspace, dose reports and medication alarms — 0.4.0
 
+Behavior introduced in 0.4.0 and retained in 0.8.0. The APK hashes, test totals and
+emulator evidence below belong to their recorded checkpoints. Find the published APK
+and current release limits in [the 0.8.0 record](releases/0.8.0.md) and
+[production readiness](production_readiness.md).
+
 ## Delivered behavior
 
 - The doctor's root navigation contains Patients and My space. Prescriptions are

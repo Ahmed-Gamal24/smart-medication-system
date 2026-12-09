@@ -1,5 +1,9 @@
 # Clinics, doctor requests and offline patient care — 0.7.0
 
+This is the 0.7.0 behavior/verification checkpoint, retained by 0.8.0. The current
+migration set ends at V19; the V18 references below describe this increment, not the
+latest schema. Use [the release record](releases/0.8.0.md) for publication status.
+
 This increment addresses clinic submission failures, discovery independent of medical
 consent, patient request notifications, and reading saved treatment without internet.
 The application and backend must be updated together. Flyway upgrades existing volumes

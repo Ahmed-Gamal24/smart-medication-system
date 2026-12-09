@@ -1,5 +1,10 @@
 # Public doctor and clinic directory
 
+Implemented in 0.8.0 / Flyway V19. The [publication record](releases/0.8.0.md)
+documents the November 2026 live import: 550 reviewed public practices in 26
+governorates, 148 with a supported structured specialty. Those are dated source
+counts, not a complete physician register or a fresh measurement of today's data.
+
 ## Scope and separation
 
 The public directory helps patients find a practice, its location and available contact
@@ -127,7 +132,8 @@ versionCode. Users install over the old APK. Promote release metadata only after
 is available. The new optional in-app update notice opens the official download page;
 version 0.7.0 has no checker and requires the first update via the website.
 
-The release endpoint `/api/mobile-releases/android/preview` defaults to the currently
-published 0.7.0/code 7. Set `MOBILE_PREVIEW_VERSION` and `MOBILE_PREVIEW_VERSION_CODE`
-only when promoting a published release. The app validates the package, version code and
+The release endpoint `/api/mobile-releases/android/preview` has a source fallback of
+0.7.0/code 7; the recorded live 0.8.0 publication overrides it to 0.8.0/code 8.
+Set `MOBILE_PREVIEW_VERSION` and `MOBILE_PREVIEW_VERSION_CODE` only when promoting a
+published release. The app validates the package, version code and
 exact download URL. Update-check failures never block offline care or alarms.
