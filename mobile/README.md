@@ -1,4 +1,4 @@
-<!-- Current increment: mobile 0.7.0. Approved reference: product-design/next. -->
+<!-- Current increment: mobile 0.8.0. Current screen reference: product-design/. -->
 
 # دواك — Dawak mobile · 0.5.0
 
@@ -314,3 +314,21 @@ local preview has no invented provider credentials: when unavailable the UI expl
 that limitation and keeps requests visible inside the app. Update backend through
 Flyway V18 together with the 0.7 app; do not reset the database. See
 [clinic, request and offline-care verification](../docs/clinic_requests_and_offline_care.md).
+
+## Public directory and app updates (0.8.0)
+
+Find a doctor requests catalog version 2, combining registered practices with reviewed
+public directory data. Results use the same cards; unknown phone numbers/hours have no
+call action or invented schedule. Specialty/governorate selection and closest-branch
+ranking remain on the API. See [directory architecture and source coverage](../docs/public_doctor_directory.md).
+
+Android preview builds check public release metadata on startup and resume, with a
+12-hour cooldown. A newer build of the same package offers an optional link to the
+existing download page. Update failures never block offline records or medication
+alarms. No patient data or session token is sent by the update check. Dismissing an
+update hides that build's prompt; a later build can appear again. Existing 0.7.0 users
+need the first upgrade from the website because their APK has no update checker.
+
+Preview 0.8.0 uses Android versionCode 8 and the existing preview signing key/package.
+Installing over 0.7.0 preserves app data. Do not uninstall or regenerate the signing key.
+Release metadata remains on the published 0.7.0 until a new APK is actually published.

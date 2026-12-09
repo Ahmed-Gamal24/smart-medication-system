@@ -85,6 +85,7 @@ public class PracticeService {
                     || hour.to().getNano() != 0)
                 throw new IllegalArgumentException("Invalid clinic hours");
         }
+        if (clinics.referenceId(id)) throw missing();
         Optional<UUID> owner = clinics.owner(id);
         if (owner.isPresent() && !owner.get().equals(doctor)) throw missing();
         List<Clinic> own = clinics.clinics(doctor, false);

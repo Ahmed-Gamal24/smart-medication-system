@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>دواك · شاشات الهاتف وحدود المعاينة</title>
+    <link rel="stylesheet" href="catalog.css" />
+    <style>
+      main {
+        max-width: 1000px;
+      }
+      section {
+        margin: 30px 0;
+        padding: 24px;
+        background: #fff;
+        border: 1px solid #d7e0d7;
+        border-radius: 18px;
+      }
+      li {
+        margin: 12px 0;
+      }
+      .native-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+      .native-grid img {
+        width: 100%;
+        max-width: 350px;
+        border-radius: 18px;
+      }
+      figcaption {
+        font-size: 14px;
+      }
+      code {
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 650px) {
+        .native-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a href="index.html">فهرس الشاشات</a>
+      <h1>الشاشات المرتبطة بنظام الهاتف</h1>
+      <p>
+        المعاينة الأساسية تشغّل كود واجهات React Native الحالي باستخدام React
+        Native Web. العناصر التي يرسمها Android أو iOS لا تصبح واجهات هاتف أصلية
+        عند فتح HTML.
+      </p>
+      <section>
+        <h2>ما يمكن تجربته في HTML</h2>
+        <p>
+          كل مسارات واجهات المريض والطبيب والمرافق، وقوائم الاختيار، وخطوات
+          كتابة الروشتة والتذكير، والتقارير والملفات والإعدادات. البيانات
+          افتراضية ولا تُرسل إلى الباك إند.
+        </p>
+        <p>
+          حوارات التأكيد تعرض نفس نصوص التطبيق وإجراءاته داخل حوار متصفح معلّم
+          بأنه معاينة لحوار النظام.
+        </p>
+      </section>
+      <section>
+        <h2>ما يختلف على الهاتف</h2>
+        <ul>
+          <li>
+            اختيار التاريخ والوقت: المتصفح يعرض حقول إدخال واختيار صباحًا/مساءً؛
+            الهاتف يستخدم نافذة اختيار التاريخ والوقت الأصلية.
+          </li>
+          <li>
+            تنبيه Android: شاشة رنين أصلية بها إيقاف وغفوة واختيار الجرعات التي
+            تناولها المستخدم. iPhone يستخدم إشعارات التذكير في النسخة الحالية.
+          </li>
+          <li>
+            الفهرس يفتح فرعي إعدادات التذكير لـAndroid وiPhone من نفس الكود.
+            حالة أذونات Android افتراضية؛ أزرار إعدادات النظام واختبار المنبّه
+            لا تثبت صلاحيات الهاتف أو تشغيل الرنين.
+          </li>
+          <li>
+            الكاميرا والموقع: صلاحيات المتصفح مختلفة عن صلاحيات الهاتف. معاينة
+            صفحة المسح لا تثبت نجاح المسح على جهاز فعلي.
+          </li>
+          <li>
+            المشاركة: تصدير الروشتة ونافذة تطبيقات المشاركة يختلفان حسب النظام.
+            لا ترسل بيانات أو تصدّر مستندات حقيقية من هذه النسخة.
+          </li>
+          <li>
+            الخريطة: واجهة الخريطة والفروع موجودة؛ البلاطات تحتاج اتصالًا
+            بالإنترنت.
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>صور اختبار Android محفوظة</h2>
+        <p>
+          الصور التالية من اختبار المحاكي بتاريخ 22 نوفمبر 2026 لكود المنبّه
+          الأصلي، وليست تصويرًا جديدًا أثناء إعداد ملف المشاركة. تحتوي بيانات
+          اختبار فقط. إشعار النظام يغطي جزءًا من شاشة اختيار الجرعات.
+        </p>
+        <div class="native-grid">
+          <figure>
+            <img
+              src="native-reference/locked-alarm.png"
+              alt="منبه الدواء على شاشة قفل Android"
+            />
+            <figcaption>
+              الرنين والتحكم من إشعار المنبّه وشاشة القفل.
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              src="native-reference/intake-selection-ar.png"
+              alt="اختيار الجرعات التي تم تناولها"
+            />
+            <figcaption>
+              اختيار الدواء ثم تأكيد تناوله، مع الحفظ دون اتصال.
+            </figcaption>
+          </figure>
+        </div>
+        <p>
+          المصدر:
+          <code>source-reference/modules/medication-reminders/</code> داخل ملف
+          المشاركة. راجع <code>MedicationAlarmActivity.java</code> و<code
+            >MedicationAlarmService.java</code
+          >
+          لتفاصيل الشاشة وسلوك الرنين.
+        </p>
+      </section>
+      <section>
+        <h2>صفحات الحساب التي تفتح خارج التطبيق</h2>
+        <p>
+          هذه نسخ من صفحات الويب الحالية، ببيانات توضيحية فقط. لا توجد خدمة بريد
+          أو حسابات حقيقية داخل الملف.
+        </p>
+        <ul>
+          <li>
+            <a
+              href="account-pages/verify-email.html#lang=ar&amp;token=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+              >تأكيد البريد الإلكتروني</a
+            >
+          </li>
+          <li>
+            <a
+              href="account-pages/reset-password.html#lang=ar&amp;token=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+              >إعادة تعيين كلمة المرور</a
+            >
+          </li>
+          <li>
+            <a
+              href="account-pages/change-email.html#lang=ar&amp;token=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+              >تأكيد تغيير البريد</a
+            >
+          </li>
+          <li>
+            <a href="account-pages/delete-account.html#lang=ar"
+              >طلب حذف الحساب</a
+            >
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>نطاق ملف المشاركة</h2>
+        <p>
+          الملف مخصص لتقييم واجهات تطبيق الموبايل الحالية. لوحة مالك المنصة
+          وموقع تنزيل APK منفصلان عن تطبيق الموبايل ولا يدخلان في هذا الفهرس.
+          التصميمات القديمة ليست ضمن نسخة المشاركة.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

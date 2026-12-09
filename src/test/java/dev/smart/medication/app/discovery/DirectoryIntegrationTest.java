@@ -27,10 +27,19 @@ class DirectoryIntegrationTest {
     @Autowired PasswordEncoder passwords;
     HttpClient client = HttpClient.newHttpClient();
     List<UUID> users = new ArrayList<>();
+    List<UUID> entries = new ArrayList<>();
+    UUID batch;
     JsonNode doctor, other, patient, pending;
 
     @BeforeEach
     void setup() throws Exception {
+        batch = UUID.randomUUID();
+        jdbc.update(
+                "insert into"
+                    + " directory_imports(id,source,dataset_url,dataset_sha256,license,record_count)"
+                    + " values(?,'osm','https://example.org',?,'ODbL-1.0',1)",
+                batch,
+                "a".repeat(64));
         doctor = account("doctor");
         other = account("doctor");
         patient = account("patient");
@@ -39,6 +48,11 @@ class DirectoryIntegrationTest {
 
     @AfterEach
     void cleanup() {
+        for (UUID id : entries) {
+            jdbc.update("delete from directory_locations where provider_id=?", id);
+            jdbc.update("delete from directory_providers where id=?", id);
+        }
+        jdbc.update("delete from directory_imports where id=?", batch);
         for (UUID id : users) jdbc.update("delete from users where id=?", id);
     }
 
@@ -428,6 +442,160 @@ class DirectoryIntegrationTest {
                                 .get("items")
                                 .size())
                 .isZero();
+    }
+
+    @Test
+    void externalDirectoryIsVersionedRankedAndNeverCreatesAnAccount() throws Exception {
+        UUID external = external("Independent practice", "internal-medicine", 30.0, 31.0);
+        call("PUT", "/api/my-practice/visibility", Map.of("visible", true), doctor, 200);
+        call(
+                "PUT",
+                "/api/my-practice/clinics/" + UUID.randomUUID(),
+                clinic("Cairo", 31, 32, true, 0),
+                doctor,
+                200);
+        // Existing APKs contain an approval claim and must not receive external listings.
+        assertThat(search().get("items").size()).isEqualTo(1);
+        call("GET", "/api/doctor-directory/" + external, null, patient, 404);
+        var page =
+                call(
+                        "GET",
+                        "/api/doctor-directory?catalogVersion=2&latitude=30&longitude=31&limit=1",
+                        null,
+                        patient,
+                        200);
+        assertThat(page.get("hasMore").asBoolean()).isTrue();
+        assertThat(page.at("/items/0/id").asText()).isEqualTo(external.toString());
+        assertThat(page.at("/items/0/distanceKm").asDouble()).isZero();
+        var detail =
+                call(
+                        "GET",
+                        "/api/doctor-directory/" + external + "?catalogVersion=2",
+                        null,
+                        patient,
+                        200);
+        assertThat(detail.at("/clinics/0/phone").asText()).isEmpty();
+        assertThat(detail.at("/clinics/0/hours").isEmpty()).isTrue();
+        assertThat(detail.toString()).doesNotContain("source_id", "license", "email");
+        assertThat(
+                        jdbc.queryForObject(
+                                "select count(*) from users where id=?", Integer.class, external))
+                .isZero();
+        call("GET", "/api/my-practice", null, patient, 403);
+        call(
+                "PUT",
+                "/api/my-practice/clinics/" + external,
+                clinic("Cairo", 30, 31, true, 0),
+                doctor,
+                404);
+        // UUID collision is not a path to changing reference data ownership.
+        assertThat(
+                        jdbc.queryForObject(
+                                "select name from directory_providers where id=?",
+                                String.class,
+                                external))
+                .isEqualTo("Independent practice");
+    }
+
+    @Test
+    void suppressedOrLinkedEntriesNeverBypassPlatformVisibility() throws Exception {
+        UUID external = external("Independent practice", "internal-medicine", 30, 31);
+        assertThat(
+                        call("GET", "/api/doctor-directory?catalogVersion=2", null, patient, 200)
+                                .get("items")
+                                .size())
+                .isEqualTo(1);
+        jdbc.update("update directory_providers set suppressed=true where id=?", external);
+        call("GET", "/api/doctor-directory/" + external + "?catalogVersion=2", null, patient, 404);
+        jdbc.update(
+                "update directory_providers set"
+                    + " suppressed=false,linked_doctor_user_id=?,claimed_at=now() where id=?",
+                id(doctor),
+                external);
+        assertThat(
+                        call("GET", "/api/doctor-directory?catalogVersion=2", null, patient, 200)
+                                .get("items")
+                                .isEmpty())
+                .isTrue();
+    }
+
+    @Test
+    void erasingLinkedAccountDoesNotBlockDeletionOrRepublishAnExternalIdentity() throws Exception {
+        UUID external = external("Claimed practice", "internal-medicine", 30, 31);
+        jdbc.update(
+                "update directory_providers set linked_doctor_user_id=?,claimed_at=now() where"
+                        + " id=?",
+                id(doctor),
+                external);
+        jdbc.update("delete from users where id=?", id(doctor));
+        assertThat(
+                        jdbc.queryForObject(
+                                "select linked_doctor_user_id is null and claimed_at is not null"
+                                        + " from directory_providers where id=?",
+                                Boolean.class,
+                                external))
+                .isTrue();
+        assertThat(
+                        call("GET", "/api/doctor-directory?catalogVersion=2", null, patient, 200)
+                                .get("items")
+                                .isEmpty())
+                .isTrue();
+        assertThat(
+                        call("GET", "/api/doctor-directory/open-data", null, null, 200)
+                                .get("items")
+                                .isEmpty())
+                .isTrue();
+    }
+
+    @Test
+    void publicExportHasLicenseAndOnlyPublicSourceData() throws Exception {
+        UUID external = external("Independent practice", "", 30, 31);
+        external("Second practice", "dentistry", 30, 31);
+        var page = call("GET", "/api/doctor-directory/open-data?limit=1", null, null, 200);
+        assertThat(page.get("license").asText()).isEqualTo("ODbL-1.0");
+        assertThat(page.get("items").size()).isEqualTo(1);
+        assertThat(page.get("next").isNull()).isFalse();
+        var next =
+                call(
+                        "GET",
+                        "/api/doctor-directory/open-data?limit=1&after="
+                                + page.get("next").asText(),
+                        null,
+                        null,
+                        200);
+        assertThat(next.get("items").size()).isEqualTo(1);
+        assertThat(next.get("next").isNull()).isTrue();
+        assertThat(page.toString()).doesNotContain("password", "email", "patient", "linked_doctor");
+        jdbc.update("update directory_providers set suppressed=true where id=?", external);
+        assertThat(
+                        call("GET", "/api/doctor-directory/open-data", null, null, 200)
+                                .get("items")
+                                .size())
+                .isEqualTo(1);
+        call("GET", "/api/doctor-directory/open-data?limit=1001", null, null, 400);
+    }
+
+    UUID external(String name, String specialty, double lat, double lon) {
+        UUID id = UUID.randomUUID();
+        entries.add(id);
+        jdbc.update(
+                "insert into directory_providers(id,name,specialty,published) values(?,?,?,true)",
+                id,
+                name,
+                specialty);
+        jdbc.update(
+                "insert into"
+                    + " directory_locations(id,provider_id,source,source_id,source_url,import_id,name,latitude,longitude,governorate)"
+                    + " values(?,?,"
+                    + " 'osm',?,'https://www.openstreetmap.org/node/1',?,?,?,?,'cairo')",
+                id,
+                id,
+                id.toString(),
+                batch,
+                name,
+                lat,
+                lon);
+        return id;
     }
 
     Map<String, Object> clinic(

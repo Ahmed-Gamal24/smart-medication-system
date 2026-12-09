@@ -3,6 +3,7 @@
 
 Never writes to the live database. The age identity remains on this workstation.
 """
+import argparse
 import hashlib
 import json
 import os
@@ -20,6 +21,10 @@ from vm import remote, ssh_options
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--expected-migration', type=int, default=18,
+                        help='Reviewed schema version expected in this recovery drill')
+    args = parser.parse_args()
     values = load('vm-outputs.json')
     remote('''set -e
 sudo -n install -m 0644 /opt/dawak/dawak-backup.service /etc/systemd/system/
@@ -90,7 +95,11 @@ PY
                 subprocess.run(['docker', 'exec', '-i', container, 'pg_restore', '--exit-on-error',
                                 '--no-owner', '--no-acl', '--role=medication_migrator', '-U', 'postgres',
                                 '-d', 'smart_medication_prod'], stdin=dump, check=True)
+            # Apply the reviewed runtime grants for the recovered schema. A pre-V19 backup
+            # has no directory tables, so exclude only that new table-specific restriction.
             grants = (ROOT / 'src/main/resources/db/migration/afterMigrate__runtime_privileges.sql').read_bytes()
+            if args.expected_migration < 19:
+                grants = b'\n'.join(line for line in grants.split(b'\n') if b'public.directory_imports' not in line)
             subprocess.run(['docker', 'exec', '-i', container, 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
                             '-U', 'medication_migrator', '-d', 'smart_medication_prod', '--quiet'],
                            input=grants, check=True, stdout=subprocess.DEVNULL)
@@ -104,7 +113,7 @@ PY
                 'runtimeCanCreate',has_schema_privilege('medication_runtime','public','CREATE'))::text;"""
             result = subprocess.check_output(psql + ['-d', 'smart_medication_prod', '-Atc', sql], text=True)
             checks = json.loads(result)
-            assert checks['latestMigration'] == 18 and checks['failedMigrations'] == 0
+            assert checks['latestMigration'] == args.expected_migration and checks['failedMigrations'] == 0
             assert checks['administrators'] >= 1 and checks['runtimeCanRead']
             assert not any(checks[k] for k in ['runtimeCanRewriteHistory', 'runtimeCanRewriteAudit', 'runtimeCanCreate'])
         finally:
@@ -112,7 +121,8 @@ PY
     remote('sudo -n systemctl enable --now dawak-backup.timer\n')
     save('vm-recovery-verification.json', {'origin': values['publicOrigin'], 'backup': metadata,
                                          'encryptionKeyRetained': True, 'restoreChecks': checks,
-                                         'dailyBackupEnabled': True, 'target': 'disposable local PostgreSQL 18.6'})
+                                         'dailyBackupEnabled': True, 'verifiedAt': time.time(),
+                                         'target': 'disposable local PostgreSQL 18.6'})
     print('Encrypted Blob backup downloaded, decrypted locally and restored successfully. Daily backup enabled.')
 
 

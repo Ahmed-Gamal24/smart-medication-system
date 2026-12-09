@@ -1,3 +1,4 @@
+import { AppUpdateNotice } from '../features/updates/AppUpdateNotice';
 import { NotificationNavigation } from './NotificationNavigation';
 import { useResource } from '../components/useResource';
 import { AppState } from 'react-native';
@@ -296,10 +297,12 @@ export function AppShell() {
               style={layout.bell}
             >
               <Icon name="bell" />
-              {!!pendingRequests.data?.count && <Copy bold>{pendingRequests.data.count}</Copy>}
+              <AppUpdateNotice />
+        {!!pendingRequests.data?.count && <Copy bold>{pendingRequests.data.count}</Copy>}
             </Pressable>
           )}
         </View>
+        <AppUpdateNotice />
         {!!pendingRequests.data?.count && route.name !== 'team' && (
           <View style={layout.verification}>
             <Button

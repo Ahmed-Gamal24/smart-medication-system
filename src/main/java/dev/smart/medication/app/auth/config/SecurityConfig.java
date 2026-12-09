@@ -104,6 +104,8 @@ public class SecurityConfig {
                                         .permitAll()
                                         .requestMatchers(
                                                 HttpMethod.GET,
+                                                "/api/mobile-releases/android/preview",
+                                                "/api/doctor-directory/open-data",
                                                 "/account/**",
                                                 "/admin",
                                                 "/admin/**",

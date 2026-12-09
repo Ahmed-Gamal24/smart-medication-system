@@ -63,3 +63,9 @@ __pycache__/
 
 # Native push client configuration belongs to the deployment environment.
 mobile/google-services.json
+
+# Generated static review of current mobile screens (rebuild before sharing).
+product-design/current/
+product-design/version.js
+product-design/screens.json
+product-design/account-pages/
