@@ -21,10 +21,20 @@ export function ClinicCard({ clinic, selected = false }: { clinic: Clinic; selec
           value={governorateLabel(clinic.governorate, language)}
         />
       )}
-      <DetailRow label={w('District', 'الحي / المدينة')} value={clinic.area} />
-      <DetailRow label={w('Address', 'العنوان')} value={clinic.address} />
-      <DetailRow label={w('Phone', 'هاتف العيادة')} value={clinic.phone} />
+      <DetailRow
+        label={w('District', 'الحي / المدينة')}
+        value={clinic.area || w('Not provided', 'غير متاح')}
+      />
+      <DetailRow
+        label={w('Address', 'العنوان')}
+        value={clinic.address || w('See location on map', 'شاهد الموقع على الخريطة')}
+      />
+      <DetailRow
+        label={w('Phone', 'هاتف العيادة')}
+        value={clinic.phone || w('Not provided', 'غير متاح')}
+      />
       <Copy muted>{w('Clinic hours · Cairo time', 'مواعيد العيادة · توقيت القاهرة')}</Copy>
+      {!clinic.hours.length && <Copy muted>{w('Hours not provided', 'المواعيد غير متاحة')}</Copy>}
       {clinic.hours.map((hour) => (
         <View key={hour.day} style={{ gap: 4 }}>
           <Copy>
@@ -42,17 +52,19 @@ export function ClinicCard({ clinic, selected = false }: { clinic: Clinic; selec
           'اتصل بالعيادة لتأكيد المواعيد قبل الزيارة.',
         )}
       </Copy>
-      <Button
-        icon="phone"
-        secondary
-        title={w('Call clinic', 'اتصال بالعيادة')}
-        disabled={busy}
-        onPress={() =>
-          run(async () => {
-            await Linking.openURL(phoneURL(clinic.phone));
-          })
-        }
-      />
+      {!!clinic.phone && (
+        <Button
+          icon="phone"
+          secondary
+          title={w('Call clinic', 'اتصال بالعيادة')}
+          disabled={busy}
+          onPress={() =>
+            run(async () => {
+              await Linking.openURL(phoneURL(clinic.phone));
+            })
+          }
+        />
+      )}
       <Button
         icon="pin"
         secondary

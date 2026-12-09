@@ -25,6 +25,8 @@ public; SSH allows the operator's current IPv4 address only. The app binds to ho
 loopback, PostgreSQL publishes no port, and JDBC verifies the internal database CA and
 `db` hostname. Caddy obtains HTTPS certificates for the actual Azure public DNS name.
 The owner dashboard is available through an SSH tunnel, not the public reverse proxy.
+Optional [DBeaver desktop database access](database_access.md) uses a separate data-editing
+login and one explicitly allowed private database destination, without publishing a port.
 
 This is one host without high availability. Its operator owns Ubuntu/package updates,
 container image updates, database upgrades, disk monitoring, certificate renewal and
@@ -137,6 +139,43 @@ Physical-device QA, provider push credentials and store release remain pending. 
 disabled; already scheduled local medication reminders do not require a push provider.
 
 ## Owner access and Android preview
+
+### Routine application updates
+
+Use `vm_update.py` for an existing host; never rerun initial `stage` or bootstrap.
+Build the JAR from committed, CI-verified Java sources. The update helper requires a
+clean checkout and an encrypted backup restored locally within the previous hour:
+
+```bash
+python3 ops/azure/vm_recovery.py --expected-migration 18
+python3 ops/azure/vm_update.py --expected-current-revision FULL_CURRENT_VM_GIT_SHA --from-migration 18 --to-migration 19
+```
+
+The current revision must match root-owned `/opt/dawak/release.json`. The helper pins
+the existing Java image, checks uploaded JAR and backup hashes, retains the previous
+application image/configuration, and recreates only `app`. Database volumes, PostgreSQL,
+Caddy, secrets and infrastructure stay in place. Readiness includes SMTP connectivity.
+A failed application/health/migration check restores the previous application image;
+forward migrations remain. Review migration compatibility before using this workflow.
+Root-only release evidence and rollback files remain in `/opt/dawak/releases/`.
+
+For a reviewed public directory snapshot, use:
+
+```bash
+python3 ops/azure/vm_directory.py PATH_TO_REVIEWED_SNAPSHOT --sha256 REVIEWED_FILE_SHA256
+python3 ops/azure/vm_directory.py PATH_TO_REVIEWED_SNAPSHOT --sha256 REVIEWED_FILE_SHA256 --apply --publish-new
+python3 ops/azure/vm_recovery.py --expected-migration 19
+```
+
+The importer validates locally, uploads only the pinned public snapshot and committed
+operator code, then runs inside the VM with verified PostgreSQL TLS. The root-only
+operator virtual environment installs pinned psycopg 3.3.9. The catalog importer does
+not change SSH forwarding. It does not publish PostgreSQL or
+upload credentials; the migration password is read from existing root-only `app.env`.
+Retain the reviewed source snapshot/hash privately and verify API search/export after
+import. Publish the tested, correctly signed APK on the existing website before changing
+`MOBILE_PREVIEW_VERSION`/`MOBILE_PREVIEW_VERSION_CODE` in root-owned `app.env`. Recreate
+only `app` and verify the public release endpoint after that metadata-only promotion.
 
 From this checkout, run:
 

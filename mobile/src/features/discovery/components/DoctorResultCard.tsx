@@ -32,7 +32,7 @@ export function DoctorResultCard({
           <Icon name="person" size={28} />
         </View>
         <View style={{ flex: 1, gap: 4 }}>
-          <Copy muted>{w('Doctor', 'الطبيب')}</Copy>
+          <Copy muted>{w('Doctor / clinic', 'الطبيب / العيادة')}</Copy>
           <Copy bold style={{ fontSize: 22 }}>
             {doctor.name}
           </Copy>
@@ -48,7 +48,7 @@ export function DoctorResultCard({
       >
         <DetailRow
           label={w('Specialty', 'التخصص')}
-          value={specialtyLabel(doctor.specialty, language)}
+          value={specialtyLabel(doctor.specialty, language) || w('Not provided', 'غير متاح')}
         />
       </View>
       <View style={{ gap: 2 }}>
@@ -59,8 +59,8 @@ export function DoctorResultCard({
             value={governorateLabel(clinic.governorate, language)}
           />
         )}
-        <DetailRow label={w('District', 'الحي / المدينة')} value={clinic.area} />
-        <DetailRow label={w('Address', 'العنوان')} value={clinic.address} />
+        {!!clinic.area && <DetailRow label={w('District', 'الحي / المدينة')} value={clinic.area} />}
+        {!!clinic.address && <DetailRow label={w('Address', 'العنوان')} value={clinic.address} />}
         {showDistance && doctor.distanceKm !== null && (
           <DetailRow
             label={w('Approx. distance', 'المسافة التقريبية')}

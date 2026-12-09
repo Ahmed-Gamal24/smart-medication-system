@@ -15,28 +15,42 @@ import java.util.*;
 @Service
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class DirectoryService {
-    private final ClinicRepository clinics;
+    private final DirectoryRepository clinics;
     private final CurrentUser current;
     private final EgyptCareCatalog catalog;
 
     public DirectoryService(
-            ClinicRepository clinics, CurrentUser current, EgyptCareCatalog catalog) {
+            DirectoryRepository clinics, CurrentUser current, EgyptCareCatalog catalog) {
         this.clinics = clinics;
         this.current = current;
         this.catalog = catalog;
     }
 
-    public List<String> specialties() {
-        current.get();
-        return clinics.specialties();
+    /** Public ODbL data only; this intentionally requires no account or clinical consent. */
+    public OpenDataPage openData(UUID after, int limit) {
+        if (limit < 1 || limit > 1000) throw new IllegalArgumentException("Invalid export limit");
+        var rows = clinics.openData(after, limit + 1);
+        var page = rows.stream().limit(limit).toList();
+        return new OpenDataPage(
+                "© OpenStreetMap contributors",
+                "ODbL-1.0",
+                "https://www.openstreetmap.org/copyright",
+                page,
+                rows.size() > limit ? (UUID) page.getLast().get("id") : null);
     }
 
-    public Doctor doctor(UUID id) {
+    public List<String> specialties(int catalogVersion) {
         current.get();
-        return clinics.doctor(id).orElseThrow(PracticeService::missing);
+        return clinics.specialties(catalogVersion >= 2);
+    }
+
+    public Doctor doctor(UUID id, int catalogVersion) {
+        current.get();
+        return clinics.doctor(id, catalogVersion >= 2).orElseThrow(PracticeService::missing);
     }
 
     public DirectoryPage search(
+            int catalogVersion,
             String specialty,
             String area,
             String governorate,
@@ -58,6 +72,7 @@ public class DirectoryService {
             throw new IllegalArgumentException("Invalid directory filters");
         if (!governorate.isBlank()) catalog.requireGovernorate(governorate);
         return clinics.search(
+                catalogVersion >= 2,
                 catalog.specialtyAliases(specialty),
                 area.trim(),
                 governorate,

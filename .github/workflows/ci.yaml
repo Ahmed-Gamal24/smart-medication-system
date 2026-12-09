@@ -30,6 +30,13 @@ jobs:
         run: docker compose -f compose.test.yaml up -d --wait
       - name: Build and run integration tests
         run: ./mvnw -B verify
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify public directory imports on the disposable database
+        run: |
+          python3 -m pip install 'psycopg[binary]==3.3.9'
+          python3 ops/directory/verify_import.py
       - name: Audit packaged backend runtime dependencies
         if: matrix.postgres == '18.6'
         run: |

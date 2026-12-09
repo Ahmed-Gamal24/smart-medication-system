@@ -13,7 +13,7 @@ export function PublicDoctorScreen({ doctorId, clinicId, preview = false }: Rout
   const { t, language } = useApp(),
     w = useWords();
   const doctor = useResource<PublicDoctor>(
-    doctorId && !preview ? '/api/doctor-directory/' + doctorId : null,
+    doctorId && !preview ? '/api/doctor-directory/' + doctorId + '?catalogVersion=2' : null,
   );
   const practice = useResource<Practice>(preview ? '/api/my-practice' : null);
   const resource = preview ? practice : doctor;
@@ -63,13 +63,13 @@ export function PublicDoctorScreen({ doctorId, clinicId, preview = false }: Rout
           <DetailRow label={w('Doctor', 'الطبيب')} value={data.name} />
           <DetailRow
             label={w('Specialty', 'التخصص')}
-            value={specialtyLabel(data.specialty, language)}
+            value={specialtyLabel(data.specialty, language) || w('Not provided', 'غير متاح')}
           />
           {!!data.bio && <Copy>{data.bio}</Copy>}
           <Notice>
             {w(
-              'Professional account approved by the platform. Contact the clinic to confirm availability.',
-              'حساب مهني معتمد من المنصة. تواصل مع العيادة لتأكيد المواعيد.',
+              'Contact the clinic to confirm its details and availability before visiting.',
+              'تواصل مع العيادة لتأكيد البيانات والمواعيد قبل الزيارة.',
             )}
           </Notice>
           <Copy heading>{w('Clinics', 'العيادات')}</Copy>

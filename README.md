@@ -11,6 +11,9 @@ Owner dashboard: open `/admin/` on the API server. It includes doctor approvals,
 account administration, device credentials, audit history and operating indicators.
 See [administrator setup and private deployment](docs/administration_dashboard.md).
 
+Public doctor/clinic directory architecture, source quality and import workflow:
+[public directory](docs/public_doctor_directory.md).
+
 ## Run locally
 
 Install Docker with Compose, clone this repository, then:

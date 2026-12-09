@@ -69,6 +69,18 @@ class RuntimePrivilegesIntegrationTest {
                                     url, "medication_runtime", "isolated-runtime-test-password"));
             assertThat(runtime.queryForObject("select count(*) from users", Integer.class))
                     .isZero();
+            assertThat(
+                            runtime.queryForObject(
+                                    "select count(*) from public_directory_providers",
+                                    Integer.class))
+                    .isZero();
+            assertThatThrownBy(() -> runtime.execute("delete from directory_locations"))
+                    .isInstanceOf(org.springframework.dao.DataAccessException.class);
+            assertThatThrownBy(
+                            () ->
+                                    runtime.execute(
+                                            "update directory_providers set suppressed=false"))
+                    .isInstanceOf(org.springframework.dao.DataAccessException.class);
             UUID user = UUID.randomUUID();
             runtime.update(
                     "insert into users(id,full_name,email,password_hash,role) values (?,'Runtime"
@@ -91,6 +103,28 @@ class RuntimePrivilegesIntegrationTest {
                     .isInstanceOf(org.springframework.dao.DataAccessException.class);
             assertThatThrownBy(() -> runtime.execute("delete from audit_events"))
                     .isInstanceOf(org.springframework.dao.DataAccessException.class);
+            // Foreign-key cleanup can erase a claimed account while direct catalog writes stay
+            // denied.
+            UUID claimedAccount = UUID.randomUUID(), provider = UUID.randomUUID();
+            runtime.update(
+                    "insert into users(id,full_name,email,password_hash,role) values(?,'Claimed"
+                        + " test',?,'test','doctor')",
+                    claimedAccount,
+                    claimedAccount + "@example.com");
+            var operator = new JdbcTemplate(owner);
+            operator.update(
+                    "insert into directory_providers(id,name,linked_doctor_user_id,claimed_at)"
+                        + " values(?,'Claimed practice',?,now())",
+                    provider,
+                    claimedAccount);
+            runtime.update("delete from users where id=?", claimedAccount);
+            assertThat(
+                            operator.queryForObject(
+                                    "select linked_doctor_user_id is null and claimed_at is not"
+                                        + " null from directory_providers where id=?",
+                                    Boolean.class,
+                                    provider))
+                    .isTrue();
             Flyway.configure().dataSource(owner).load().migrate();
             assertThat(runtime.queryForObject("select count(*) from users", Integer.class))
                     .isEqualTo(1);
