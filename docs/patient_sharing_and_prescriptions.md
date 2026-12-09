@@ -1,4 +1,8 @@
-# Patient sharing and prescription choices — mobile 0.3.0
+# Patient sharing and prescription choices
+
+Behavior introduced in mobile 0.3.0 and retained in 0.8.0. Migration and test details
+below are historical checkpoints; see [the current release](releases/0.8.0.md) for
+publication and [the mobile guide](../mobile/README.md) for current navigation.
 
 ## Simple user journeys
 
@@ -16,8 +20,8 @@
 
 Patient medicines and clinical instructions remain available even when reminders are off.
 Search controls appear when lists have enough items to need them. The care-team page
-shows a QR shortcut rather than a large code ahead of incoming requests. The doctor's
-all-prescriptions view identifies the patient; pending connections use a short request
+shows a QR shortcut rather than a large code ahead of incoming requests. Doctors open
+prescriptions from each accepted patient's treatment record. Pending connections use a short request
 reference while continuing to withhold the patient's name before approval.
 Doctor/caregiver views are read-only for the patient's reminder selection. Clinical
 prescription editing retains the existing prescribing-doctor rules. Personal reminder

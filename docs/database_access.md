@@ -7,6 +7,12 @@ or DBeaver license is required.
 
 ## Normal use
 
+These commands assume the operator workstation retains its private Azure/SSH state
+and prepared database login. This workstation's DBeaver installation is under
+`.local-tools/dbeaver/dbeaver/`, outside Git. A fresh clone alone does not provide
+the application, credentials or VM access. For another installation, follow
+[manual client settings](#other-dbeaver-installations) after authorized setup.
+
 From the project directory:
 
 ```bash

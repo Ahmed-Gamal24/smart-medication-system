@@ -1,5 +1,12 @@
 # دواك — Dawak · complete mobile UI/UX design brief
 
+> Historical requirements/design brief with dated additions. “Current,” proposed
+> screens, source paths and implementation gaps below refer to their original stage.
+> For today's implemented UI, use [the actual-screen handoff](../product-design/HANDOFF.md)
+> and [mobile guide](../mobile/README.md). Publication and unresolved release gates
+> belong to [the release record](releases/0.8.0.md) and
+> [production readiness](production_readiness.md). This brief is not the current app specification.
+
 Prepared against the current project on 19 October 2026.
 
 Brand update, 5 November 2026: the public name is **دواك / Dawak**, with the tagline

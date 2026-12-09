@@ -1,8 +1,9 @@
 # Deployment and recovery runbook
 
-For the Azure for Students managed-hosting beta, use the
-[Azure staging runbook](azure_staging.md). The host/Compose instructions below remain
-the alternative for a self-managed server.
+For the existing Azure for Students beta, use the
+[active VM runbook](azure_vm_staging.md) and [0.8.0 publication record](releases/0.8.0.md).
+The host/Compose instructions below are for a separately prepared self-managed server;
+do not rerun initial database bootstrap on the existing Azure VM.
 
 This prepares a deployment; it does not provision a host, send real notifications,
 create publisher accounts or publish the app. Use a dedicated staging environment
@@ -15,8 +16,9 @@ Use a maintained PostgreSQL release and provider backups/PITR. The test matrix c
 PostgreSQL 14 and 18. PostgreSQL 14 reached end of support on **12 November 2026**;
 use a supported major such as PostgreSQL 18 with its current minor updates for a new
 deployment. See the [official support policy](https://www.postgresql.org/support/versioning/).
-The latest local 0.6.0 verification used disposable PostgreSQL 14; run the full current
-suite and restore drill against the chosen production version before release. Do not
+The published beta uses PostgreSQL 18.6, with recorded V18/V19 restoration drills.
+Local Compose still pins 14.24 and CI also covers 18.6. Run the full current suite
+and restore drill against the intended server before a new release. Do not
 point production at the local development Compose database. Upgrade existing databases
 through a tested dump/restore or provider major-version procedure, never by changing
 a container tag on an existing data directory.
@@ -130,8 +132,9 @@ grants, and validate Flyway history, FK relations, a login, an idempotent confir
 retry and encrypted-secret recovery. Never send restored delivery jobs to live users
 while testing: use a test SMTP sink and disable push/jobs until reviewed. Record drill
 duration and achieved recovery point. Automated integration tests exercise real
-pg_dump/pg_restore and row recovery; the actual age pipeline was also verified against disposable databases. Operator
-key storage and off-host transfer must still be validated in staging.
+pg_dump/pg_restore and row recovery. The actual beta's encrypted Blob upload/readback
+and disposable restoration are recorded in [live verification](releases/0.8.0.md#completed-live-verification).
+Validate key custody and off-host recovery for any new environment and repeat drills periodically.
 
 ## Encryption-key rotation
 

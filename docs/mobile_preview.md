@@ -1,5 +1,11 @@
 # Installable Android previews
 
+The latest recorded public beta is [0.8.0](releases/0.8.0.md), available through the
+[download website](https://ahmed-gamal24.github.io/dawak-app/). This page explains
+how to build another preview; local `artifacts/` files and signing keys are not
+included in a fresh clone. Preserve the existing package/signing key for an install-over
+update. A newly generated key cannot update users' existing signed installations.
+
 The native preview script builds a signed APK locally without an Expo login or Play
 Console account. It generates native files in an isolated temporary workspace and
 does not overwrite your android/ios directories. It embeds the JavaScript bundle, so
@@ -70,7 +76,8 @@ public HTTP origins, embedded credentials, queries and fragments are rejected. H
 staging and production packages disable cleartext native traffic. Use synthetic accounts
 and records in preview environments. No real credentials are bundled into an APK.
 
-Camera permission is for scanning a physical pairing code. The native build blocks
+Camera permission is for scanning a patient-sharing QR or physical-box pairing code.
+The native build blocks
 microphone, storage and overlay permissions in preview packages and verifies the
 merged APK. Application backup is disabled. Background
 push still requires the EAS/APNs/FCM project configuration; local reminders can be tested

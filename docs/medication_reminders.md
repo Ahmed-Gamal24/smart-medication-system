@@ -1,7 +1,8 @@
 # Continuing medication reminders
 
-Implementation revision: 20 November 2026. This changes the API-connected React Native
-application; `product-design/` remains a separate visual reference.
+Behavior reference for the API-connected React Native application, retained in 0.8.0.
+The implementation/device evidence below is dated; see [the published release](releases/0.8.0.md)
+and [readiness assessment](production_readiness.md) for the latest recorded scope.
 
 The previous implementation scheduled individual pending occurrences within 24 hours
 and required foreground refreshes. The new implementation saves recurrence rules,
@@ -201,30 +202,34 @@ docker compose -f compose.test.yaml up -d --wait
 ./mvnw -Dtest=DoseOccurrenceIntegrationTest test
 ```
 
-The current universal Android test package (arm64-v8a and x86_64) is
-`mobile/artifacts/smart-medication-local-preview.apk`. It embeds the current mobile
-source and uses the existing preview signing certificate. Its API origin is
+For local development, the preview builder produces
+`mobile/artifacts/smart-medication-local-preview.apk`. It builds ARM64 by default;
+select both ARM64 and x86_64 explicitly when testing a phone and an emulator.
+Build and verify it from the intended source before installing; it is an ignored local
+artifact, not a file included in a fresh clone or the published HTTPS beta. Its API origin is
 `http://127.0.0.1:8080` for explicit USB-forwarded development testing, not a public
 service. Start the updated backend and then, with your Android test phone connected:
 
 ```bash
 docker compose up --build -d
+REACT_NATIVE_ARCHITECTURES=arm64-v8a,x86_64 EXPO_PUBLIC_API_URL=http://127.0.0.1:8080 npm --prefix mobile run android:preview -- --local
 adb reverse tcp:8080 tcp:8080
 adb install -r mobile/artifacts/smart-medication-local-preview.apk
 ```
 
 Open My space → Settings → Reminders and alerts → Enable reminders, allow notifications and (Android 12+) Alarms &
 reminders access. No daily reopening is required for the saved Android schedule.
-The same APK supports a matching ARM64 phone or x86_64 emulator. The APK is a test
-build, not a signed store release. See `docs/mobile_preview.md` for other API/build
-modes and [0.4.0 verification](doctor_workspace_and_alarms.md) for its exact hash.
+An APK built with both targets supports an ARM64 phone or x86_64 emulator. The APK is a test
+build, not a signed store release. See [preview builds](mobile_preview.md) for other
+API/build modes. [0.4.0 verification](doctor_workspace_and_alarms.md) preserves that
+checkpoint's hash; it does not identify a newly rebuilt local APK.
 
 Before release, record the exact APK/hash and test: notification and exact-alarm
 permission denial/grant/revocation; multiple days without opening; normal process
 termination; reboot/update restoration; final treatment date; changed/stopped plans
 after sync; weekday/timezone/DST cases; one-date dismissal; offline disabling; logout
 and account switching; and iOS capacity/provider failures. Use synthetic treatment data.
-No connected physical device was available during this revision; do not mark those
+No connected physical device was available during the original recorded revision; do not mark those
 cases passed from unit tests, a bundle export or native compilation.
 
 Primary platform references: [Android alarm scheduling](https://developer.android.com/develop/background-work/services/alarms),

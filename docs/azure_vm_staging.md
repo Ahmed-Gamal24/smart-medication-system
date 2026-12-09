@@ -1,4 +1,9 @@
-# Azure VM staging fallback
+# Azure VM beta operations
+
+This is the active beta runbook. The first-deployment status below is dated
+22 November; [the 0.8.0 publication record](releases/0.8.0.md) records the subsequent
+24 November upgrade through **V19** and APK publication. Use routine updates for the
+existing host; provisioning/bootstrap sections are for a separate fresh environment.
 
 Status on 22 November 2026: **live limited beta in Belgium Central, zone 2**, following
 explicit owner approval of the region/cost change. France App Service and affordable
@@ -146,9 +151,13 @@ Use `vm_update.py` for an existing host; never rerun initial `stage` or bootstra
 Build the JAR from committed, CI-verified Java sources. The update helper requires a
 clean checkout and an encrypted backup restored locally within the previous hour:
 
+The commands below are templates: determine the actual current revision and migration
+from the retained release state. The published 0.8.0 baseline is V19; the earlier
+V18 → V19 promotion is already complete. Never repeat it as if V18 were still current.
+
 ```bash
-python3 ops/azure/vm_recovery.py --expected-migration 18
-python3 ops/azure/vm_update.py --expected-current-revision FULL_CURRENT_VM_GIT_SHA --from-migration 18 --to-migration 19
+python3 ops/azure/vm_recovery.py --expected-migration CURRENT_MIGRATION
+python3 ops/azure/vm_update.py --expected-current-revision FULL_CURRENT_VM_GIT_SHA --from-migration CURRENT_MIGRATION --to-migration TARGET_MIGRATION
 ```
 
 The current revision must match root-owned `/opt/dawak/release.json`. The helper pins
@@ -206,7 +215,8 @@ first connection times out. Azure sign-in is only needed for `--refresh-ip`.
 If port 18080 is already occupied, close the earlier tunnel or run
 `python3 ops/azure/vm_owner.py --port 18081` and use the printed URL.
 
-After the release gates pass, build the remote preview APK with the actual HTTPS origin
+The HTTPS 0.8.0 preview is already published as recorded in the release notes. For a
+subsequent release, after its gates pass, build the remote preview APK with the actual HTTPS origin
 in both `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_ACCOUNT_ORIGIN`, following
 [mobile_preview.md](mobile_preview.md). No secret belongs in `EXPO_PUBLIC_*`. This preview
 is separate from the existing laptop-connected local APK. It does not publish the app

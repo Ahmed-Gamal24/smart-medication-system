@@ -1,5 +1,9 @@
 # Azure staging deployment
 
+Start with [the active VM runbook](azure_vm_staging.md). The status below records
+initial deployment on 22 November 2026; [release 0.8.0](releases/0.8.0.md) records
+the later V19 upgrade and Android publication. Earlier allocation attempts are history.
+
 ## Active beta: Belgium VM
 
 On 22 November 2026 the owner approved the Belgium Central zone 2 VM alternative.

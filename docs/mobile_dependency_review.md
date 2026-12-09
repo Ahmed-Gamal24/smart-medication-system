@@ -1,5 +1,10 @@
 # Mobile dependency review — 2026-10-18
 
+> Dated security-review evidence, with a 6 November follow-up below. Advisory counts
+> and patch availability apply to those dates. They have not been re-audited by the
+> 9 December documentation update. Recheck the resolved lockfile before each release;
+> see [current release gates](production_readiness.md).
+
 The project uses the current official Expo TypeScript template (SDK 58). SDK-compatible
 native module versions come from Expo's bundled module metadata. The resolved lockfile
 is included with source. Runtime app code uses Expo Crypto for UUIDs and the operating

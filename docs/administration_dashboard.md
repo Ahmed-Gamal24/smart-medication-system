@@ -88,11 +88,14 @@ refreshing before trying again; success is not inferred from the browser alone.
 
 ## Production access
 
-Azure managed hosting uses the additional `azure` profile together with `prod`.
+The active Azure VM uses the additional `azure` profile together with `prod`.
 `OPERATOR_ALLOWED_NETWORKS` restricts the dashboard, administrator login/API and
 diagnostic endpoints to explicit operator networks before normal authentication.
-An empty allowlist denies these routes. SCM publishing is separately IP-restricted
-and uses Azure identity. See [the Azure staging runbook](azure_staging.md).
+An empty allowlist denies these routes. Open the existing beta dashboard with
+`python3 ops/azure/vm_owner.py`, keep the helper running and use
+`http://localhost:18080/admin/`. See [the active VM runbook](azure_vm_staging.md)
+for changed-IP recovery and private credentials. SCM publishing restrictions apply
+only to the historical App Service alternative in [Azure background](azure_staging.md).
 
 The supplied `ops/Caddyfile` blocks `/admin`, `/admin/*`, `/auth/admin-login` and
 `/api/admin/*` from the public host. Keep this boundary when deploying. Reach the
